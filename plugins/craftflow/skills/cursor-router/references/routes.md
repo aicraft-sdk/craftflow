@@ -21,6 +21,14 @@ Announce `-> CODEBASE-HEALTH workflow (signals: {matched keywords})`, then `Read
 5. Terminal: run the Memory Update inline and append `workflow_completed` (§ 8 step 8). `NO_CANDIDATES` and a declined choice end here with no handoff.
 6. Handoff: a saved design hands off to PLAN with no question, by `### Advisory handoff (Cursor)` with `--host cursor --target PLAN --input {design_file} --input-kind design --source-route CODEBASE-HEALTH`; announce `-> handing off to PLAN (design: {path})`.
 
+### Cursor QA contracts
+
+The QA route is not live yet; these rows are the contract checks its Cursor chain applies once it is. A Cursor `generalPurpose` Task never loads an agent's `skills:` frontmatter, so the brief names the skill file to Read by path.
+
+| Agent | Contract check |
+|---|---|
+| qa-researcher | Validate with `scripts/craftflow_contract_validate_pilot.py --agent qa-researcher --stdin`. `STATUS=PASS` needs full or partial `SOURCE_COVERAGE` with a non-empty `USER_FLOW` or `SYSTEM_FLOW`, or empty or unavailable coverage with a `SOURCE_COVERAGE_REASON`; `STATUS=BLOCKED` needs `NEXT_ACTION: gate` and a non-empty `GRANT_NEEDED`. The brief tells the agent to Read `skills/qa-strategy/SKILL.md` first. |
+
 ### Advisory handoff (Cursor)
 
 `Read()` `tools/craftflow-plugin/plugins/craftflow/skills/_shared/route-advisory.md` for the matrix, timing and never-re-offer law; this section is only the Cursor binding. A Cursor parent is finalized by `workflow_completed`, so every handoff call passes `--host cursor`:

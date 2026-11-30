@@ -1,0 +1,96 @@
+{
+  "id": "qa-planning-replay",
+  "workflow_type": "QA",
+  "expected": {
+    "next_action": "qa-preflight",
+    "denied_reads_line": "Denied reads: tests/old/, docs/secret.md — benchmark baseline; /srv/data/tenant-b/ — other tenant"
+  },
+  "requests": {"qa": "write e2e tests for the calc CLI", "debug": "fix the failing e2e test"},
+  "sources": ["code:calc", "spec_docs", "tickets"],
+  "intent": {
+    "constraints": [
+      "Denied reads: tests/old/, docs/secret.md — benchmark baseline",
+      "use pytest for the new tests",
+      "Denied reads: /srv/data/tenant-b/ — other tenant"
+    ]
+  },
+  "scenarios": [
+    {
+      "name": "standard-pass-1-prunes-pass-2-then-approval",
+      "variant": "standard",
+      "just_go": false,
+      "expected": {"pruned": ["qa-plan-review-2", "qa-re-plan"], "passes": 1, "approval": "wait"},
+      "steps": [
+        {"op": "plan_done", "variant": "standard"},
+        {"op": "review", "pass": 1, "verdict": "PASS"},
+        {"op": "prune", "tasks": ["qa-re-plan", "qa-plan-review-2"]},
+        {"op": "gate", "pending_gate": "qa_test_plan_approval"},
+        {"op": "question", "gate": "qa_test_plan_approval"},
+        {"op": "answer", "text": "approve"},
+        {"op": "event", "name": "test_plan_approved"},
+        {"op": "unblock", "task": "qa-preflight"}
+      ]
+    },
+    {
+      "name": "standard-findings-sweep-sent-back-then-pass-2",
+      "variant": "standard",
+      "just_go": false,
+      "expected": {"pruned": [], "passes": 2, "approval": "wait"},
+      "steps": [
+        {"op": "plan_done", "variant": "standard"},
+        {"op": "review", "pass": 1, "verdict": "FINDINGS"},
+        {"op": "replan"},
+        {"op": "sweep", "report": "unjustified", "outcome": "failed"},
+        {"op": "replan"},
+        {"op": "sweep", "report": "missing_env_plan", "outcome": "failed"},
+        {"op": "replan"},
+        {"op": "sweep", "report": "valid", "outcome": "ok"},
+        {"op": "create_task", "phase": "qa-plan-review-2"},
+        {"op": "review", "pass": 2, "verdict": "PASS"},
+        {"op": "gate", "pending_gate": "qa_test_plan_approval"},
+        {"op": "question", "gate": "qa_test_plan_approval"},
+        {"op": "answer", "text": "approve"},
+        {"op": "event", "name": "test_plan_approved"},
+        {"op": "unblock", "task": "qa-preflight"}
+      ]
+    },
+    {
+      "name": "standard-just-go-approves-automatically",
+      "variant": "standard",
+      "just_go": true,
+      "expected": {"pruned": ["qa-plan-review-2", "qa-re-plan"], "passes": 1, "approval": "auto"},
+      "steps": [
+        {"op": "plan_done", "variant": "standard"},
+        {"op": "review", "pass": 1, "verdict": "PASS"},
+        {"op": "prune", "tasks": ["qa-plan-review-2", "qa-re-plan"]},
+        {"op": "event", "name": "test_plan_approved", "auto": "just_go"},
+        {"op": "unblock", "task": "qa-preflight"}
+      ]
+    },
+    {
+      "name": "probe-approval-follows-qa-plan-directly",
+      "variant": "probe",
+      "just_go": false,
+      "expected": {"pruned": [], "passes": 0, "approval": "wait"},
+      "steps": [
+        {"op": "plan_done", "variant": "probe"},
+        {"op": "gate", "pending_gate": "qa_test_plan_approval"},
+        {"op": "question", "gate": "qa_test_plan_approval"},
+        {"op": "answer", "text": "approve"},
+        {"op": "event", "name": "test_plan_approved"},
+        {"op": "unblock", "task": "qa-preflight"}
+      ]
+    },
+    {
+      "name": "probe-just-go-approves-automatically",
+      "variant": "probe",
+      "just_go": true,
+      "expected": {"pruned": [], "passes": 0, "approval": "auto"},
+      "steps": [
+        {"op": "plan_done", "variant": "probe"},
+        {"op": "event", "name": "test_plan_approved", "auto": "just_go"},
+        {"op": "unblock", "task": "qa-preflight"}
+      ]
+    }
+  ]
+}

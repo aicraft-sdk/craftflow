@@ -1,0 +1,11 @@
+[
+  {"constraint": "Denied reads: docs/secret.md — benchmark baseline", "paths": ["docs/secret.md"], "reason": "benchmark baseline", "valid": true},
+  {"constraint": "Denied reads: a.md, b.md — two quarantined docs", "paths": ["a.md", "b.md"], "reason": "two quarantined docs", "valid": true},
+  {"constraint": "Denied reads: tests/old/ — prior suite", "paths": ["tests/old/"], "reason": "prior suite", "valid": true},
+  {"constraint": "Denied reads: /srv/data/tenant-b/ — other tenant", "paths": ["/srv/data/tenant-b/"], "reason": "other tenant", "valid": true},
+  {"constraint": "Denied reads: notes.md", "paths": ["notes.md"], "reason": "", "valid": true},
+  {"constraint": "Denied reads: Denied reads: a.md — doubled prefix", "paths": [], "reason": "", "valid": false},
+  {"constraint": "Denied reads:  — no paths", "paths": [], "reason": "", "valid": false},
+  {"constraint": "Denied reads:", "paths": [], "reason": "", "valid": false},
+  {"constraint": "use pytest for the new tests", "paths": [], "reason": "", "valid": false}
+]

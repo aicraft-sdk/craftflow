@@ -140,6 +140,14 @@ def main() -> int:
           len(choice_rows) == 5 and [r[1] for r in choice_rows if len(r) == 3] == list(CANDIDATE_CHOICE_REPLIES), str(choice_rows))
     check("(g) no candidate_choice row offers skip", all("skip" not in " ".join(r).lower() for r in choice_rows), str(choice_rows))
     check("(g) control: an absent gate value is reported missing", "bogus_agent_failed" not in gate_rows, "")
+    paths = {r[0]: r[1] for r in table_rows(block(text, "## Agent File Paths")) if len(r) == 2}
+    check("(h) the Agent File Paths table has a qa-researcher row pointing at its agent file",
+          paths.get("qa-researcher") == "`tools/craftflow-plugin/plugins/craftflow/agents/qa-researcher.md`", str(paths.get("qa-researcher")))
+    qa_rows = {r[0]: r for r in table_rows(block(routes, "### Cursor QA contracts")) if len(r) == 2}
+    check("(h) routes.md has a Cursor QA contracts row for qa-researcher naming the validator and the read-by-path rule",
+          "--agent qa-researcher" in " ".join(qa_rows.get("qa-researcher", [])) and "skills/qa-strategy/SKILL.md" in " ".join(qa_rows.get("qa-researcher", [])),
+          str(qa_rows))
+    check("(h) routes.md line 3 still announces QA as pending (the route stays dormant)", "QA and TRIAGE are not yet available" in routes, "")
     print()
     for e in _errors:
         print(e)

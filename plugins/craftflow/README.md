@@ -13,8 +13,8 @@ Every build, debug, review, and plan task routes through a single entry point th
 ## What it does
 
 - **Routes all dev tasks** — one router (`craftflow-router`) classifies intent and dispatches to the right agent chain automatically
-- **Agent chain** — 15 specialized agents: planner, component-builder, bug-investigator, code-reviewer, silent-failure-hunter, integration-verifier, and more
-- **36 skills** — planning patterns, TDD, code generation, debugging, diff-driven docs, workflow status, workflow retrospectives, and others; the large ones keep a small core and load detail from `references/` on demand
+- **Agent chain** — 16 specialized agents: planner, component-builder, bug-investigator, code-reviewer, silent-failure-hunter, integration-verifier, and more
+- **37 skills** — planning patterns, TDD, code generation, debugging, diff-driven docs, workflow status, workflow retrospectives, and others; the large ones keep a small core and load detail from `references/` on demand
 - **Hook system** — 29 hook bindings across 11 lifecycle events (Python) for memory protection, write guards, URL caching, and session continuity
 - **Shared state** — `.craftflow/state/` is readable by both Claude Code and Cursor
 - **Feature-named workflows** — workflow folders, files, and worktrees are named after the feature (`wf-auth-refactor-20260706-d4e5f6a7`) so you can identify them at a glance
@@ -42,6 +42,7 @@ Each agent pins its model in its `model:` frontmatter line:
 | `bug-investigator` | opus | root-cause proof before any fix |
 | `doubt-verifier` | opus | adversarial verification of claims |
 | `architecture-scanner` | opus | deepening-candidate scan and HTML report for CODEBASE-HEALTH |
+| `qa-researcher` | sonnet | single-source QA scan with a Router Contract (QA route, dormant until it ships) |
 | `component-builder` | sonnet | TDD execution of an approved phase |
 | `code-reviewer` | sonnet | diff review |
 | `silent-failure-hunter` | sonnet | error-handling review |

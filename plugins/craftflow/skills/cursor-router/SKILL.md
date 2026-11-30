@@ -86,6 +86,7 @@ All agent .md files live under:
 | plan-gap-reviewer | `tools/craftflow-plugin/plugins/craftflow/agents/plan-gap-reviewer.md` |
 | skill-author | `tools/craftflow-plugin/plugins/craftflow/agents/skill-author.md` |
 | architecture-scanner | `tools/craftflow-plugin/plugins/craftflow/agents/architecture-scanner.md` |
+| qa-researcher | `tools/craftflow-plugin/plugins/craftflow/agents/qa-researcher.md` |
 
 ## 1. Intent Routing
 

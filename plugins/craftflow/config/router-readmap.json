@@ -48,7 +48,7 @@
     {"file": "skills/craftflow-router/references/codebase-health-workflow.md", "class": "start", "workflows": ["CODEBASE-HEALTH"], "trigger": "CODEBASE-HEALTH preparation", "happy_path": true},
     {"file": "skills/craftflow-router/references/qa-workflow.md", "class": "start", "workflows": ["QA"], "trigger": "QA preparation", "happy_path": true},
     {"file": "skills/craftflow-router/references/qa-research.md", "class": "stage", "workflows": ["QA"], "trigger": "QA research fan-out", "happy_path": true},
-    {"file": "skills/craftflow-router/references/qa-plan.md", "class": "stage", "workflows": ["QA"], "trigger": "qa-plan dispatch", "happy_path": true, "variant": "standard"},
+    {"file": "skills/craftflow-router/references/qa-plan.md", "class": "stage", "workflows": ["QA"], "trigger": "qa-plan dispatch", "happy_path": true},
     {"file": "skills/craftflow-router/references/qa-plan-review.md", "class": "stage", "workflows": ["QA"], "trigger": "qa-plan returns", "happy_path": true, "variant": "standard"},
     {"file": "skills/craftflow-router/references/qa-preflight-and-grants.md", "class": "stage", "workflows": ["QA"], "trigger": "test-plan approval cleared, or any QA grant gate", "happy_path": true},
     {"file": "skills/craftflow-router/references/qa-build-and-review.md", "class": "stage", "workflows": ["QA"], "trigger": "qa-build dispatch", "happy_path": true},

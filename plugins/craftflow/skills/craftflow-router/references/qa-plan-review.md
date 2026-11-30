@@ -1,3 +1,46 @@
-### qa-plan-review (pending)
+### QA plan review DAG
 
-Not yet used in this release.
+The review reuses `craftflow:plan-gap-reviewer` unchanged: fresh context, anti-anchoring, read-only, the same role it plays in PLAN. The `qa-plan`, `qa-plan-review`, `qa-re-plan` and `qa-plan-review-2` tasks form one bounded DAG. There are at most 2 fresh-review passes.
+
+```text
+TaskCreate({
+  subject: "CRAFTFLOW plan-gap-reviewer: Fresh review of test plan",
+  description: "wf:{workflow_uuid}\nkind:agent\norigin:router\nphase:qa-plan-review\nplan:.craftflow/qa/{workflow_uuid}/test-plan.md\nscope:N/A\nreason:Anti-anchoring coverage review of saved test plan\n\nRead {plugin_root}/skills/qa-strategy/SKILL.md first: it is the coverage lens for this review, and it arrives as a file because you load no skills. Review the saved test plan and environment plan against the original user request and the feature map. Judge COVERAGE: are error paths represented, not just happy paths? Are edge cases concrete rather than gestured at? Could every assertion actually fail? Does every group of controls in the User Action Inventory get reduced by a NAMED technique that states what it leaves uncovered, or is coverage silently dropped? Does every BEHAVIOUR_SURFACE entry in the feature map (every auth role or entitlement, flag or config key, declared limit) appear in the coverage-by-behaviour-dimension table with a named technique and a stated uncovered remainder, or is a dimension silently fixed to one value by the env plan and never varied? Is the environment plan executable, or does it hand-wave provisioning? Check the feature map's contradiction table against the plan: does every row marked blocking get settled, by a probe scenario, a bound variable or a recorded user decision, before anything that depends on it runs? Does every deferred row name the scenario it shaped, and does that scenario exist? Then reconcile the plan against itself: do the scenario ids in every rollup (by class, by tier, by wave) add up to the stated total, and does each claimed case count name the scenario rows that deliver it?\n\nDenied reads: {quarantine}\n\n## Grants\n{one line per qa.negotiation.grants entry: name: granted|denied|ask}\nPlan within these grants. A plan that needs a grant marked denied or ask is an open decision: record it as a FINDING. Do not ask the user.",
+  activeForm: "Fresh-reviewing test plan"
+}) -> qa_plan_review_task_id
+TaskUpdate({ taskId: qa_plan_review_task_id, addBlockedBy: [qa_plan_task_id] })
+
+TaskCreate({
+  subject: "CRAFTFLOW planner: Revise test plan after fresh review",
+  description: "wf:{workflow_uuid}\nkind:agent\norigin:router\nphase:qa-re-plan\nplan:.craftflow/qa/{workflow_uuid}/test-plan.md\nscope:N/A\nreason:Revise plan artifacts if fresh review finds blocking issues\n\nOnly run if pass 1 finds blocking issues. Amend the saved artifacts using the structured review findings. Verify every finding against the cited source before accepting it, and record which findings were the plan's error and which the reviewer's. SWEEP ALL THREE ARTIFACTS (feature-map.md, test-plan.md and env-plan.md) for every restatement of each corrected fact, including handoff sections, scope statements, provenance paragraphs, open-question tables, routed-out findings, prerequisite tables and degradation tables. Re-run every rollup and every stated arithmetic sum the amendment touched. Report AMENDED_FILES, STALE_SWEEP and RECONCILIATION_RERUN: the pass-2 gate fails closed without all three. Never edit product code and create no file outside .craftflow/.\n\nDenied reads: {quarantine}\n\n## Grants\n{one line per qa.negotiation.grants entry: name: granted|denied|ask}\nPlan within these grants. A plan that needs a grant marked denied or ask is an open decision: return STATUS: NEEDS_CLARIFICATION naming the grant in USER_INPUT_NEEDED. Do not ask the user.\n\n## SKILL_HINTS\ncraftflow:qa-strategy\n\n## Target Plan File\n.craftflow/qa/{workflow_uuid}/test-plan.md",
+  activeForm: "Revising test plan"
+}) -> qa_replan_task_id
+TaskUpdate({ taskId: qa_replan_task_id, addBlockedBy: [qa_plan_review_task_id] })
+
+TaskCreate({
+  subject: "CRAFTFLOW plan-gap-reviewer: Fresh review of revised test plan",
+  description: "wf:{workflow_uuid}\nkind:agent\norigin:router\nphase:qa-plan-review-2\nplan:.craftflow/qa/{workflow_uuid}/test-plan.md\nscope:N/A\nreason:Anti-anchoring review of the amended test plan (pass 2)\n\nOnly run if qa-re-plan produced revised artifacts after pass 1 findings. Read {plugin_root}/skills/qa-strategy/SKILL.md first: it is the coverage lens pass 1 applied, and it arrives as a file because you load no skills. Apply the same coverage lens, and additionally judge the AMENDMENT ITSELF: does every corrected fact now read consistently across all three artifacts, or does some section still state the retracted position as current? Do the rollups, wave sizes and every prose arithmetic sum reflect the new scenario count? Does every scenario the amendment added appear in a coverage-table row, a wave, a class bucket and a tier bucket? Does every fixture, observability row and open decision the amendment invalidated get updated rather than left pointing at the old values? A half-propagated correction is the failure this pass exists to catch.\n\nDenied reads: {quarantine}\n\n## Grants\n{one line per qa.negotiation.grants entry: name: granted|denied|ask}\nPlan within these grants. A plan that needs a grant marked denied or ask is an open decision: record it as a FINDING. Do not ask the user.",
+  activeForm: "Fresh-reviewing revised test plan"
+}) -> qa_plan_review_pass2_task_id
+TaskUpdate({ taskId: qa_plan_review_pass2_task_id, addBlockedBy: [qa_replan_task_id] })
+```
+
+- **The coverage lens is a sanctioned Read, not a new rubric.** `plan-gap-reviewer` natively asks whether a plan is buildable; a QA plan also needs "is it thorough". The reviewer loads no skills and has no `Skill` tool, so SKILL_HINTS cannot reach it: the scaffold names one neutral discipline file to Read by path, `{plugin_root}/skills/qa-strategy/SKILL.md`. It holds test-design discipline, not author narrative or prior findings, so the fresh-context design is intact.
+- **Pass 1 returns `PASS`:** the router prunes `qa-re-plan` and `qa-plan-review-2` explicitly (mark `deleted`; when the host task system cannot delete, mark `completed` with the note `pruned — unused review branch`) and verifies no downstream task is left blocked by a pruned one.
+- **Pass 1 returns `FINDINGS`:** keep both alive. The amendment runs as `qa-re-plan`, gated below, and `qa-plan-review-2` reviews the amended artifacts in fresh context. There are at most 2 fresh-review passes; a third is never created.
+- When the last review pass returns `PASS`, the approval gate in `qa-plan.md` (`### QA test-plan approval`) applies.
+
+### QA amendment sweep gate
+
+An amendment is never self-certified, the fail-closed rule BUILD applies to a remediation fix. QA's proof is a sweep rather than a test run, because a QA amendment is a text change spread across three coupled artifacts. Before `qa-plan-review-2` is created, the `qa-re-plan` report must carry all three of:
+
+- `AMENDED_FILES`: every artifact touched, each with the revision marker (`r2`, `r3`, ...) written into its header. All three plan artifacts are in scope on every amendment: the feature map's handoff section and the env plan's blocker, prerequisite and degradation tables restate the same facts in their own words, and a `grep` for the corrected phrasing will not find them.
+- `STALE_SWEEP`: for each corrected fact, the search used to locate every restatement of the pre-amendment claim and the hit count remaining in the amended tree. A non-zero count that is not individually justified fails the gate.
+- `RECONCILIATION_RERUN`: the arithmetic restated after the amendment (class ids = tier ids = wave ids = stated total), plus every rollup, wave size, prose sum and degradation denominator the scenario-count change touched.
+
+**The gate is a script, not a judgement.** Save those three blocks from the `qa-re-plan` report verbatim to `.craftflow/qa/{workflow_uuid}/re-plan-report.md` and run `python3 "{plugin_root}/scripts/craftflow_qa_plan_gates.py" sweep --report .craftflow/qa/{workflow_uuid}/re-plan-report.md`. The `sweep` gate must exit 0 before pass 2 is created. On exit 2 it prints the problems: do NOT create the pass-2 task, and send `qa-re-plan` back until the sweep is supplied.
+
+- This sweep gate is QA's whole amendment verification and the stronger of the two available mechanisms, since it refuses to create the pass-2 task at all where a review lane only produces findings. PLAN's amendment lane is PLAN-only: `qa-plan-review` and `qa-plan-review-2` set no `REVIEW_MODE` and inherit the fresh default, which is correct because both QA passes are fresh.
+- A correction believed in one artifact and contradicted in another is worse than the original error, because the reader who checks one file comes away confident.
+- **A plan-phase-only stop makes pass 2 mandatory.** The single-pass default is justified by execution reviewing the plan implicitly: a plan with bad coverage produces a report with thin evidence. When the user scopes the workflow to the plan phase, that safety net does not exist and nothing downstream catches an unswept amendment. Run pass 2 whenever pass 1 returned findings, and do not offer to skip it.
+- Known limit: an amendment made after `qa-plan-review-2` has passed is not re-read by anything.

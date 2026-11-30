@@ -64,7 +64,7 @@ Generated from `config/router-readmap.json` by `scripts/craftflow_router_readset
 | start | CODEBASE-HEALTH preparation | `references/codebase-health-workflow.md` | CODEBASE-HEALTH | - | yes |
 | start | QA preparation | `references/qa-workflow.md` | QA | - | yes |
 | stage | QA research fan-out | `references/qa-research.md` | QA | - | yes |
-| stage | qa-plan dispatch | `references/qa-plan.md` | QA | standard | yes |
+| stage | qa-plan dispatch | `references/qa-plan.md` | QA | - | yes |
 | stage | qa-plan returns | `references/qa-plan-review.md` | QA | standard | yes |
 | stage | test-plan approval cleared, or any QA grant gate | `references/qa-preflight-and-grants.md` | QA | - | yes |
 | stage | qa-build dispatch | `references/qa-build-and-review.md` | QA | - | yes |
