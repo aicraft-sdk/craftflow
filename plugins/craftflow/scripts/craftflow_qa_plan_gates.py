@@ -15,8 +15,8 @@ Two subcommands, each printing one JSON line:
         RECONCILIATION_RERUN. The router creates the pass-2 review only on exit 0.
 
 `sweep` is an attestation gate: it checks that the report states every field, every hit count and a
-real justification, not that the sweep itself was run. A justification of no, false, n/a or none
-does not count.
+real justification, not that the sweep itself was run. A justification of no, false, n/a, none,
+tbd, todo, a dash or "not applicable" does not count.
 
 Exit codes: 0 gate passed, 2 gate failed or unusable input (missing, unreadable or non-UTF-8 files
 included). No other exit code is defined; the router treats any other as a block.
@@ -48,7 +48,7 @@ _MARKER = re.compile(r"\br\d+\b")
 _COUNT_AFTER = re.compile(r"\b(?:hits?|count|remaining)\b[\"']?\s*[:=]\s*(\d+)", re.I)
 _COUNT_BEFORE = re.compile(r"\b(\d+)\s+(?:hits?|remaining|restatements?)\b", re.I)
 _JUSTIFIED = re.compile(r"\bjustif\w*\b[\"']?\s*[:=]\s*([^\n]*)", re.I)
-_NOT_A_REASON = {"", "no", "false", "n/a", "none", "null", "~", "[]"}
+_NOT_A_REASON = {"", "no", "false", "n/a", "na", "not applicable", "none", "null", "~", "[]", "-", "tbd", "todo"}
 _EMPTY_VALUES = {"", "[]", '""', "''", "none", "n/a", "null", "~"}
 
 

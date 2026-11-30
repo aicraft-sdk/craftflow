@@ -11,7 +11,7 @@ Router-inline, before the `qa-plan` task is dispatched: steps 1 to 4 run in the 
    - `{slug}` is the recalled record's slug, the user's `tie` pick, or `derived_slug` from `results.topology` for a `none` run.
    - `--repos` is only the paths without a `: no member` warning; such a path produces no member and would make `write` exit 2. A warning without that mark is a partly parsed remote and its path stays in.
    - Exit 2 from `write` or `verify`, or exit 1 from `write`, is the router's failure, not the user's: stop at the phase's `human_action` checkpoint and show the one-line `{"error": ...}` it printed. On success append `topology_written` (`status: confirmed`).
-   - Print every `refused` entry `write` returns as its section, line number and shape, never the value: the user sees which secret-shaped lines were left out.
+   - Print every `refused` entry `write` returns as its section, line number and shape, never the value: the user sees which secret-shaped lines were left out. Print the `unhashed` list beside it: those fingerprint files were unreadable and are not pinned.
    - Exit 1 from `resolve` means no recall (treat the run as `none`); exit 1 from `verify` means `unverified`. Neither is ever read as confirmed.
    - `env-plan.md` does not exist until the plan agent writes it, so the write cannot be earlier. A run that aborts after this point must not lose the one expensive thing it produced; this is the one write a plan phase makes outside `.craftflow/`.
 

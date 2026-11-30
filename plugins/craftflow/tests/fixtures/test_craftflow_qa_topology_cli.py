@@ -181,8 +181,33 @@ with tempfile.TemporaryDirectory() as tmp:
             ("unverified", [{"member": "github.com/org/a", "file": "package.json"}]),
         )
         check("hash_candidates skips an unreadable candidate instead of raising", T.hash_candidates(pathlib.Path(a)), {})
+        unhashed = []
+        T.hash_candidates(pathlib.Path(a), unhashed)
+        check("hash_candidates reports the unreadable candidate", unhashed, ["package.json"])
+        wargs = argparse.Namespace(slug="github.com--org--a", from_path=plan, corrections=None, template=None, ground_truth=None,
+                                   status="confirmed", repos=[a], home=home)
+        out = T.cmd_write(wargs, pathlib.Path(home))
+        check("write reports an unreadable candidate in unhashed, not silently",
+              out["unhashed"], [{"member": "github.com/org/a", "file": "package.json"}])
     finally:
         pathlib.Path.read_bytes = real_bytes
+    wargs = argparse.Namespace(slug="github.com--org--a", from_path=plan, corrections=None, template=None, ground_truth=None,
+                               status="confirmed", repos=[a], home=home)
+    out = T.cmd_write(wargs, pathlib.Path(home))
+    check("write with every candidate readable has an empty unhashed list", out["unhashed"], [])
+    rec = pathlib.Path(home) / "topology" / "github.com--org--a" / "topology.md"
+    before = rec.read_bytes()
+    try:
+        pathlib.Path.read_text = failing_read(real_text, "github.com--org--a/topology.md", "read_text")
+        try:
+            T.cmd_write(wargs, pathlib.Path(home))
+            refused = None
+        except T.UsageError as exc:
+            refused = str(exc)
+    finally:
+        pathlib.Path.read_text = real_text
+    check("write refuses (UsageError) on an unreadable existing record", refused is not None and "unreadable" in refused, True)
+    check("the unreadable record is untouched and not renamed", (rec.read_bytes() == before, glob.glob(str(rec) + ".corrupt-*")), (True, []))
 
 if FAILS:
     print("FAILED: %d" % len(FAILS))

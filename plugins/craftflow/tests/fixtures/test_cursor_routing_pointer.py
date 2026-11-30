@@ -147,6 +147,9 @@ def main() -> int:
     check("(h) routes.md has a Cursor QA contracts row for qa-researcher naming the validator and the read-by-path rule",
           "--agent qa-researcher" in " ".join(qa_rows.get("qa-researcher", [])) and "skills/qa-strategy/SKILL.md" in " ".join(qa_rows.get("qa-researcher", [])),
           str(qa_rows))
+    row = " ".join(qa_rows.get("qa-researcher", []))
+    check("(h) the Cursor qa-researcher row states the BLOCKING tie, the partial-coverage rule and the incomplete-surface rule",
+          all(n in row for n in ("BLOCKING true", "BLOCKING false", "partial", "GAPS")), row)
     check("(h) routes.md line 3 still announces QA as pending (the route stays dormant)", "QA and TRIAGE are not yet available" in routes, "")
     print()
     for e in _errors:

@@ -120,7 +120,7 @@ code, out = run(["sweep", "--report", "/nonexistent-report-xyz.md"])
 check("a missing report file fails with exit 2", (code, out["ok"]), (2, False))
 code, out = sweep("")
 check("an empty report fails all three fields", (code, len(out["problems"])), (2, 3))
-for bad in ("no", "false", "n/a", "none", "N/A", "'no'"):
+for bad in ("no", "false", "n/a", "none", "N/A", "'no'", "tbd", "TBD", "todo", "-", "na", "not applicable", "Not Applicable"):
     code, out = sweep(GOOD_REPORT.replace("hits: 0", "hits: 2\n      justified: " + bad))
     check("justified %s does not justify a non-zero count" % bad, (code, [p for p in out["problems"] if "STALE_SWEEP" in p] != []), (2, True))
 

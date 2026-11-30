@@ -94,7 +94,7 @@ CONTRACT {"s":"PASS","b":false,"cr":0}
 ```yaml
 verdict:
   STATUS: PASS | FAIL | BLOCKED
-  BLOCKING: false
+  BLOCKING: false    # true only with BLOCKED, false with PASS
   NEXT_ACTION: complete | gate
   GRANT_NEEDED: []    # names from ## Grants, non-empty only with BLOCKED
 rationale:
@@ -136,7 +136,9 @@ rationale:
 **Contract rules:**
 - `PASS` needs `SOURCE_COVERAGE` full or partial with a non-empty `USER_FLOW` or `SYSTEM_FLOW`, or `empty` or `unavailable` with a `SOURCE_COVERAGE_REASON`. An empty source honestly reported is a PASS.
 - `BLOCKED` needs `NEXT_ACTION: gate` and a non-empty `GRANT_NEEDED`. A source a `denied` grant keeps from you is `unavailable` or `partial` with reason `denied grant: <name>`: a PASS, never BLOCKED, never FAIL.
-- Every `BEHAVIOUR_SURFACE` entry sets `enumerated_from` and `complete`. `complete: true` with `enumerated_from: code` on an auth entry is almost always wrong. Never pre-reduce the surface.
+- `BLOCKING` is `true` with `BLOCKED` and `false` with `PASS`.
+- `PASS` with `partial` coverage needs a `SOURCE_COVERAGE_REASON` or a `GAPS` entry.
+- Every `BEHAVIOUR_SURFACE` entry sets `enumerated_from` and `complete`. `complete: false` needs a `GAPS` entry. `complete: true` with `enumerated_from: code` on an auth entry is almost always wrong. Never pre-reduce the surface.
 - `BEHAVIOUR_SURFACE: []` with full coverage on a code source must be explained in `GAPS`; silence is not evidence.
 - Every `CLAIMS` entry carries evidence; a claim without a locatable source is a guess, so drop it or move it to `GAPS`.
 - Reading outside your `SOURCE` is `STATUS: FAIL`.

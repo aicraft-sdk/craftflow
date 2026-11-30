@@ -66,6 +66,7 @@ DOC_PINS = (
     (PLAN, "craftflow_qa_plan_gates.py"),
     (PLAN, "Print every `refused` entry"),
     (PLAN, "never the value"),
+    (PLAN, "Print the `unhashed` list"),
     (PLAN, "Any other exit code blocks"),
     (PLAN, "exit 1 from `verify` means `unverified`"),
     (REVIEW, "### QA plan review DAG"),

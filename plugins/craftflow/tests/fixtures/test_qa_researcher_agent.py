@@ -71,7 +71,9 @@ def problems(text: str) -> List[str]:
                    "CONTRACT {", "### Router Contract (MACHINE-READABLE)", "verdict:", "rationale:",
                    "READ-ONLY", "Memory First", "Completion is router-owned", "Do NOT call `TaskUpdate`",
                    "do NOT attempt to write directly to the workflow artifact JSON",
-                   "scripts/schemas/qa-researcher.json"):
+                   "scripts/schemas/qa-researcher.json", "`BLOCKING` is `true` with `BLOCKED` and `false` with `PASS`",
+                   "needs a `SOURCE_COVERAGE_REASON` or a `GAPS` entry", "`complete: false` needs a `GAPS` entry",
+                   "BLOCKING: false    # true only with BLOCKED"):
         if needle not in text:
             out.append(f"lacks {needle!r}")
     if "model: inherit" in text or "agent-common" in text:
@@ -107,6 +109,10 @@ def main() -> int:
             "incident field dropped": lambda t: t.replace("DENIED_READ_INCIDENTS", "INCIDENTS"),
             "contract heading lost": lambda t: t.replace("### Router Contract (MACHINE-READABLE)", "### Contract"),
             "completion rule lost": lambda t: t.replace("Completion is router-owned", "Completion is yours"),
+            "BLOCKING tie lost": lambda t: t.replace("`BLOCKING` is `true` with `BLOCKED`", "`BLOCKING` is free with `BLOCKED`", 1),
+            "partial-coverage rule lost": lambda t: t.replace("needs a `SOURCE_COVERAGE_REASON` or a `GAPS` entry", "needs nothing", 1),
+            "incomplete-surface rule lost": lambda t: t.replace("`complete: false` needs a `GAPS` entry", "`complete: false` is fine", 1),
+            "template BLOCKING line unfixed": lambda t: t.replace("BLOCKING: false    # true only with BLOCKED", "BLOCKING: false", 1),
             "single-source rule lost": lambda t: t.replace("ONE source", "any source"),
         }
         for label, fn in mutations.items():

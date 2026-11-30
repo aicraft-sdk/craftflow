@@ -150,14 +150,10 @@ def scan_repos(repos: list[str]) -> tuple[dict[str, list[str]], list[str], dict[
     return run_members, warnings, member_repo
 
 
-
 def _valid_front(front: dict | None) -> bool:
     if front is None:
         return False
-    lists_ok = all(
-        isinstance(front.get(key), list) and all(isinstance(v, str) for v in front[key])
-        for key in ("members", "aliases")
-    )
+    lists_ok = all(isinstance(front.get(k), list) and all(isinstance(v, str) for v in front[k]) for k in ("members", "aliases"))
     return (
         lists_ok
         and isinstance(front.get("fingerprints"), dict)
@@ -168,10 +164,10 @@ def _valid_front(front: dict | None) -> bool:
 
 
 def read_front(path: Path) -> dict | None:
-    """The record's front block when it parses, decodes as UTF-8, and has the expected shape."""
+    """The record's front block; None means corrupt (decode or shape). OSError propagates: unreadable is not corrupt."""
     try:
         text = path.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
+    except UnicodeDecodeError:
         return None
     front = parse_front_block(text)
     return front if _valid_front(front) else None
@@ -188,7 +184,11 @@ def load_records(home: Path) -> tuple[list[dict], list[str]]:
         path = entry / "topology.md"
         if not validate_slug(entry.name) or not path.is_file():
             continue
-        front = read_front(path)
+        try:
+            front = read_front(path)
+        except OSError as exc:
+            warnings.append(f"{path}: unreadable ({type(exc).__name__}); skipped")
+            continue
         if front is None:
             warnings.append(f"{path}: unparseable front block; treated as absent")
             continue
@@ -196,25 +196,26 @@ def load_records(home: Path) -> tuple[list[dict], list[str]]:
     return records, warnings
 
 
-def hash_candidates(repo: Path) -> dict[str, str]:
+def hash_candidates(repo: Path, unhashed: list[str] | None = None) -> dict[str, str]:
+    """Digest of each fingerprint candidate present in the repo; unreadable ones are named in `unhashed`."""
     out: dict[str, str] = {}
     for name in FINGERPRINT_CANDIDATES:
-        path = repo / name
-        digest = _sha256_or_none(path)
+        digest, unreadable = _hash_file(repo / name)
         if digest is not None:
             out[name] = digest
+        elif unreadable and unhashed is not None:
+            unhashed.append(name)
     return out
 
 
-def _sha256_or_none(path: Path) -> str | None:
-    """The file's SHA-256, or None when it is absent or unreadable (so it can never match a record)."""
+def _hash_file(path: Path) -> tuple[str | None, bool]:
+    """(SHA-256 or None, unreadable): an absent file is (None, False), an unreadable one (None, True)."""
     try:
         if not path.is_file():
-            return None
-        return hashlib.sha256(path.read_bytes()).hexdigest()
+            return None, False
+        return hashlib.sha256(path.read_bytes()).hexdigest(), False
     except OSError:
-        return None
-
+        return None, True
 
 
 def _atomic_write(path: Path, text: str) -> None:
@@ -305,7 +306,10 @@ def cmd_resolve(args: argparse.Namespace, home: Path) -> dict:
 def cmd_verify(args: argparse.Namespace, home: Path) -> dict:
     slug = _require_slug(args.slug)
     path = record_path(home, slug)
-    front = read_front(path) if path.is_file() else None
+    try:
+        front = read_front(path) if path.is_file() else None
+    except OSError as exc:
+        raise UsageError(f"record for slug {slug!r} is unreadable ({type(exc).__name__})") from exc
     if front is None:
         raise UsageError(f"no parseable record for slug {slug!r} under {home}")
     run_members, warnings, member_repo = scan_repos(args.repos)
@@ -329,7 +333,7 @@ def cmd_verify(args: argparse.Namespace, home: Path) -> dict:
         for rel in sorted(recorded):
             # Only candidate names are ever hashed: a record cannot point the
             # verifier at an arbitrary path.
-            now = _sha256_or_none(repo / rel) if rel in FINGERPRINT_CANDIDATES else None
+            now = _hash_file(repo / rel)[0] if rel in FINGERPRINT_CANDIDATES else None
             if now != recorded[rel]:
                 mismatched.append({"member": member, "file": rel})
     status = front.get("status")
@@ -377,12 +381,16 @@ def cmd_write(args: argparse.Namespace, home: Path) -> dict:
     sections_before: dict[str, str] = {}
     corrupt: Path | None = None
     if path.is_file():
-        front = read_front(path)
+        try:
+            front = read_front(path)
+            text = path.read_text(encoding="utf-8") if front is not None else ""
+        except OSError as exc:
+            raise UsageError(f"record {slug!r} is unreadable ({type(exc).__name__}); not replacing it") from exc
         if front is None:
             corrupt = _rename_corrupt(path)
         else:
             existing = front
-            sections_before = record_sections(path.read_text(encoding="utf-8"))
+            sections_before = record_sections(text)
 
     refused: list[dict] = []
     sections = {key: _copy(_slice(plan_lines, start, stop), key, refused) for key, start, stop in ENV_PLAN_SLICES}
@@ -399,8 +407,11 @@ def cmd_write(args: argparse.Namespace, home: Path) -> dict:
 
     merged = merge_members(existing, run_members)
     fingerprints = dict(existing.get("fingerprints", {}))
+    unhashed: list[dict] = []
     for member, repo in member_repo.items():
-        fingerprints[member] = hash_candidates(repo)
+        names: list[str] = []
+        fingerprints[member] = hash_candidates(repo, names)
+        unhashed += [{"member": member, "file": name} for name in names]
     front = {
         "aliases": merged["aliases"],
         "fingerprints": fingerprints,
@@ -418,6 +429,7 @@ def cmd_write(args: argparse.Namespace, home: Path) -> dict:
         "status": args.status,
         "members": merged["members"],
         "refused": refused,
+        "unhashed": unhashed,
         "corrupt_renamed": str(corrupt) if corrupt else None,
         "warnings": warnings,
     }
