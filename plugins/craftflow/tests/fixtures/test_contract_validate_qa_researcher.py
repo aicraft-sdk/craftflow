@@ -35,9 +35,10 @@ SURFACE_OK = (
     '      values: ["admin", "viewer"]\n'
     '      default: "viewer"\n'
     '      enumerated_from: "code"\n'
-    "      complete: false\n"
+    "      complete: true\n"
     '      changes: "403 for viewer"\n'
 )
+SURFACE_INCOMPLETE = SURFACE_OK.replace("complete: true", "complete: false")
 
 
 def check(name, actual, expected):
@@ -98,7 +99,7 @@ check("empty coverage with a reason and no flows is valid",
 check("unavailable coverage with a reason is valid",
       fields(contract(coverage="unavailable", reason='"jira not reachable"', flow="  USER_FLOW: []\n  SYSTEM_FLOW: []\n", source="tickets", surface="  BEHAVIOUR_SURFACE: []\n")), (0, []))
 check("BLOCKED with gate and a grant is valid",
-      fields(contract(status="BLOCKED", action="gate", grants='["db_access"]', coverage="partial", reason='"needs db"')), (0, []))
+      fields(contract(status="BLOCKED", blocking="true", action="gate", grants='["db_access"]', coverage="partial", reason='"needs db"')), (0, []))
 check("a code source, full coverage, empty surface, GAPS reason is valid",
       fields(contract(surface="  BEHAVIOUR_SURFACE: []\n", gaps='["no auth, flag or limit found: scanned guards and env reads"]')), (0, []))
 
@@ -112,9 +113,9 @@ check("an unknown SOURCE_COVERAGE is rejected", (code, "SOURCE_COVERAGE" in fs),
 
 print("\n[cross-field rule 1: BLOCKED needs gate and a grant]")
 check("BLOCKED without NEXT_ACTION gate is rejected",
-      fields(contract(status="BLOCKED", action="complete", grants='["db_access"]')), (1, ["NEXT_ACTION"]))
+      fields(contract(status="BLOCKED", blocking="true", action="complete", grants='["db_access"]')), (1, ["NEXT_ACTION"]))
 check("BLOCKED with an empty GRANT_NEEDED is rejected",
-      fields(contract(status="BLOCKED", action="gate", grants="[]")), (1, ["GRANT_NEEDED"]))
+      fields(contract(status="BLOCKED", blocking="true", action="gate", grants="[]")), (1, ["GRANT_NEEDED"]))
 check("a grant named on a non-BLOCKED status is rejected",
       fields(contract(status="PASS", action="complete", grants='["db_access"]')), (1, ["GRANT_NEEDED"]))
 check("gate on a non-BLOCKED status is rejected",
@@ -132,10 +133,10 @@ check("a FAIL status is not held to the flow rule",
 
 print("\n[cross-field rule 3: every surface entry has enumerated_from and complete]")
 no_enum = SURFACE_OK.replace('      enumerated_from: "code"\n', "")
-no_complete = SURFACE_OK.replace("      complete: false\n", "")
+no_complete = SURFACE_OK.replace("      complete: true\n", "")
 check("a surface entry without enumerated_from is rejected", fields(contract(surface=no_enum)), (1, ["BEHAVIOUR_SURFACE"]))
 check("a surface entry without complete is rejected", fields(contract(surface=no_complete)), (1, ["BEHAVIOUR_SURFACE"]))
-check("a non-boolean complete is rejected", fields(contract(surface=SURFACE_OK.replace("complete: false", 'complete: "no"'))), (1, ["BEHAVIOUR_SURFACE"]))
+check("a non-boolean complete is rejected", fields(contract(surface=SURFACE_OK.replace("complete: true", 'complete: "no"'))), (1, ["BEHAVIOUR_SURFACE"]))
 check("a second entry that lacks the fields is rejected even when the first is fine",
       fields(contract(surface=SURFACE_OK + '    - dimension: "limit"\n      name: "MAX_ROWS"\n')), (1, ["BEHAVIOUR_SURFACE"]))
 
@@ -148,6 +149,38 @@ check("a non-code source with an empty surface needs no GAPS reason",
       fields(contract(source="tickets", surface="  BEHAVIOUR_SURFACE: []\n")), (0, []))
 check("code with partial coverage and an empty surface needs no GAPS reason",
       fields(contract(source="code", coverage="partial", reason='"half the repo"', surface="  BEHAVIOUR_SURFACE: []\n")), (0, []))
+
+print("\n[blank list entries do not count as content]")
+check("a USER_FLOW of one empty mapping and no SYSTEM_FLOW does not satisfy PASS",
+      fields(contract(flow="  USER_FLOW:\n    - {}\n  SYSTEM_FLOW: []\n")), (1, ["SOURCE_COVERAGE"]))
+check("a SYSTEM_FLOW of one blank string does not satisfy PASS",
+      fields(contract(flow='  USER_FLOW: []\n  SYSTEM_FLOW: [""]\n')), (1, ["SOURCE_COVERAGE"]))
+check("GRANT_NEEDED of one blank string does not satisfy BLOCKED",
+      fields(contract(status="BLOCKED", blocking="true", action="gate", grants='[""]', coverage="partial", reason='"needs db"')), (1, ["GRANT_NEEDED"]))
+check("a blank string does not make a non-BLOCKED grant list non-empty",
+      fields(contract(grants='[""]')), (0, []))
+
+print("\n[BLOCKING follows STATUS]")
+check("BLOCKED with BLOCKING false is rejected",
+      fields(contract(status="BLOCKED", blocking="false", action="gate", grants='["db_access"]', coverage="partial", reason='"needs db"')), (1, ["BLOCKING"]))
+check("PASS with BLOCKING true is rejected", fields(contract(blocking="true")), (1, ["BLOCKING"]))
+check("FAIL with BLOCKING true is allowed", fields(contract(status="FAIL", blocking="true")), (0, []))
+
+print("\n[PASS with partial coverage says what is missing]")
+check("PASS with partial coverage and neither reason nor GAPS is rejected",
+      fields(contract(coverage="partial", reason="null")), (1, ["SOURCE_COVERAGE_REASON"]))
+check("PASS with partial coverage and a reason is valid",
+      fields(contract(coverage="partial", reason='"half the repo"')), (0, []))
+check("PASS with partial coverage and a GAPS entry is valid",
+      fields(contract(coverage="partial", reason="null", gaps='["services/ not read"]')), (0, []))
+check("PASS with partial coverage and only a blank GAPS entry is rejected",
+      fields(contract(coverage="partial", reason="null", gaps='[""]')), (1, ["SOURCE_COVERAGE_REASON"]))
+
+print("\n[an incomplete surface entry needs a GAPS entry]")
+check("complete false with no GAPS is rejected", fields(contract(surface=SURFACE_INCOMPLETE)), (1, ["GAPS"]))
+check("complete false with a blank GAPS entry is rejected", fields(contract(surface=SURFACE_INCOMPLETE, gaps='[""]')), (1, ["GAPS"]))
+check("complete false with a GAPS entry is valid",
+      fields(contract(surface=SURFACE_INCOMPLETE, gaps='["roles live in the db, not enumerated"]')), (0, []))
 
 print("\n[fail closed]")
 code, result, _ = run("not yaml at all")

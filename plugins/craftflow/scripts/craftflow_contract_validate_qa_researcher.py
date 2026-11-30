@@ -13,6 +13,11 @@ for `--agent qa-researcher`:
 3. Every BEHAVIOUR_SURFACE entry carries a non-empty enumerated_from and a boolean complete.
 4. A `code` or `code:{repo}` source with full coverage and an empty BEHAVIOUR_SURFACE needs a
    non-empty GAPS entry that says why.
+5. BLOCKING follows STATUS: BLOCKED needs BLOCKING true, PASS needs BLOCKING false.
+6. STATUS PASS with partial coverage needs a SOURCE_COVERAGE_REASON or a non-empty GAPS entry.
+7. A BEHAVIOUR_SURFACE entry with `complete: false` needs a non-empty GAPS entry.
+
+A list counts as non-empty only when at least one entry has content (`[""]` and `[{}]` do not).
 
 `qa_researcher_violations(parsed)` returns [{"field", "reason"}, ...]; it never raises for a
 malformed `parsed` (fail-closed: odd shapes are left to the schema pass or reported).
@@ -26,8 +31,18 @@ def _nonempty_str(value: Any) -> bool:
     return isinstance(value, str) and bool(value.strip())
 
 
+def _has_content(item: Any) -> bool:
+    """A list entry that says something: not None, not blank text, not an empty mapping or list."""
+    if isinstance(item, str):
+        return bool(item.strip())
+    if isinstance(item, (dict, list)):
+        return len(item) > 0
+    return item is not None
+
+
 def _nonempty_list(value: Any) -> bool:
-    return isinstance(value, list) and len(value) > 0
+    """A list with at least one entry that has content; `[""]` and `[{}]` do not count."""
+    return isinstance(value, list) and any(_has_content(item) for item in value)
 
 
 def _is_code_source(source: Any) -> bool:
@@ -50,6 +65,12 @@ def qa_researcher_violations(parsed: dict) -> List[dict]:
     grants = verdict.get("GRANT_NEEDED")
     coverage = rationale.get("SOURCE_COVERAGE")
 
+    # Rule 5: BLOCKING follows STATUS (FAIL may block or not).
+    if status == "BLOCKED" and verdict.get("BLOCKING") is not True:
+        bad("BLOCKING", "BLOCKED needs BLOCKING true")
+    if status == "PASS" and verdict.get("BLOCKING") is True:
+        bad("BLOCKING", "PASS needs BLOCKING false")
+
     # Rule 1: the grant gate pairing.
     if status == "BLOCKED":
         if action != "gate":
@@ -67,6 +88,10 @@ def qa_researcher_violations(parsed: dict) -> List[dict]:
         if coverage in ("full", "partial"):
             if not (_nonempty_list(rationale.get("USER_FLOW")) or _nonempty_list(rationale.get("SYSTEM_FLOW"))):
                 bad("SOURCE_COVERAGE", f"PASS with {coverage} coverage needs a non-empty USER_FLOW or SYSTEM_FLOW")
+            if coverage == "partial" and not (
+                _nonempty_str(rationale.get("SOURCE_COVERAGE_REASON")) or _nonempty_list(rationale.get("GAPS"))
+            ):
+                bad("SOURCE_COVERAGE_REASON", "PASS with partial coverage needs a SOURCE_COVERAGE_REASON or a GAPS entry")
         elif coverage in ("empty", "unavailable"):
             if not _nonempty_str(rationale.get("SOURCE_COVERAGE_REASON")):
                 bad("SOURCE_COVERAGE_REASON", f"PASS with {coverage} coverage needs a SOURCE_COVERAGE_REASON")
@@ -83,6 +108,9 @@ def qa_researcher_violations(parsed: dict) -> List[dict]:
                 break
             if not isinstance(entry.get("complete"), bool):
                 bad("BEHAVIOUR_SURFACE", f"entry {index} has no boolean complete")
+                break
+            if entry.get("complete") is False and not _nonempty_list(rationale.get("GAPS")):
+                bad("GAPS", f"BEHAVIOUR_SURFACE entry {index} has complete false and needs a GAPS entry")
                 break
 
     # Rule 4: an empty surface on a fully read code source must be explained.
