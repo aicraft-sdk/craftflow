@@ -264,8 +264,8 @@
       "unexplained": 3
     },
     "plugins/craftflow/tests/fixtures/test_route_replay_handoff.py": {
-      "noqa:E402": 3,
-      "unexplained": 3
+      "noqa:E402": 2,
+      "unexplained": 2
     },
     "plugins/craftflow/tests/fixtures/test_router_budget.py": {
       "noqa:BLE001": 1,

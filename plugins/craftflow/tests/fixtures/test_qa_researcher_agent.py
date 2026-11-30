@@ -10,7 +10,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
-from typing import Callable, Dict, List
+from typing import Any, Callable, Dict, List
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[2]
 AGENT = PLUGIN_ROOT / "agents" / "qa-researcher.md"
@@ -32,14 +32,14 @@ def check(name: str, cond: bool, reason: str = "") -> None:
         print(f"  FAIL: {name}: {reason}")
 
 
-def frontmatter(text: str) -> Dict[str, object]:
+def frontmatter(text: str) -> Dict[str, Any]:
     lines = text.splitlines()
     end = lines.index("---", 1)
-    fm: Dict[str, object] = {}
+    fm: Dict[str, Any] = {}
     key = None
     for line in lines[1:end]:
         if line.startswith("  - ") and key:
-            fm.setdefault(key, []).append(line[4:].strip())  # type: ignore[union-attr]
+            fm.setdefault(key, []).append(line[4:].strip())
         elif ":" in line and not line.startswith(" "):
             key, _, val = line.partition(":")
             fm[key.strip()] = val.strip() or []
@@ -61,7 +61,7 @@ def problems(text: str) -> List[str]:
         out.append(f"tools are {tools}")
     if fm.get("skills") != ["craftflow:qa-strategy"]:
         out.append(f"skills are {fm.get('skills')}")
-    end = int(fm["_end"])  # type: ignore[arg-type]
+    end = int(fm["_end"])
     if lines[end + 1:end + 4].count(ATTRIBUTION) != 1 or text.count(ATTRIBUTION) != 1:
         out.append("the attribution comment is not exactly once, right after the frontmatter")
     if len(text.encode("utf-8")) > MAX_BYTES:

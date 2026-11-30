@@ -8,16 +8,17 @@ until the stage files carry the law (Task 8.7) and the dispatcher rows exist (Ta
 from __future__ import annotations
 
 import copy
+import importlib
 import json
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any, Callable, Dict
+from typing import Callable, Dict
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PLUGIN_ROOT / "scripts"))
 
-import craftflow_route_replay_qa as qa  # noqa: E402
+qa = importlib.import_module("craftflow_route_replay_qa")
 
 FIXTURE = PLUGIN_ROOT / "tests" / "fixtures" / "qa-planning-replay.json"
 CASES = PLUGIN_ROOT / "tests" / "fixtures" / "qa-denied-reads-cases.json"
@@ -100,7 +101,9 @@ def tree_controls() -> None:
         t[qa.READMAP] = json.dumps(rm)
         return qa.registry_problems(t.__getitem__)
 
-    entry = lambda rm, rel: next(e for e in rm["files"] if e["file"] == rel)  # noqa: E731
+    def entry(rm: dict, rel: str) -> dict:
+        return next(e for e in rm["files"] if e["file"] == rel)
+
     check("registry: qa-plan.md limited to the standard variant is caught (read in both variants)",
           any("both variants" in p for p in readmap_mut(lambda rm: entry(rm, qa.PLAN).update(variant="standard"))), "")
     check("registry: qa-plan-review.md widened to every variant is caught",

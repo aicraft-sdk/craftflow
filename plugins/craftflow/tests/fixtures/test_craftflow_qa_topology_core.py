@@ -3,12 +3,13 @@
 
     python3 tests/fixtures/test_craftflow_qa_topology_core.py
 """
+import importlib
 import os
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "..", "scripts"))
-import craftflow_qa_topology_core as core  # noqa: E402
+core = importlib.import_module("craftflow_qa_topology_core")
 
 FAILS = []
 

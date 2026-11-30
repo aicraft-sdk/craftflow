@@ -26,7 +26,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import craftflow_routing_law as law  # noqa: E402
+import craftflow_routing_law as law
 
 RESEARCH = "skills/craftflow-router/references/qa-research.md"
 PLAN = "skills/craftflow-router/references/qa-plan.md"
@@ -353,8 +353,13 @@ def check_qa(fixture: Any, root: Path) -> List[Tuple[str, List[str]]]:
     seq: List[str] = []
     for sc in fixture["scenarios"]:
         seq += sequence_problems(sc, root)
-    cases = json.loads(rd(root, CASES))
-    read = lambda rel: rd(root, rel)  # noqa: E731
+    # The grammar fixture is test data owned by the checker's own plugin tree, not law of the tree under check
+    # (a `--plugin-root` copy carries only the registered replay fixtures).
+    cases = json.loads((Path(__file__).resolve().parents[1] / CASES).read_text(encoding="utf-8"))
+
+    def read(rel: str) -> str:
+        return rd(root, rel)
+
     return [
         ("routing law sends the QA request to QA and the repair request to DEBUG", routing_problems(fixture)),
         ("registry, stub removal, qa-plan in both variants and dispatcher rows", registry_problems(read)),
