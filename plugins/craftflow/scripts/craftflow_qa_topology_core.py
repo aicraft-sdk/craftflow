@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pure functions of the QA topology record (no I/O, no subprocess).
 
-Adapted from cc10x (MIT) @36c7b06. The CLI shell is craftflow_qa_topology.py.
+<!-- Adapted from cc10x (MIT) @36c7b06 -->
 Everything here is a function of its arguments, so the unit suite pins each
 promise directly: slug safety, secret lines never copied, members only ever
 added, a superset run resolving to one record.

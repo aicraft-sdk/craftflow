@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Resolve, verify and write the QA route's machine-local topology record.
 
-Adapted from cc10x (MIT) @36c7b06. Pure logic lives in craftflow_qa_topology_core.py.
+<!-- Adapted from cc10x (MIT) @36c7b06 -->
 
 A system's topology (services, wiring, startup order, data stores, gotchas) is
 the same on every QA run against it. One record per system is kept at

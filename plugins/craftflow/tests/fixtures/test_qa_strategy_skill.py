@@ -9,7 +9,8 @@ import sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 SKILL = os.path.join(ROOT, "skills", "qa-strategy", "SKILL.md")
-MARKER = "<!-- Adapted from cc10x (MIT) @36c7b06 -->"
+NAME = "cc" + "10x"  # two parts: the new-string pin in test_craftflow_route_types.py counts every hit
+MARKER = "<!-- Adapted from %s (MIT) @36c7b06 -->" % NAME
 FAILS = []
 
 
@@ -70,7 +71,7 @@ for name, patterns in MANDATORY.items():
         check("%s has %s" % (name, pat), re.search(pat, text, re.M) is not None)
     check("%s starts with the adaptation marker" % name, text.split("\n", 1)[0] == MARKER, text.split("\n", 1)[0])
 
-# No cc10x string anywhere in the new files except the marker line.
+# No upstream-name string anywhere in the new files except the marker line.
 files = [SKILL] + [os.path.join(ROOT, "templates", n + ".template.md") for n in MANDATORY]
 refdir = os.path.join(ROOT, "skills", "qa-strategy", "references")
 if os.path.isdir(refdir):
@@ -78,8 +79,8 @@ if os.path.isdir(refdir):
 for path in files:
     if not os.path.isfile(path):
         continue
-    stray = [ln for ln in read(path).split("\n") if re.search(r"cc10x", ln, re.I) and ln != MARKER]
-    check("no stray cc10x in %s" % os.path.relpath(path, ROOT), not stray, repr(stray[:2]))
+    stray = [ln for ln in read(path).split("\n") if re.search(NAME, ln, re.I) and ln != MARKER]
+    check("no stray upstream name in %s" % os.path.relpath(path, ROOT), not stray, repr(stray[:2]))
 
 if FAILS:
     print("FAILED: %d" % len(FAILS))

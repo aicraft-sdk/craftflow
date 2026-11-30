@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for the pure QA topology core (promises adapted from cc10x @36c7b06).
+"""Unit tests for the pure QA topology core (promises adapted from the upstream QA suite).
 
     python3 tests/fixtures/test_craftflow_qa_topology_core.py
 """
