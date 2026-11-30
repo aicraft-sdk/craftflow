@@ -1,0 +1,17 @@
+{
+  "planner": "opus",
+  "architecture-scanner": "opus",
+  "plan-gap-reviewer": "opus",
+  "plan-bakeoff-judge": "opus",
+  "bug-investigator": "opus",
+  "doubt-verifier": "opus",
+  "component-builder": "sonnet",
+  "code-reviewer": "sonnet",
+  "silent-failure-hunter": "sonnet",
+  "integration-verifier": "sonnet",
+  "web-researcher": "sonnet",
+  "github-researcher": "sonnet",
+  "doc-syncer": "sonnet",
+  "learn-distiller": "sonnet",
+  "skill-author": "sonnet"
+}

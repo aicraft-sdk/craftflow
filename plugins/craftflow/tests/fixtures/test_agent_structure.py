@@ -539,23 +539,7 @@ check_contains(
 # ---------------------------------------------------------------------------
 AGENTS_DIR = os.path.join(_FIXTURES_DIR, "../../agents")
 
-EXPECTED_AGENT_MODELS = {
-    "planner": "opus",
-    "architecture-scanner": "opus",
-    "plan-gap-reviewer": "opus",
-    "plan-bakeoff-judge": "opus",
-    "bug-investigator": "opus",
-    "doubt-verifier": "opus",
-    "component-builder": "sonnet",
-    "code-reviewer": "sonnet",
-    "silent-failure-hunter": "sonnet",
-    "integration-verifier": "sonnet",
-    "web-researcher": "sonnet",
-    "github-researcher": "sonnet",
-    "doc-syncer": "sonnet",
-    "learn-distiller": "sonnet",
-    "skill-author": "sonnet",
-}
+EXPECTED_AGENT_MODELS = json.load(open(os.path.join(_FIXTURES_DIR, "agent-model-pins.json")))
 
 
 def read_frontmatter_model(path: str):
