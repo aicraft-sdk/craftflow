@@ -1,0 +1,17 @@
+{
+  "STATUS": {"type": "string", "required": true, "enum": ["PASS", "FAIL", "BLOCKED"], "nested_under": "verdict"},
+  "BLOCKING": {"type": "boolean", "required": true, "nested_under": "verdict"},
+  "NEXT_ACTION": {"type": "string", "required": true, "enum": ["complete", "gate"], "nested_under": "verdict"},
+  "GRANT_NEEDED": {"type": "array", "required": true, "nested_under": "verdict"},
+  "SUMMARY": {"type": "string", "required": true, "nested_under": "rationale"},
+  "SOURCE": {"type": "string", "required": true, "nested_under": "rationale"},
+  "SOURCE_COVERAGE": {"type": "string", "required": true, "enum": ["full", "partial", "empty", "unavailable"], "nested_under": "rationale"},
+  "SOURCE_COVERAGE_REASON": {"type": ["string", "null"], "required": true, "nested_under": "rationale"},
+  "USER_FLOW": {"type": "array", "required": true, "nested_under": "rationale"},
+  "SYSTEM_FLOW": {"type": "array", "required": true, "nested_under": "rationale"},
+  "BEHAVIOUR_SURFACE": {"type": "array", "required": true, "nested_under": "rationale"},
+  "CONTRADICTIONS": {"type": "array", "required": true, "nested_under": "rationale"},
+  "GAPS": {"type": "array", "required": true, "nested_under": "rationale"},
+  "DENIED_READ_INCIDENTS": {"type": "array", "required": true, "nested_under": "rationale"},
+  "MEMORY_NOTES": {"type": "object", "required": true, "nested_under": "rationale"}
+}

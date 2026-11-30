@@ -3,7 +3,7 @@
 craftflow_contract_validate_pilot.py
 
 Schema-validates the nested `verdict:`/`rationale:` Router Contract YAML body
-emitted by the pilot write-agents (component-builder, planner, architecture-scanner) against a
+emitted by the pilot write-agents (component-builder, planner, architecture-scanner, qa-researcher) against a
 per-agent JSON schema table under scripts/schemas/.
 
 Distinct from, and NOT a replacement for, craftflow_contract_validate.py --
@@ -295,7 +295,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         description="Schema-validate a pilot write-agent's nested verdict/rationale "
                      "Router Contract YAML body."
     )
-    parser.add_argument("--agent", required=True, choices=["component-builder", "planner", "architecture-scanner"])
+    parser.add_argument("--agent", required=True, choices=["component-builder", "planner", "architecture-scanner", "qa-researcher"])
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--stdin", action="store_true")
     group.add_argument("--file")
@@ -331,6 +331,10 @@ def main(argv: Optional[List[str]] = None) -> int:
         # Without the uuid REPORT_PATH is unpinned: fail closed rather than accept any path.
         result = {"valid": False, "violations": result["violations"] + [
             {"field": "--workflow-uuid", "reason": "required for --agent architecture-scanner (pins REPORT_PATH)"}]}
+    elif args.agent == "qa-researcher" and args.workflow_uuid is None:
+        from craftflow_contract_validate_qa_researcher import qa_researcher_violations
+        extra = qa_researcher_violations(parsed)
+        result = {"valid": result["valid"] and not extra, "violations": result["violations"] + extra}
     elif args.workflow_uuid is not None:
         if args.agent != "architecture-scanner":
             result = _fail_closed("--workflow-uuid applies to --agent architecture-scanner only")
