@@ -64,11 +64,16 @@ DOC_PINS = (
     (PLAN, "`test_plan_approved`"),
     (PLAN, "auto: just_go"),
     (PLAN, "craftflow_qa_plan_gates.py"),
+    (PLAN, "Print every `refused` entry"),
+    (PLAN, "never the value"),
+    (PLAN, "Any other exit code blocks"),
+    (PLAN, "exit 1 from `verify` means `unverified`"),
     (REVIEW, "### QA plan review DAG"),
     (REVIEW, "### QA amendment sweep gate"),
     (REVIEW, "at most 2"),
     (REVIEW, "prunes `qa-re-plan` and `qa-plan-review-2`"),
     (REVIEW, "craftflow_qa_plan_gates.py"),
+    (REVIEW, "Any other exit code blocks"),
     (REVIEW, "sweep"),
 )
 # Tokens that must never be backticked outside a negated line (test_route_law_static.py enforces the same fence for QA files).
@@ -240,6 +245,14 @@ def shape(fixture: Any) -> List[str]:
     scenarios = fixture.get("scenarios")
     if not isinstance(scenarios, list) or not scenarios:
         return problems + ["fixture needs a non-empty `scenarios` list"]
+    # Scenario floor: dropping the last scenario of a variant or approval mode must fail, not pass quietly.
+    dicts = [sc for sc in scenarios if isinstance(sc, dict)]
+    for variant in ("standard", "probe"):
+        if not any(sc.get("variant") == variant for sc in dicts):
+            problems.append(f"scenarios need at least one `{variant}` variant scenario")
+    for mode in (True, False):
+        if not any(sc.get("just_go") is mode for sc in dicts):
+            problems.append(f"scenarios need at least one with just_go {str(mode).lower()}")
     for sc in scenarios:
         if not isinstance(sc, dict):
             problems.append(f"scenario {sc!r} is not an object")
@@ -340,7 +353,9 @@ def sequence_problems(sc: Dict[str, Any], root: Optional[Path] = None) -> List[s
         out.append("a manual approval needs exactly one question and an answer")
     derived = {"pruned": pruned, "passes": len(reviews), "approval": "auto" if jg else "wait"}
     for key, value in derived.items():
-        if key in exp and exp[key] != value:
+        if key not in exp:
+            out.append(f"expected lacks `{key}` (the transcript derives {value!r}); every scenario states all of {sorted(derived)}")
+        elif exp[key] != value:
             out.append(f"expected {key} {exp[key]!r}, the transcript derives {value!r}")
     return [f"{sc['name']}: {p}" for p in out]
 

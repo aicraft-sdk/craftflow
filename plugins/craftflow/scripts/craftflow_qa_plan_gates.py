@@ -14,7 +14,13 @@ Two subcommands, each printing one JSON line:
         a hit count, and every non-zero count is justified) and a non-empty
         RECONCILIATION_RERUN. The router creates the pass-2 review only on exit 0.
 
-Exit codes: 0 gate passed, 2 gate failed or unusable input. Python 3.9, standard library only.
+`sweep` is an attestation gate: it checks that the report states every field, every hit count and a
+real justification, not that the sweep itself was run. A justification of no, false, n/a or none
+does not count.
+
+Exit codes: 0 gate passed, 2 gate failed or unusable input (missing, unreadable or non-UTF-8 files
+included). No other exit code is defined; the router treats any other as a block.
+Python 3.9, standard library only.
 """
 from __future__ import annotations
 
@@ -41,8 +47,17 @@ _KEY_LINE = re.compile(r"^(\s*)([A-Z][A-Z0-9_]+):\s*(.*)$")
 _MARKER = re.compile(r"\br\d+\b")
 _COUNT_AFTER = re.compile(r"\b(?:hits?|count|remaining)\b[\"']?\s*[:=]\s*(\d+)", re.I)
 _COUNT_BEFORE = re.compile(r"\b(\d+)\s+(?:hits?|remaining|restatements?)\b", re.I)
-_JUSTIFIED = re.compile(r"\bjustif\w*\b[\"']?\s*[:=]\s*[\"']?\s*[^\s\"'\]]", re.I)
+_JUSTIFIED = re.compile(r"\bjustif\w*\b[\"']?\s*[:=]\s*([^\n]*)", re.I)
+_NOT_A_REASON = {"", "no", "false", "n/a", "none", "null", "~", "[]"}
 _EMPTY_VALUES = {"", "[]", '""', "''", "none", "n/a", "null", "~"}
+
+
+def is_justified(entry: str) -> bool:
+    """True when the entry carries a `justified:` value that is a real reason, not no/false/n/a/none."""
+    for value in _JUSTIFIED.findall(entry):
+        if value.strip().strip(",;").strip().strip("\"'").strip().lower() not in _NOT_A_REASON:
+            return True
+    return False
 
 
 def section_body(text: str, heading: "re.Pattern[str]") -> Optional[str]:
@@ -65,7 +80,12 @@ def missing_sections(directory: Path) -> List[str]:
     texts: Dict[str, Optional[str]] = {}
     for name in ("test-plan.md", "env-plan.md"):
         path = directory / name
-        texts[name] = path.read_text(encoding="utf-8") if path.is_file() else None
+        try:
+            texts[name] = path.read_text(encoding="utf-8") if path.is_file() else None
+        except (OSError, UnicodeDecodeError) as exc:
+            texts[name] = None
+            missing.append(f"{name}: unreadable ({type(exc).__name__})")
+            continue
         if texts[name] is None:
             missing.append(f"{name}: file missing")
     for name, heading, label in MANDATORY:
@@ -147,7 +167,7 @@ def sweep_problems(text: str) -> List[str]:
             counts = [int(n) for n in _COUNT_AFTER.findall(entry) + _COUNT_BEFORE.findall(entry)]
             if not counts:
                 problems.append(f"STALE_SWEEP entry {index} states no hit count")
-            elif any(counts) and not _JUSTIFIED.search(entry):
+            elif any(counts) and not is_justified(entry):
                 problems.append(f"STALE_SWEEP entry {index} has a non-zero count without a justification")
     if is_empty(fields.get("RECONCILIATION_RERUN")):
         problems.append("RECONCILIATION_RERUN is missing or empty")
@@ -174,7 +194,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     if not path.is_file():
         _emit({"ok": False, "problems": [f"report file not found: {args.report}"]})
         return 2
-    problems = sweep_problems(path.read_text(encoding="utf-8"))
+    try:
+        text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        _emit({"ok": False, "problems": [f"report unreadable: {type(exc).__name__}"]})
+        return 2
+    problems = sweep_problems(text)
     _emit({"ok": not problems, "problems": problems})
     return 0 if not problems else 2
 

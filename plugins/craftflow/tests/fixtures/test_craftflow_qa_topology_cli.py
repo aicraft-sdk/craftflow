@@ -3,9 +3,12 @@
 
     python3 tests/fixtures/test_craftflow_qa_topology_cli.py
 """
+import argparse
 import glob
+import importlib
 import json
 import os
+import pathlib
 import subprocess
 import sys
 import tempfile
@@ -114,6 +117,72 @@ with tempfile.TemporaryDirectory() as tmp:
     envhome = os.path.join(tmp, "envhome")
     run(["write", "github.com--org--a", "--from", plan, "--status", "confirmed", "--repos", a], {"CRAFTFLOW_QA_HOME": envhome})
     check("$CRAFTFLOW_QA_HOME is used when --home is absent", os.path.isfile(os.path.join(envhome, "topology", "github.com--org--a", "topology.md")), True)
+
+# a fingerprints map that lacks a listed member must not verify clean
+with tempfile.TemporaryDirectory() as tmp:
+    home = os.path.join(tmp, "home")
+    a = git_repo(tmp, "a", "git@github.com:Org/A.git")
+    plan = os.path.join(tmp, "env-plan.md")
+    open(plan, "w").write(ENV_PLAN)
+    open(os.path.join(a, "package.json"), "w").write("{}")
+    run(["write", "github.com--org--a", "--from", plan, "--status", "confirmed", "--repos", a, "--home", home])
+    record = os.path.join(home, "topology", "github.com--org--a", "topology.md")
+    lines = open(record).read().split("\n")
+    first, second = [i for i, line in enumerate(lines) if line.strip() == "---"][:2]
+    front = json.loads("\n".join(lines[first + 1:second]))
+    front["fingerprints"] = {}
+    lines[first + 1:second] = [json.dumps(front, sort_keys=True)]
+    open(record, "w").write("\n".join(lines))
+    code, out, _ = run(["verify", "github.com--org--a", "--repos", a, "--home", home])
+    check(
+        "a missing fingerprint entry for a listed member is a mismatch, not a clean verify",
+        (code, out["status"], [m["member"] for m in out["mismatched"]]),
+        (0, "unverified", ["github.com/org/a"]),
+    )
+
+# unreadable files stay inside the contract: skip or mark unverified, never exit 1
+sys.path.insert(0, os.path.join(HERE, "..", "..", "scripts"))
+T = importlib.import_module("craftflow_qa_topology")
+
+
+def failing_read(real, needle, method):
+    def wrapper(self, *args, **kwargs):
+        if needle in str(self):
+            raise PermissionError(13, "denied", str(self))
+        return real(self, *args, **kwargs)
+    wrapper.__name__ = method
+    return wrapper
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    home = os.path.join(tmp, "home")
+    a = git_repo(tmp, "a", "git@github.com:Org/A.git")
+    b = git_repo(tmp, "b", "https://github.com/org/b.git")
+    plan = os.path.join(tmp, "env-plan.md")
+    open(plan, "w").write(ENV_PLAN)
+    open(os.path.join(a, "package.json"), "w").write("{}")
+    run(["write", "github.com--org--a", "--from", plan, "--status", "confirmed", "--repos", a, "--home", home])
+    run(["write", "github.com--org--b", "--from", plan, "--status", "confirmed", "--repos", b, "--home", home])
+    real_text, real_bytes = pathlib.Path.read_text, pathlib.Path.read_bytes
+    try:
+        pathlib.Path.read_text = failing_read(real_text, "github.com--org--a/topology.md", "read_text")
+        records, warnings = T.load_records(pathlib.Path(home))
+        check("one unreadable record is skipped, the other still loads", [r["slug"] for r in records], ["github.com--org--b"])
+        check("the unreadable record is warned about", len(warnings), 1)
+    finally:
+        pathlib.Path.read_text = real_text
+    try:
+        pathlib.Path.read_bytes = failing_read(real_bytes, "package.json", "read_bytes")
+        args = argparse.Namespace(slug="github.com--org--a", repos=[a], home=home)
+        result = T.cmd_verify(args, pathlib.Path(home))
+        check(
+            "an unreadable fingerprint file marks the record unverified",
+            (result["status"], result["mismatched"]),
+            ("unverified", [{"member": "github.com/org/a", "file": "package.json"}]),
+        )
+        check("hash_candidates skips an unreadable candidate instead of raising", T.hash_candidates(pathlib.Path(a)), {})
+    finally:
+        pathlib.Path.read_bytes = real_bytes
 
 if FAILS:
     print("FAILED: %d" % len(FAILS))

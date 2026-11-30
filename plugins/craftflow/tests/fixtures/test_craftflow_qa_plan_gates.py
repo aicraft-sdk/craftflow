@@ -120,6 +120,28 @@ code, out = run(["sweep", "--report", "/nonexistent-report-xyz.md"])
 check("a missing report file fails with exit 2", (code, out["ok"]), (2, False))
 code, out = sweep("")
 check("an empty report fails all three fields", (code, len(out["problems"])), (2, 3))
+for bad in ("no", "false", "n/a", "none", "N/A", "'no'"):
+    code, out = sweep(GOOD_REPORT.replace("hits: 0", "hits: 2\n      justified: " + bad))
+    check("justified %s does not justify a non-zero count" % bad, (code, [p for p in out["problems"] if "STALE_SWEEP" in p] != []), (2, True))
+
+# unusable input must stay inside the 0/2 contract, never a traceback exit 1
+with tempfile.TemporaryDirectory() as d:
+    binary = os.path.join(d, "binary.md")
+    open(binary, "wb").write(b"\xff\xfe\x00\x80 not utf-8")
+    code, out = run(["sweep", "--report", binary])
+    check("a binary report fails with exit 2 and ok false", (code, out["ok"] if out else None), (2, False))
+    code, out = run(["sweep", "--report", d])
+    check("a directory in place of the report fails with exit 2", (code, out["ok"] if out else None), (2, False))
+with tempfile.TemporaryDirectory() as d:
+    open(os.path.join(d, "test-plan.md"), "wb").write(b"\xff\xfe\x00\x80")
+    open(os.path.join(d, "env-plan.md"), "w").write(ENV_PLAN)
+    code, out = run(["sections", "--dir", d])
+    check("a binary test-plan.md fails sections with exit 2", (code, out["ok"] if out else None), (2, False))
+with tempfile.TemporaryDirectory() as d:
+    os.mkdir(os.path.join(d, "test-plan.md"))
+    open(os.path.join(d, "env-plan.md"), "w").write(ENV_PLAN)
+    code, out = run(["sections", "--dir", d])
+    check("a directory named test-plan.md fails sections with exit 2", (code, out["ok"] if out else None), (2, False))
 
 if FAILS:
     print("FAILED: %d" % len(FAILS))

@@ -171,7 +171,7 @@ def read_front(path: Path) -> dict | None:
     """The record's front block when it parses, decodes as UTF-8, and has the expected shape."""
     try:
         text = path.read_text(encoding="utf-8")
-    except UnicodeDecodeError:
+    except (OSError, UnicodeDecodeError):
         return None
     front = parse_front_block(text)
     return front if _valid_front(front) else None
@@ -200,9 +200,20 @@ def hash_candidates(repo: Path) -> dict[str, str]:
     out: dict[str, str] = {}
     for name in FINGERPRINT_CANDIDATES:
         path = repo / name
-        if path.is_file():
-            out[name] = hashlib.sha256(path.read_bytes()).hexdigest()
+        digest = _sha256_or_none(path)
+        if digest is not None:
+            out[name] = digest
     return out
+
+
+def _sha256_or_none(path: Path) -> str | None:
+    """The file's SHA-256, or None when it is absent or unreadable (so it can never match a record)."""
+    try:
+        if not path.is_file():
+            return None
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError:
+        return None
 
 
 
@@ -309,14 +320,16 @@ def cmd_verify(args: argparse.Namespace, home: Path) -> dict:
         if repo is None:
             missing.append(member)
             continue
-        recorded = front["fingerprints"].get(member, {})
+        recorded = front["fingerprints"].get(member)
+        if not isinstance(recorded, dict):
+            # No entry for a listed member (tampered or truncated record): nothing
+            # was ever pinned for it, so it cannot count as verified.
+            mismatched.append({"member": member, "file": None})
+            continue
         for rel in sorted(recorded):
             # Only candidate names are ever hashed: a record cannot point the
             # verifier at an arbitrary path.
-            target = repo / rel
-            now = None
-            if rel in FINGERPRINT_CANDIDATES and target.is_file():
-                now = hashlib.sha256(target.read_bytes()).hexdigest()
+            now = _sha256_or_none(repo / rel) if rel in FINGERPRINT_CANDIDATES else None
             if now != recorded[rel]:
                 mismatched.append({"member": member, "file": rel})
     status = front.get("status")

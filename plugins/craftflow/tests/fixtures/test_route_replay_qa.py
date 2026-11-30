@@ -174,6 +174,13 @@ def fixture_controls() -> None:
         bad = copy.deepcopy(fx)
         mut(bad)
         check(f"shape: {label} is caught", qa.shape(bad) != [], "")
+    for label, keep in (("every probe scenario", lambda sc: sc["variant"] != "probe"),
+                        ("every standard scenario", lambda sc: sc["variant"] != "standard"),
+                        ("every JUST_GO scenario", lambda sc: not sc["just_go"]),
+                        ("every manual-approval scenario", lambda sc: sc["just_go"])):
+        thin = copy.deepcopy(fx)
+        thin["scenarios"] = [sc for sc in thin["scenarios"] if keep(sc)]
+        check(f"shape: a fixture without {label} is caught (scenario floor)", qa.shape(thin) != [] and thin["scenarios"] != [], "")
     qa_req = copy.deepcopy(fx)
     qa_req["requests"]["qa"] = "fix the failing e2e test"
     check("routing: a QA request that routes to DEBUG is caught", qa.routing_problems(qa_req) != [], "")
@@ -226,6 +233,8 @@ def transcript_controls() -> None:
     check("probe: an approval gate under JUST_GO is caught",
           broken("probe-just-go", lambda sc: sc["steps"].insert(1, {"op": "gate", "pending_gate": "qa_test_plan_approval"})), "")
     check("transcript: a first step for the wrong variant is caught", broken(pr, lambda sc: step(sc, "plan_done").update(variant="standard")), "")
+    for key in ("pruned", "passes", "approval"):
+        check(f"transcript: a scenario whose expected lacks `{key}` is caught", broken(p1, lambda sc, k=key: sc["expected"].pop(k)), "")
     check("transcript: an expected value the transcript does not derive is caught", broken(p1, lambda sc: sc["expected"].update(passes=2)), "")
     check("transcript: qa-re-plan without pass-1 FINDINGS is caught",
           broken(p1, lambda sc: sc["steps"].insert(2, {"op": "replan"})), "")
