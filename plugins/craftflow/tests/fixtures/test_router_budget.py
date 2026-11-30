@@ -1178,7 +1178,7 @@ ROUTER_DESC_MAX = 499  # the exception has no individual cap otherwise: it may n
 # Plan P3 task 3 drafts that do not open with "Use " (read-only inspection skills, the update skill and the Cursor stub).
 DESC_OTHER_START_OK = frozenset({"status", "failure-digest", "retro", "update", "cursor-router"})
 INTERNAL_STUBS = frozenset({"architecture-patterns", "brainstorming", "code-generation", "code-review-patterns", "intent-interview",
-                            "planning-patterns", "research", "session-memory", "test-driven-development"})
+                            "planning-patterns", "qa-strategy", "research", "session-memory", "test-driven-development"})
 _SKILL_CALL = re.compile(r"""Skill\(\s*skill\s*=\s*["']craftflow:([a-z0-9-]+)["']""")
 _FM_FLAG = re.compile(r"^disable-model-invocation:", re.M)
 
@@ -1304,7 +1304,7 @@ def test_no_disable_model_invocation_on_invoked_or_preloaded_skills() -> None:
 def test_internal_stubs_keep_prefix() -> None:
     texts = skill_texts()
     derived = frozenset(n for n, t in texts.items() if desc_of(t).startswith("Internal skill"))
-    check("internal_stubs_keep_prefix", derived == INTERNAL_STUBS and len(derived) == 9,
+    check("internal_stubs_keep_prefix", derived == INTERNAL_STUBS and len(derived) == 10,
           f"skills with the 'Internal skill' prefix must be exactly the {len(INTERNAL_STUBS)} stubs; "
           f"lost the prefix={sorted(INTERNAL_STUBS - derived)} gained it={sorted(derived - INTERNAL_STUBS)}")
 
