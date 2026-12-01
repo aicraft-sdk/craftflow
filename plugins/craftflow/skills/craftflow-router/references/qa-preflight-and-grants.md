@@ -69,7 +69,7 @@ Router-owned; the agent never raises it. On `STATUS: BLOCKED` with a non-empty `
 
 On the answer, re-dispatch a fresh `qa-preflight` task (set `phase_cursor` again first). There is no `re-qa-preflight` phase: its retry arrives from the user, in place.
 
-**Cap: 2 re-dispatches, then the `human_action` stop `qa_preflight_blocked_cap`.** The third BLOCKED return raises no question and no fourth dispatch. The stop carries the last measured `HUMAN_PREREQUISITES` and `CURRENCY_GATE` verbatim: two unresolved preflights is an environment the user must fix outside this workflow, and a third measurement has no evidence it will differ. The cap counts every gate that re-dispatches preflight.
+**Cap: 2 re-dispatches, then the `human_action` stop `qa_preflight_blocked_cap`.** The third BLOCKED return raises no question and no fourth dispatch. It is a human-action stop, never automatic (its answers are in `route-advisory.md`). The stop carries the last measured `HUMAN_PREREQUISITES` and `CURRENCY_GATE` verbatim: two unresolved preflights is an environment the user must fix outside this workflow, and a third measurement has no evidence it will differ. The cap counts every gate that re-dispatches preflight.
 
 ### QA setup record
 

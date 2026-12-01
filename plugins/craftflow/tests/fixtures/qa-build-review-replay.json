@@ -1,0 +1,182 @@
+{
+  "id": "qa-build-review-replay",
+  "workflow_type": "QA",
+  "expected": {"next_action": "qa-execute"},
+  "scenarios": [
+    {
+      "name": "clean-build-two-axis-review-then-execute",
+      "variant": "standard",
+      "just_go": false,
+      "expected": {"rounds": 0, "pairs": 1, "stop": null, "deferred": 0, "escalated": false, "offers": 0},
+      "steps": [
+        {"op": "base", "sha": "a1"},
+        {"op": "create_task", "phase": "qa-build", "blocked_by": ["qa-preflight"]},
+        {"op": "dispatch", "phase": "qa-build"},
+        {"op": "return", "phase": "qa-build", "status": "PASS", "floor": "met", "testability": 0, "scope_increases": 0, "blocked_items": []},
+        {"op": "review_pair", "axes": ["spec", "standards"], "hunt": true, "messages": 1, "review_base": true, "denied_reads": true},
+        {"op": "unblock", "task": "qa-execute"}
+      ]
+    },
+    {
+      "name": "floor-unmet-round-then-a-fresh-pair",
+      "variant": "standard",
+      "just_go": false,
+      "expected": {"rounds": 1, "pairs": 1, "stop": null, "deferred": 0, "escalated": false, "offers": 0},
+      "steps": [
+        {"op": "base", "sha": "a1"},
+        {"op": "create_task", "phase": "qa-build", "blocked_by": ["qa-preflight"]},
+        {"op": "dispatch", "phase": "qa-build"},
+        {"op": "return", "phase": "qa-build", "status": "PASS", "floor": "unmet", "testability": 0, "scope_increases": 0, "blocked_items": []},
+        {"op": "remfix", "origin": "qa-harness-builder", "scope": "N/A", "reason_source": "mutation_floor", "history": true, "changed_input": true},
+        {"op": "base", "sha": "a2"},
+        {"op": "dispatch", "phase": "re-qa-build"},
+        {"op": "return", "phase": "re-qa-build", "status": "PASS", "floor": "met", "testability": 0, "scope_increases": 0, "blocked_items": []},
+        {"op": "review_pair", "axes": ["spec", "standards"], "hunt": true, "messages": 1, "review_base": true, "denied_reads": true},
+        {"op": "unblock", "task": "qa-execute"}
+      ]
+    },
+    {
+      "name": "blocking-review-finding-routes-back-and-reblocks-a-fresh-pair",
+      "variant": "standard",
+      "just_go": true,
+      "expected": {"rounds": 1, "pairs": 2, "stop": null, "deferred": 0, "escalated": false, "offers": 0},
+      "steps": [
+        {"op": "base", "sha": "a1"},
+        {"op": "create_task", "phase": "qa-build", "blocked_by": ["qa-preflight"]},
+        {"op": "dispatch", "phase": "qa-build"},
+        {"op": "return", "phase": "qa-build", "status": "PASS", "floor": "met", "testability": 0, "scope_increases": 0, "blocked_items": []},
+        {"op": "review_pair", "axes": ["spec", "standards"], "hunt": true, "messages": 1, "review_base": true, "denied_reads": true},
+        {"op": "finding", "source": "code-reviewer", "axis": "spec", "blocking": true},
+        {"op": "remfix", "origin": "qa-harness-builder", "scope": "N/A", "reason_source": "code-reviewer", "history": true, "changed_input": true},
+        {"op": "base", "sha": "a2"},
+        {"op": "dispatch", "phase": "re-qa-build"},
+        {"op": "return", "phase": "re-qa-build", "status": "PASS", "floor": "met", "testability": 0, "scope_increases": 0, "blocked_items": []},
+        {"op": "review_pair", "axes": ["spec", "standards"], "hunt": true, "messages": 1, "review_base": true, "denied_reads": true},
+        {"op": "unblock", "task": "qa-execute"}
+      ]
+    },
+    {
+      "name": "blocking-hunt-finding-names-the-hunter-as-the-source",
+      "variant": "standard",
+      "just_go": false,
+      "expected": {"rounds": 1, "pairs": 2, "stop": null, "deferred": 0, "escalated": false, "offers": 0},
+      "steps": [
+        {"op": "base", "sha": "a1"},
+        {"op": "create_task", "phase": "qa-build", "blocked_by": ["qa-preflight"]},
+        {"op": "dispatch", "phase": "qa-build"},
+        {"op": "return", "phase": "qa-build", "status": "PASS", "floor": "met", "testability": 0, "scope_increases": 0, "blocked_items": []},
+        {"op": "review_pair", "axes": ["spec", "standards"], "hunt": true, "messages": 1, "review_base": true, "denied_reads": true},
+        {"op": "finding", "source": "silent-failure-hunter", "axis": "hunt", "blocking": true},
+        {"op": "remfix", "origin": "qa-harness-builder", "scope": "N/A", "reason_source": "silent-failure-hunter", "history": true, "changed_input": true},
+        {"op": "base", "sha": "a2"},
+        {"op": "dispatch", "phase": "re-qa-build"},
+        {"op": "return", "phase": "re-qa-build", "status": "PASS", "floor": "met", "testability": 0, "scope_increases": 0, "blocked_items": []},
+        {"op": "review_pair", "axes": ["spec", "standards"], "hunt": true, "messages": 1, "review_base": true, "denied_reads": true},
+        {"op": "unblock", "task": "qa-execute"}
+      ]
+    },
+    {
+      "name": "third-round-raises-the-cap-stop",
+      "variant": "standard",
+      "just_go": false,
+      "expected": {"rounds": 2, "pairs": 1, "stop": "qa_rebuild_cap", "deferred": 0, "escalated": false, "offers": 0},
+      "steps": [
+        {"op": "base", "sha": "a1"},
+        {"op": "create_task", "phase": "qa-build", "blocked_by": ["qa-preflight"]},
+        {"op": "dispatch", "phase": "qa-build"},
+        {"op": "return", "phase": "qa-build", "status": "PASS", "floor": "met", "testability": 0, "scope_increases": 0, "blocked_items": []},
+        {"op": "review_pair", "axes": ["spec", "standards"], "hunt": true, "messages": 1, "review_base": true, "denied_reads": true},
+        {"op": "finding", "source": "code-reviewer", "axis": "standards", "blocking": true},
+        {"op": "remfix", "origin": "qa-harness-builder", "scope": "N/A", "reason_source": "code-reviewer", "history": true, "changed_input": true},
+        {"op": "base", "sha": "a2"},
+        {"op": "dispatch", "phase": "re-qa-build"},
+        {"op": "return", "phase": "re-qa-build", "status": "PASS", "floor": "unmet", "testability": 0, "scope_increases": 0, "blocked_items": []},
+        {"op": "remfix", "origin": "qa-harness-builder", "scope": "N/A", "reason_source": "mutation_floor", "history": true, "changed_input": true},
+        {"op": "base", "sha": "a3"},
+        {"op": "dispatch", "phase": "re-qa-build"},
+        {"op": "return", "phase": "re-qa-build", "status": "PASS", "floor": "unmet", "testability": 0, "scope_increases": 0, "blocked_items": []},
+        {"op": "stop", "gate": "qa_rebuild_cap"}
+      ]
+    },
+    {
+      "name": "minors-are-deferred-and-surfaced-with-the-report",
+      "variant": "standard",
+      "just_go": false,
+      "expected": {"rounds": 0, "pairs": 1, "stop": null, "deferred": 2, "escalated": false, "offers": 0},
+      "steps": [
+        {"op": "base", "sha": "a1"},
+        {"op": "create_task", "phase": "qa-build", "blocked_by": ["qa-preflight"]},
+        {"op": "dispatch", "phase": "qa-build"},
+        {"op": "return", "phase": "qa-build", "status": "PASS", "floor": "met", "testability": 0, "scope_increases": 0, "blocked_items": []},
+        {"op": "review_pair", "axes": ["spec", "standards"], "hunt": true, "messages": 1, "review_base": true, "denied_reads": true},
+        {"op": "finding", "source": "code-reviewer", "axis": "standards", "blocking": false},
+        {"op": "finding", "source": "silent-failure-hunter", "axis": "hunt", "blocking": false},
+        {"op": "defer", "count": 2},
+        {"op": "unblock", "task": "qa-execute"},
+        {"op": "report", "deferred": 2}
+      ]
+    },
+    {
+      "name": "testability-blockers-lead-to-a-build-offer",
+      "variant": "standard",
+      "just_go": true,
+      "expected": {"rounds": 0, "pairs": 1, "stop": null, "deferred": 0, "escalated": false, "offers": 1},
+      "steps": [
+        {"op": "base", "sha": "a1"},
+        {"op": "create_task", "phase": "qa-build", "blocked_by": ["qa-preflight"]},
+        {"op": "dispatch", "phase": "qa-build"},
+        {"op": "return", "phase": "qa-build", "status": "PASS", "floor": "met", "testability": 1, "scope_increases": 0, "blocked_items": []},
+        {"op": "offer", "target": "BUILD", "via": "handoff"},
+        {"op": "review_pair", "axes": ["spec", "standards"], "hunt": true, "messages": 1, "review_base": true, "denied_reads": true},
+        {"op": "unblock", "task": "qa-execute"}
+      ]
+    },
+    {
+      "name": "probe-escalates-on-scope-increases-and-offers-a-build",
+      "variant": "probe",
+      "just_go": false,
+      "expected": {"rounds": 0, "pairs": 1, "stop": null, "deferred": 0, "escalated": true, "offers": 1},
+      "steps": [
+        {"op": "base", "sha": "a1"},
+        {"op": "create_task", "phase": "qa-build", "blocked_by": ["qa-preflight"]},
+        {"op": "dispatch", "phase": "qa-build"},
+        {"op": "return", "phase": "qa-build", "status": "PASS", "floor": "met", "testability": 0, "scope_increases": 1, "blocked_items": []},
+        {"op": "escalate", "to": "standard"},
+        {"op": "offer", "target": "BUILD", "via": "handoff"},
+        {"op": "review_pair", "axes": ["spec", "standards"], "hunt": true, "messages": 1, "review_base": true, "denied_reads": true},
+        {"op": "unblock", "task": "qa-execute"}
+      ]
+    },
+    {
+      "name": "probe-escalates-on-harness-blocked-items-except-a-denied-grant",
+      "variant": "probe",
+      "just_go": false,
+      "expected": {"rounds": 0, "pairs": 1, "stop": null, "deferred": 0, "escalated": true, "offers": 0},
+      "steps": [
+        {"op": "base", "sha": "a1"},
+        {"op": "create_task", "phase": "qa-build", "blocked_by": ["qa-preflight"]},
+        {"op": "dispatch", "phase": "qa-build"},
+        {"op": "return", "phase": "qa-build", "status": "PASS", "floor": "met", "testability": 0, "scope_increases": 0, "blocked_items": ["denied grant: db_access - no database", "no seam for the clock"]},
+        {"op": "escalate", "to": "standard"},
+        {"op": "review_pair", "axes": ["spec", "standards"], "hunt": true, "messages": 1, "review_base": true, "denied_reads": true},
+        {"op": "unblock", "task": "qa-execute"}
+      ]
+    },
+    {
+      "name": "probe-keeps-its-scope-for-a-denied-grant-and-a-preflight-blocked",
+      "variant": "probe",
+      "just_go": false,
+      "expected": {"rounds": 0, "pairs": 1, "stop": null, "deferred": 0, "escalated": false, "offers": 0},
+      "steps": [
+        {"op": "dispatch", "phase": "qa-preflight"},
+        {"op": "return", "phase": "qa-preflight", "status": "BLOCKED", "floor": "n/a", "testability": 0, "scope_increases": 0, "blocked_items": ["missing credential"]},
+        {"op": "base", "sha": "a1"},
+        {"op": "create_task", "phase": "qa-build", "blocked_by": ["qa-preflight"]},
+        {"op": "dispatch", "phase": "qa-build"},
+        {"op": "return", "phase": "qa-build", "status": "PASS", "floor": "met", "testability": 0, "scope_increases": 0, "blocked_items": ["denied grant: db_access - no database"]},
+        {"op": "review_pair", "axes": ["spec", "standards"], "hunt": true, "messages": 1, "review_base": true, "denied_reads": true},
+        {"op": "unblock", "task": "qa-execute"}
+      ]
+    }
+  ]
+}

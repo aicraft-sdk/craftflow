@@ -225,8 +225,9 @@ def registry() -> Dict[str, Any]:
     """fixture file name -> (shape(fixture) -> problems, run(fixture) -> [(check name, problems)]); the H5 entries bind the
     plugin root. `main` runs the shape phase first and stops on a mis-shaped fixture."""
     import craftflow_route_replay_qa as qa  # H8; imported here so the module-level import block gains no suppression
+    import craftflow_route_replay_qa_build as qa_build  # H9
     reg: Dict[str, Any] = {"orient-inline.json": (check_fixture, orient_results)}
-    for name, (shape_fn, run_fn) in {**handoff.CHECKS, **ch.CHECKS, **qa.CHECKS}.items():
+    for name, (shape_fn, run_fn) in {**handoff.CHECKS, **ch.CHECKS, **qa.CHECKS, **qa_build.CHECKS}.items():
         reg[name] = (shape_fn, (lambda fx, fn=run_fn: fn(fx, PLUGIN_ROOT)))
     return reg
 
