@@ -198,6 +198,25 @@ with tempfile.TemporaryDirectory() as tmp:
     os.makedirs(sub)
     check("claude: a cwd below the project root still finds the project", verdict(run_guard(dict(read_payload(root, ti={"file_path": "../secret/notes.md"}), cwd=sub))), "deny")
 
+    # --- the H10 hunt: surfaced silent failures ------------------------------------------------------------------
+    unk = project("claude-unknown-phase", artifacts=[(WF, artifact(phase="qa-future"))])
+    res = run_guard(read_payload(unk, tool="Write", ti={"file_path": "src/a.py"}))
+    check("H5 claude: an unknown phase fails closed for a write", (verdict(res), "not a known QA phase" in res[1]["permissionDecisionReason"]), ("deny", True))
+    check("H5 claude: a missing phase_cursor fails closed for a write", verdict(run_guard(read_payload(project("claude-nophase", artifacts=[(WF, artifact(phase=None))]), tool="Write", ti={"file_path": "src/a.py"}))), "deny")
+    mal = project("claude-malformed", artifacts=[(WF, artifact(constraints=["Denied reads: Denied reads: x — d", "Denied reads: secret/ — ok"]))])
+    res = run_guard(read_payload(mal, ti={"file_path": "src/a.py"}))
+    check("M5 claude: a malformed Denied reads entry still allows an unrelated read", verdict(res), "allow")
+    check("M5 claude: the malformed entry is logged as qa_guard_skipped", [(e["event"], e.get("reason"), e.get("wf")) for e in log_events(mal)], [("qa_guard_skipped", "denied-reads-malformed", WF)])
+    check("M5 claude: a clean run logs nothing for an allowed read", log_events(project("claude-clean", artifacts=[(WF, artifact())])), [])
+    mal2 = project("claude-malformed-deny", artifacts=[(WF, artifact(constraints=["Denied reads: Denied reads: x — d", "Denied reads: secret/ — ok"]))])
+    res = run_guard(read_payload(mal2))
+    check("M5 claude: a denied read still denies and logs both events", (verdict(res), sorted(e["event"] for e in log_events(mal2))), ("deny", ["qa_guard_denied", "qa_guard_skipped"]))
+    miss = project("cursor-dangling", anchor={"type": "QA", "wf": WF})
+    check("M3 cursor: an anchor naming a missing artifact allows and logs anchor-dangling", (verdict(run_guard(read_payload(miss, session=None), cur_env)), [(e["event"], e.get("reason")) for e in log_events(miss)]), ("allow", [("qa_guard_skipped", "anchor-dangling")]))
+    trav = project("cursor-badwf", artifacts=[(WF, artifact())], anchor={"type": "QA", "wf": "../../x"})
+    check("M3 cursor: an anchor with an invalid wf allows and logs anchor-bad-wf", (verdict(run_guard(read_payload(trav, session=None), cur_env)), [(e["event"], e.get("reason")) for e in log_events(trav)]), ("allow", [("qa_guard_skipped", "anchor-bad-wf")]))
+    check("M3 cursor: no anchor still writes nothing", log_events(project("cursor-noanchor", artifacts=[(WF, artifact())])), [])
+
     # --- the adapter end to end (Cursor payload shape, no unknown flag) ------------------------------------------
     def adapter(project_root, tool="Read", ti=None, flags=None):
         cursor_payload = {"event": "preToolUse", "toolName": tool, "toolInput": ti if ti is not None else {"file_path": "secret/notes.md"}, "cwd": project_root}

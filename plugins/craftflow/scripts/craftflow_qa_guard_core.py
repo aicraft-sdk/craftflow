@@ -4,52 +4,53 @@
 `decide(tool, tool_input, cwd, live)` answers one PreToolUse call. `live` is None when no QA workflow is live for the
 session (every payload is then allowed), else `{wf, phase_cursor, constraints, project_root, qa_home}`. Rules, when live:
 
-  (a) a Read, Grep, Glob or Bash read under a `Denied reads:` path is denied (`qa-denied-read`);
+  (a) a Read, Grep, Glob or Bash read under a `Denied reads:` path is denied (`qa-denied-read`). For Bash the modelled
+      readers are checked first, then a last-resort raw check: any word of the command (also the part after `:` or `=`)
+      that resolves under a denied root denies, whatever the verb (`ls secret`, `jq . secret/a`, `git show HEAD:secret/a`);
   (b) in a planning phase, an Edit/Write/MultiEdit/NotebookEdit or detectable Bash write outside
-      `.craftflow/qa/{wf}/` and `.craftflow/state/` is denied (`qa-planning-write`);
+      `.craftflow/qa/{wf}/` and `.craftflow/state/` is denied (`qa-planning-write`). A phase_cursor that is not one of the
+      frozen QA phase tokens (QA_PHASES) is treated as planning, and the deny says so;
   (c) in any QA phase, an Edit/Write outside the project root and the QA home is denied (`qa-outside-root`);
-  (d) a path that cannot be resolved is denied (`qa-unresolved-path`).
+  (d) a path that cannot be resolved (also an unreadable command, an unterminated heredoc, a `Denied reads:` path that
+      cannot be resolved) is denied (`qa-unresolved-path`).
 
-`decide` is total: an exception while live denies (`qa-guard-error`), never escapes. Documented blind spots: interpreter
-bodies (`python -c`), tools Cursor does not route through preToolUse, and recursive searches rooted at an ancestor of a
-denied path. The `Denied reads:` grammar is owned by tests/fixtures/qa-denied-reads-cases.json.
+`decide` is total: an exception while live denies (`qa-guard-error`), never escapes. A result carries `warnings` (the
+`Denied reads:` entries the grammar rejects, see `denied_problems`) only when there are any; the shell logs them.
+
+The Bash lexer and verb model live in craftflow_qa_guard_bash.py. Documented blind spots: interpreter bodies
+(`python -c`, `perl -e`, scripts), tools Cursor does not route through preToolUse, recursive searches rooted at an
+ancestor of a denied path (`grep -r .`, `find .`), and content that reaches the agent through an allowed source. Planning
+writes are best effort: the verbs modelled as writers are redirections, `tee mkdir touch rm rmdir unlink truncate ln cp mv
+dd of= sed -i`; unmodelled writers include `perl -pi`, `curl -o`, `wget -O`, `git checkout/apply/restore`, `rsync`,
+`install`, `patch`, `awk` redirection and any interpreter. The `Denied reads:` grammar (`Denied reads: <path>[, <path>...]
+[ — reason]`, an em dash with spaces) is owned by tests/fixtures/qa-denied-reads-cases.json.
 """
 import fnmatch
+import importlib.util
 import os
 import re
-import shlex
 import sys
+
+
+def _sibling(name):
+    """Load a module that sits next to this file, whatever sys.path holds (the tests load the core by file path)."""
+    spec = importlib.util.spec_from_file_location(name, os.path.join(os.path.dirname(os.path.abspath(__file__)), name + ".py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+_bash = _sibling("craftflow_qa_guard_bash")
+bash_paths, bash_scan = _bash.bash_paths, _bash.bash_scan
 
 PREFIX = "Denied reads:"
 SEPARATOR = " — "
 PLANNING_PHASES = frozenset(("qa", "qa-research", "qa-plan", "qa-plan-review", "qa-re-plan", "qa-plan-review-2"))
+# The frozen phase tokens of a QA workflow (the signed H2 Task Metadata Contract); anything else is not a known phase.
+QA_PHASES = PLANNING_PHASES | frozenset(("qa-preflight", "qa-build", "re-qa-build", "qa-review", "qa-hunt", "qa-execute", "re-qa-execute"))
 WRITE_TOOLS = frozenset(("Edit", "Write", "MultiEdit", "NotebookEdit"))
 PATH_KEYS = ("file_path", "notebook_path", "path", "target_file", "filePath")
 WILDCARDS = "*?["
-NO_WRITE_TARGETS = frozenset(("/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty", "/dev/zero"))
-
-_REDIRECT_WRITE = frozenset((">", ">>", ">|", "&>", "&>>"))
-_SEGMENT_END = frozenset((";", "&&", "||", "|", "&", "\n", "(", ")", "<(", ">(", "|&", ";;"))
-_WRAPPERS = frozenset(("sudo", "env", "command", "time", "nice", "nohup", "exec", "builtin"))
-_SHELLS = frozenset(("bash", "sh", "zsh", "dash", "ksh"))
-_ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
-_HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
-
-_PLAIN_READ = frozenset(("cat", "head", "tail", "less", "more", "nl", "tac", "wc", "bat", "strings", "xxd", "od", "diff", "cmp", "source", "."))
-_PATTERN_READ = frozenset(("grep", "egrep", "fgrep", "rg", "ag", "awk", "gawk", "sed"))
-_WRITE_ALL = frozenset(("rm", "rmdir", "mkdir", "touch", "unlink", "tee", "truncate"))
-# Options that consume the next token (their value is not a path), per verb; a value-taking option listed in
-# _FILE_OPTS names a file that is read.
-_VALUE_OPTS = {
-    "head": ("-n", "-c"), "tail": ("-n", "-c"), "grep": ("-e", "-f", "-m", "-A", "-B", "-C", "-d", "-D"),
-    "egrep": ("-e", "-f", "-m", "-A", "-B", "-C"), "fgrep": ("-e", "-f", "-m", "-A", "-B", "-C"),
-    "rg": ("-e", "-f", "-g", "-t", "-T", "-m", "-A", "-B", "-C", "-j", "-r"), "ag": ("-G", "-A", "-B", "-C", "-m"),
-    "awk": ("-f", "-v", "-F"), "gawk": ("-f", "-v", "-F"), "sed": ("-e", "-f", "-s"),
-    "cp": ("-t", "-S"), "mv": ("-t", "-S"), "mkdir": ("-m",), "touch": ("-t", "-d", "-r"), "truncate": ("-s", "-r"),
-    "ln": ("-t",),
-}
-_FILE_OPTS = frozenset(("-f",))
-_SCRIPT_OPTS = frozenset(("-e", "-f", "--regexp", "--file"))
 
 
 class _Unresolved(Exception):
@@ -60,157 +61,27 @@ def planning_phase(phase):
     return isinstance(phase, str) and phase in PLANNING_PHASES
 
 
-def denied_roots(constraints):
-    """Paths named by `Denied reads: <path>[, <path>...] [ -- reason]` entries, in order. Invalid entries add nothing."""
-    out = []
+def _entry_paths(entry):
+    paths = entry[len(PREFIX):].split(SEPARATOR, 1)[0]
+    if paths.strip().startswith(PREFIX):
+        return []
+    return [p.strip() for p in paths.split(", ") if p.strip()]
+
+
+def _entries(constraints):
     if not isinstance(constraints, (list, tuple)):
-        return out
-    for entry in constraints:
-        if not isinstance(entry, str) or not entry.startswith(PREFIX):
-            continue
-        paths = entry[len(PREFIX):].split(SEPARATOR, 1)[0]
-        if paths.strip().startswith(PREFIX):
-            continue
-        out.extend(p.strip() for p in paths.split(", ") if p.strip())
-    return out
+        return []
+    return [e for e in constraints if isinstance(e, str) and e.startswith(PREFIX)]
 
 
-# --- Bash command reading ---------------------------------------------------------------------------------------------
-
-def _strip_heredocs(command):
-    kept, pending = [], None
-    for line in command.split("\n"):
-        if pending is not None:
-            if line.strip() == pending:
-                pending = None
-            continue
-        kept.append(line)
-        found = _HEREDOC.search(line)
-        if found and "<<<" not in line:
-            pending = found.group(2)
-    return "\n".join(kept)
+def denied_roots(constraints):
+    """Paths named by `Denied reads: <path>[, <path>...] [ — reason]` entries, in order. Invalid entries add nothing."""
+    return [p for entry in _entries(constraints) for p in _entry_paths(entry)]
 
 
-def _tokens(command):
-    lex = shlex.shlex(_strip_heredocs(command), posix=True, punctuation_chars=";&|<>()\n")
-    lex.whitespace = " \t\r"
-    lex.commenters = ""
-    return list(lex)
-
-
-def _split_args(args, value_opts):
-    """(positionals, flags, option values) for one command. `--` ends options."""
-    positional, flags, values, i = [], [], [], 0
-    while i < len(args):
-        tok = args[i]
-        if tok == "--":
-            positional.extend(args[i + 1:])
-            break
-        if tok.startswith("-") and len(tok) > 1:
-            flags.append(tok)
-            if tok in value_opts and i + 1 < len(args):
-                values.append((tok, args[i + 1]))
-                i += 1
-        else:
-            positional.append(tok)
-        i += 1
-    return positional, flags, values
-
-
-def _joined(prefix, tok):
-    if not prefix or tok.startswith(("/", "~")):
-        return tok
-    return prefix.rstrip("/") + "/" + tok
-
-
-def _verb_paths(verb, args, prefix, reads, writes, depth):
-    """Add the read and write path tokens of one simple command."""
-    value_opts = _VALUE_OPTS.get(verb, ())
-    positional, flags, values = _split_args(args, value_opts)
-    if verb in _PLAIN_READ:
-        reads.extend(_joined(prefix, p) for p in positional)
-    elif verb in _PATTERN_READ:
-        scripted = any(f in _SCRIPT_OPTS or f.startswith("--regexp") or f.startswith("--file") for f in flags)
-        files = positional if scripted else positional[1:]
-        reads.extend(_joined(prefix, p) for p in files)
-        reads.extend(_joined(prefix, v) for f, v in values if f in _FILE_OPTS)
-        if verb == "sed" and any(f.startswith("-i") or f.startswith("--in-place") for f in flags):
-            writes.extend(_joined(prefix, p) for p in files)
-    elif verb in ("cp", "mv"):
-        target = dict(values).get("-t")
-        if target is not None:
-            sources, dest = positional, [target]
-        else:
-            sources, dest = positional[:-1] or positional, positional[-1:] if len(positional) > 1 else []
-        reads.extend(_joined(prefix, p) for p in sources)
-        writes.extend(_joined(prefix, p) for p in (sources + dest if verb == "mv" else dest))
-    elif verb == "ln":
-        writes.extend(_joined(prefix, p) for p in positional[-1:])
-    elif verb in _WRITE_ALL:
-        writes.extend(_joined(prefix, p) for p in positional)
-    elif verb == "dd":
-        reads.extend(_joined(prefix, a[3:]) for a in args if a.startswith("if="))
-        writes.extend(_joined(prefix, a[3:]) for a in args if a.startswith("of="))
-    elif verb in _SHELLS and depth < 3:
-        for i, a in enumerate(args[:-1]):
-            if a.startswith("-") and "c" in a[1:] and not a.startswith("--"):
-                sub_r, sub_w = _scan(args[i + 1], prefix, depth + 1)
-                reads.extend(sub_r)
-                writes.extend(sub_w)
-                break
-
-
-def _scan(command, prefix, depth):
-    reads, writes = [], []
-    toks = _tokens(command)
-    words, i = [], 0
-
-    def flush():
-        nonlocal prefix
-        while words and (_ASSIGN.match(words[0]) or os.path.basename(words[0]) in _WRAPPERS):
-            wrapper = os.path.basename(words[0]) in _WRAPPERS
-            words.pop(0)
-            while wrapper and words and words[0].startswith("-"):
-                words.pop(0)
-        if words:
-            verb, args = os.path.basename(words[0]), words[1:]
-            if verb == "cd":
-                target = [a for a in args if not a.startswith("-")]
-                prefix = _joined(prefix, target[0]) if target else prefix
-            else:
-                _verb_paths(verb, args, prefix, reads, writes, depth)
-        del words[:]
-
-    while i < len(toks):
-        tok = toks[i]
-        nxt = toks[i + 1] if i + 1 < len(toks) else None
-        if tok in _SEGMENT_END:
-            flush()
-        elif tok in _REDIRECT_WRITE and nxt is not None:
-            if nxt not in NO_WRITE_TARGETS:
-                writes.append(_joined(prefix, nxt))
-            i += 1
-        elif tok == ">&" and nxt is not None:
-            if not (nxt.isdigit() or nxt == "-") and nxt not in NO_WRITE_TARGETS:
-                writes.append(_joined(prefix, nxt))
-            i += 1
-        elif tok == "<" and nxt is not None:
-            reads.append(_joined(prefix, nxt))
-            i += 1
-        elif tok in ("<<", "<<<", "<<-") and nxt is not None:
-            i += 1
-        elif tok.isdigit() and nxt is not None and nxt[:1] in "<>":
-            pass  # a file-descriptor number in front of a redirection
-        else:
-            words.append(tok)
-        i += 1
-    flush()
-    return reads, writes
-
-
-def bash_paths(command):
-    """(reads, writes): raw path tokens a shell command visibly reads and writes. Raises ValueError on unbalanced quotes."""
-    return _scan(command, "", 0)
+def denied_problems(constraints):
+    """The `Denied reads:` entries that name no path (doubled prefix, empty list): they deny nothing, so they are reported."""
+    return [entry for entry in _entries(constraints) if not _entry_paths(entry)]
 
 
 # --- path resolution ----------------------------------------------------------------------------------------------------
@@ -251,7 +122,7 @@ def _resolve_roots(constraints, project_root):
         try:
             resolved = _abs(raw, project_root)
         except _Unresolved:
-            continue
+            raise _Unresolved("the Denied reads path %r cannot be resolved" % raw)
         roots.append((resolved, raw.endswith("/") or os.path.isdir(resolved), raw))
     return roots
 
@@ -310,12 +181,12 @@ def _tool_path(tool_input):
 
 def _check_write(token, live_ctx, planning, shell=False):
     """A deny dict for a write to `token`, else None. Rule (b), and rule (c) for the Edit-family tools (not `shell`)."""
-    root, wf, home, cwd = live_ctx
+    root, wf, home, cwd, note = live_ctx
     path = _abs(_dynamic(token) if shell else token, cwd)
     if planning:
         allowed = (_abs(".craftflow/qa/" + wf, root), _abs(".craftflow/state", root))
         if not any(_under(path, a) for a in allowed):
-            return _deny("qa-planning-write", "%s is outside .craftflow/qa/%s/ and .craftflow/state/ while planning" % (token, wf))
+            return _deny("qa-planning-write", "%s is outside .craftflow/qa/%s/ and .craftflow/state/ while planning%s" % (token, wf, note))
     if not shell and not _under(path, root) and not (home and _under(path, _abs(home, root))):
         return _deny("qa-outside-root", "%s is outside the project root and the QA home" % token)
     return None
@@ -330,7 +201,10 @@ def _decide(tool, tool_input, cwd, live):
     root = os.path.realpath(root)
     roots = _resolve_roots(live.get("constraints"), root)
     cwd = cwd if isinstance(cwd, str) and os.path.isabs(cwd) else root
-    planning = planning_phase(live.get("phase_cursor"))
+    phase = live.get("phase_cursor")
+    known = isinstance(phase, str) and phase in QA_PHASES
+    planning = planning_phase(phase) or not known  # an unknown phase fails closed: it is treated as planning
+    note = "" if known else " (phase %r is not a known QA phase, so it is treated as planning)" % (phase,)
     if tool not in ("Read", "Grep", "Glob", "Bash") and tool not in WRITE_TOOLS:
         return _allow()
     if not isinstance(tool_input, dict):
@@ -352,13 +226,12 @@ def _decide(tool, tool_input, cwd, live):
                 found = denied_read(extra, base)
         return found or _allow()
     if tool in WRITE_TOOLS:
-        home = live.get("qa_home")
-        return _check_write(_tool_path(tool_input), (root, wf, home, cwd), planning) or _allow()
+        return _check_write(_tool_path(tool_input), (root, wf, live.get("qa_home"), cwd, note), planning) or _allow()
     command = tool_input.get("command")
     if not isinstance(command, str):
         raise _Unresolved("Bash command is not text")
     try:
-        reads, writes = bash_paths(command)
+        reads, writes, words = bash_scan(command)
     except ValueError as exc:
         raise _Unresolved("cannot parse the command: %s" % exc)
     for token in reads:
@@ -367,19 +240,38 @@ def _decide(tool, tool_input, cwd, live):
             return found
     if planning:
         for token in writes:
-            found = _check_write(token, (root, wf, live.get("qa_home"), cwd), True, shell=True)
+            found = _check_write(token, (root, wf, live.get("qa_home"), cwd, note), True, shell=True)
+            if found:
+                return found
+    for prefix, word in words:  # last resort: a word that names a denied path is a read, whatever the verb
+        for piece in _pieces(word):
+            found = denied_read(_bash.joined(prefix, piece), cwd)
             if found:
                 return found
     return _allow()
 
 
+def _pieces(word):
+    """The word itself and each part of it around a `:` or `=` (`HEAD:secret/a`, `--file=secret/a`), minus options and shell-built text."""
+    seen = []
+    for piece in [word] + re.split(r"[:=]", word) + ([word.split(":", 1)[1]] if ":" in word else []):
+        if piece and not piece.startswith("-") and "$" not in piece and "`" not in piece and piece not in seen:
+            seen.append(piece)
+    return seen
+
+
 def decide(tool, tool_input, cwd, live):
-    """`{"decision": "allow"|"deny", "reason": str}`. live=None allows everything; never raises."""
+    """`{"decision": "allow"|"deny", "reason": str}` (+ `warnings` when `Denied reads:` entries are rejected). live=None allows
+    everything; never raises."""
     if live is None:
         return _allow()
     try:
-        return _decide(tool, tool_input, cwd, live)
+        result = _decide(tool, tool_input, cwd, live)
     except _Unresolved as exc:
-        return _deny("qa-unresolved-path", str(exc))
+        result = _deny("qa-unresolved-path", str(exc))
     except Exception as exc:  # total by contract: while a QA run is live a failure to decide is a deny
-        return _deny("qa-guard-error", "%s: %s" % (exc.__class__.__name__, exc))
+        result = _deny("qa-guard-error", "%s: %s" % (exc.__class__.__name__, exc))
+    warnings = denied_problems(live.get("constraints")) if isinstance(live, dict) else []
+    if warnings:
+        result["warnings"] = warnings
+    return result

@@ -484,8 +484,8 @@ The permit record the pretooluse guard already logs for a finalize-permitted mem
 ### Log event: `qa_guard_skipped`
 
 - Emitter: `scripts/craftflow_qa_guard.py` (`main`, the `skip` callback), the QA isolation guard.
-- Trigger: a state file the guard needs is corrupt or unreadable, so it can never engage: a QA workflow artifact that is not valid JSON (`corrupt-artifact`), an unreadable artifact or event log (`unreadable-artifact`, `unreadable-events`), a Cursor anchor that is not valid JSON (`corrupt-anchor`), or an unexpected scan failure (`scan-error:<ExceptionType>`).
-- Fail-open: the call is allowed; the line is the only trace. A project with no QA workflow writes nothing.
+- Trigger: a state file the guard needs is corrupt or unreadable, so it can never engage: a QA workflow artifact that is not valid JSON (`corrupt-artifact`), an unreadable artifact or event log (`unreadable-artifact`, `unreadable-events`), a Cursor anchor that is not valid JSON (`corrupt-anchor`), a QA anchor whose `wf` is malformed (`anchor-bad-wf`) or names no artifact (`anchor-dangling`), or an unexpected scan failure (`scan-error:<ExceptionType>`). One more reason is logged while the guard stays engaged: `denied-reads-malformed`, a live QA workflow with a `Denied reads:` constraint that names no path (it denies nothing).
+- Fail-open: the call is allowed; the line is the only trace (for `denied-reads-malformed` the call is decided normally and the line is an extra warning). A project with no QA workflow writes nothing.
 - Payload: `reason`, `wf` (string or `null`), `host` (`claude` or `cursor`).
 
 ```json

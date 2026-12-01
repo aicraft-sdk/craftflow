@@ -93,6 +93,43 @@ try:
 except ValueError:
     check("unbalanced quote raises ValueError", "ValueError", "ValueError")
 
+# --- grouped punctuation, wrappers, heredocs (the H10 hunt: C1, C2, H3) -----------------------------------------
+check("a grouped redirect after a subshell is a write", core.bash_paths("(echo hi)>out.txt"), ([], ["out.txt"]))
+check("a quoted separator is a word, not a separator", core.bash_paths("cat ';' a"), ([";", "a"], []))
+check("sudo option value is dropped", core.bash_paths("sudo -u root cat a"), (["a"], []))
+check("nice option value is dropped", core.bash_paths("nice -n 5 cat a"), (["a"], []))
+check("timeout duration is dropped", core.bash_paths("timeout 5 cat a"), (["a"], []))
+check("timeout option value and duration are dropped", core.bash_paths("timeout -s KILL 5 cat a"), (["a"], []))
+check("xargs, stdbuf, ionice, setsid, watch are wrappers",
+      core.bash_paths("xargs -n 1 cat a; stdbuf -o L cat b; ionice -c 3 cat c; setsid cat d; watch -n 2 cat e"), (["a", "b", "c", "d", "e"], []))
+check("shell keywords start a segment", core.bash_paths("if true; then cat a; else cat b; fi; { cat c; }; ! cat d"), (["a", "b", "c", "d"], []))
+check("a heredoc operator inside quotes is text", core.bash_paths('echo "use <<EOF here"\ncat a'), (["a"], []))
+check("a heredoc operator inside a comment is text", core.bash_paths("echo hi # <<EOF\ncat a"), (["a"], []))
+check("<<- strips leading tabs on the delimiter line", core.bash_paths("cat > o <<-EOF\n\tbody\n\tEOF\ncat a"), (["a"], ["o"]))
+check("a here-string is not a heredoc", core.bash_paths("cat <<< hi\ncat a"), (["a"], []))
+try:
+    core.bash_paths("cat > o <<EOF\nbody\ncat a")
+    check("an unterminated heredoc raises ValueError", "no raise", "ValueError")
+except ValueError:
+    check("an unterminated heredoc raises ValueError", "ValueError", "ValueError")
+try:
+    core.bash_paths("cat <<EOF")
+    check("a heredoc with no body or delimiter raises ValueError", "no raise", "ValueError")
+except ValueError:
+    check("a heredoc with no body or delimiter raises ValueError", "ValueError", "ValueError")
+check("a substitution inside double quotes is scanned", core.bash_paths('echo "a $(cat x) `cat y`"'), (["x", "y"], []))
+check("a substitution inside single quotes is text", core.bash_paths("echo '$(cat x)'"), ([], []))
+check("an unquoted heredoc body is scanned for substitutions", core.bash_paths("cat <<EOF\n$(cat a) and `cat b`\nEOF"), (["a", "b"], []))
+check("a quoted heredoc body is not", core.bash_paths("cat <<'EOF'\n$(cat a)\nEOF"), ([], []))
+check("bash_scan also returns every word", core.bash_scan("echo hi secret/a")[2], [("", "echo"), ("", "hi"), ("", "secret/a")])
+check("QA phases: the frozen 13 tokens", sorted(core.QA_PHASES), sorted(
+    "qa qa-research qa-plan qa-re-plan qa-plan-review qa-plan-review-2 qa-preflight qa-build re-qa-build qa-review qa-hunt qa-execute re-qa-execute".split()))
+check("denied_problems names a doubled prefix",
+      core.denied_problems(["Denied reads: Denied reads: a.md — x", "Denied reads:", "Denied reads: ok/ — y", "other"]), ["Denied reads: Denied reads: a.md — x", "Denied reads:"])
+check("denied_problems matches the pinned grammar", core.denied_problems([c["constraint"] for c in CASES]),
+      [c["constraint"] for c in CASES if c["constraint"].startswith(core.PREFIX) and not c["valid"]])
+check("denied_problems tolerates junk", core.denied_problems(None), [])
+
 with tempfile.TemporaryDirectory() as tmp:
     root = os.path.realpath(tmp)
     os.makedirs(os.path.join(root, "secret", "deep"))
@@ -192,6 +229,56 @@ with tempfile.TemporaryDirectory() as tmp:
     check("(d) a literal dollar in a Read path is a filename, not a shell variable", verdict("Read", {"file_path": "src/$lib/x.ts"}, root, live), "allow")
     check("(d) a literal dollar in a Write path inside the qa folder is allowed", verdict("Write", {"file_path": ".craftflow/qa/wf-qa-1/$x.md"}, root, live), "allow")
     check("(d) an unknown tool is allowed", verdict("WebFetch", {"url": "x"}, root, live), "allow")
+
+    # --- C1: grouped punctuation must not swallow the next command ------------------------------------------
+    for cmd in ("true;\ncat secret/notes.md", "true\n\ncat secret/notes.md", "(true);cat secret/notes.md", "true&&(cat secret/notes.md)",
+                "(true)|cat secret/notes.md", "{ cat secret/notes.md; }", "if true; then cat secret/notes.md; fi", "true;(cat secret/notes.md)",
+                "while true; do cat secret/notes.md; done", "! cat secret/notes.md", "time cat secret/notes.md", "(true)&&cat secret/notes.md"):
+        check("C1 deny: %r" % cmd, verdict("Bash", {"command": cmd}, root, live), "deny")
+    for sep in (";", ";\n", "\n\n", "&&(", ")|", "||", "|&", "&&", "|", "\n", ")&&(", ";;", " ; ( "):
+        check("C1 property: A %r B scans B" % sep, verdict("Bash", {"command": "true" + sep + "cat secret/notes.md"}, root, live), "deny")
+        check("C1 property: A %r B, B harmless" % sep, verdict("Bash", {"command": "true" + sep + "cat src/a.py"}, root, live), "allow")
+    check("C1 (echo hi)>out.txt is a planning write", core.decide("Bash", {"command": "(echo hi)>out.txt"}, root, live)["reason"].startswith("qa-planning-write"), True)
+    check("C1 grouped write is allowed inside the qa folder", verdict("Bash", {"command": "(echo hi)>.craftflow/qa/wf-qa-1/o.md"}, root, live), "allow")
+
+    # --- C2: heredoc handling -------------------------------------------------------------------------------
+    for cmd in ('echo "use <<EOF here"\ncat secret/notes.md', "echo '<<EOF'\ncat secret/notes.md", "echo hi # <<EOF\ncat secret/notes.md",
+                "cat <<EOF\n$(cat secret/notes.md)\nEOF", "cat <<EOF\n`cat secret/notes.md`\nEOF", "cat <<EOF >o\nx\nEOF\ncat secret/notes.md"):
+        check("C2 deny: %r" % cmd, verdict("Bash", {"command": cmd}, root, live), "deny")
+    d = core.decide("Bash", {"command": "cat > .craftflow/qa/wf-qa-1/n.md <<EOF\nbody\ncat secret/notes.md"}, root, live)
+    check("C2 an unterminated heredoc fails closed", (d["decision"], d["reason"].startswith("qa-unresolved-path")), ("deny", True))
+    check("C2 a quoted-delimiter heredoc body with a substitution is text",
+          verdict("Bash", {"command": "cat > .craftflow/qa/wf-qa-1/n.md <<'EOF'\n$(cat secret/notes.md)\nEOF\n"}, root, live), "allow")
+
+    # --- H2/H3: the last-resort raw check -------------------------------------------------------------------
+    for cmd in ("ls secret", "find secret -exec cat {} +", "jq . secret/notes.md", "tar cf - secret", "git show HEAD:secret/notes.md", "ln secret/notes.md x",
+                "xargs -a secret/notes.md echo", "sudo -u root cat secret/notes.md", "nice -n 5 cat secret/notes.md", "timeout 5 cat secret/notes.md",
+                "cat ';' secret/notes.md", "tool --file=secret/notes.md", "ls s*/deep", "cd src && cat ../secret/notes.md", "echo x; ls secret/deep", "ls 'secret'"):
+        check("raw check deny: %r" % cmd, verdict("Bash", {"command": cmd}, root, live), "deny")
+    check("raw check deny names the Denied reads path", "secret/" in core.decide("Bash", {"command": "ls secret"}, root, live)["reason"], True)
+    for cmd in ("ls src", "git show HEAD:src/a.py", "echo secret-other", "tool --file=src/a.py", "timeout 5 cat src/a.py", "echo hello world", "ls src | wc -l"):
+        check("raw check allow: %r" % cmd, verdict("Bash", {"command": cmd}, root, live), "allow")
+    check("raw check: a here-string operand is text", verdict("Bash", {"command": "cat <<< secret"}, root, live), "allow")
+
+    # --- H5: an unknown phase is treated as planning --------------------------------------------------------
+    for ph in sorted(core.QA_PHASES):
+        want = "deny" if ph in core.PLANNING_PHASES else "allow"
+        check("H5 known phase %s: write is %s" % (ph, want), verdict("Write", {"file_path": "src/a.py"}, root, make_live(root, phase=ph)), want)
+    for ph in ("qa-future", "", None, 7, "QA-PLAN", "build"):
+        d = core.decide("Write", {"file_path": "src/a.py"}, root, make_live(root, phase=ph))
+        check("H5 unknown phase %r fails closed for a write" % (ph,),
+              (d["decision"], d["reason"].startswith("qa-planning-write"), "not a known QA phase" in d["reason"]), ("deny", True, True))
+    check("H5 unknown phase still allows the qa folder", verdict("Write", {"file_path": ".craftflow/qa/wf-qa-1/p.md"}, root, make_live(root, phase="qa-future")), "allow")
+    check("H5 unknown phase still allows a read", verdict("Read", {"file_path": "src/a.py"}, root, make_live(root, phase="qa-future")), "allow")
+
+    # --- M5: malformed and unresolvable Denied reads entries are surfaced -----------------------------------
+    bad_live = make_live(root, constraints=["Denied reads: Denied reads: x — d", "Denied reads: secret/ — ok"])
+    d = core.decide("Read", {"file_path": "src/a.py"}, root, bad_live)
+    check("M5 an allow carries the malformed entry as a warning", (d["decision"], d.get("warnings")), ("allow", ["Denied reads: Denied reads: x — d"]))
+    check("M5 a deny carries it too", core.decide("Read", {"file_path": "secret/notes.md"}, root, bad_live).get("warnings"), ["Denied reads: Denied reads: x — d"])
+    check("M5 a clean constraint list has no warnings key", "warnings" in core.decide("Read", {"file_path": "src/a.py"}, root, live), False)
+    d = core.decide("Read", {"file_path": "src/a.py"}, root, make_live(root, constraints=["Denied reads: a\x00b — nul"]))
+    check("M5 an unresolvable root fails closed", (d["decision"], d["reason"].startswith("qa-unresolved-path")), ("deny", True))
 
 # --- disengage: live=None allows everything (P2) -------------------------------------------------------------
 check("live None allows a denied-looking read", verdict("Read", {"file_path": "secret/notes.md"}, "/", None), "allow")

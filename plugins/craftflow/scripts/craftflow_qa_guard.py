@@ -12,7 +12,10 @@ Engagement:
   Cursor (CURSOR_PLUGIN_ROOT set by craftflow_cursor_adapter.bridge_env): `.craftflow/state/cursor-wf.json` with
     type QA and a wf naming an unfinished QA artifact. The adapter forwards no flags, so the host is read from the
     environment, never from an argument.
-A corrupt artifact or anchor never engages the guard and logs `qa_guard_skipped`. `config/hook-mode.json` `qaGuard` is
+A corrupt artifact or anchor never engages the guard and logs `qa_guard_skipped`, and so does a QA anchor whose wf is
+malformed (`anchor-bad-wf`) or names no artifact (`anchor-dangling`); a missing anchor is the normal no-QA state and logs
+nothing. A live run whose `Denied reads:` entries the grammar rejects logs `denied-reads-malformed` (still engaged). Not
+logged, to keep the disengaged path free: no project root found (the guard cannot log without one). `config/hook-mode.json` `qaGuard` is
 `block` (shipped; any other value but `audit` also blocks) or `audit` (log only).
 """
 import json
@@ -151,6 +154,7 @@ def live_cursor(root, skip):
         return None
     wf = anchor.get("wf")
     if not isinstance(wf, str) or not WF_ID.match(wf):
+        skip("anchor-bad-wf", None)
         return None
     workflows = os.path.join(root, ".craftflow", "state", "workflows")
     try:
@@ -160,6 +164,7 @@ def live_cursor(root, skip):
             return None
         return _live_record(root, wf, data)
     except FileNotFoundError:
+        skip("anchor-dangling", wf)
         return None
     except Corrupt as exc:
         skip(exc.reason, exc.wf)
@@ -180,8 +185,9 @@ def emit_deny(reason):
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason}}))
 
 
-def enforce(payload, root, live):
-    """Decide, log, and deny (block mode) while a QA workflow is live. Fail closed: a failure to decide denies."""
+def enforce(payload, root, live, skip):
+    """Decide, log, and deny (block mode) while a QA workflow is live. Fail closed: a failure to decide denies.
+    `Denied reads:` entries the grammar rejects come back as `warnings` and are logged as qa_guard_skipped (guard still on)."""
     tool = payload.get("tool_name")
     cwd = payload.get("cwd") if isinstance(payload.get("cwd"), str) else root
     try:
@@ -190,6 +196,8 @@ def enforce(payload, root, live):
         result = craftflow_qa_guard_core.decide(tool, payload.get("tool_input"), cwd, live)
     except Exception as exc:  # the core is total; this only covers a failed import, and a live run must not slip past it
         result = {"decision": "deny", "reason": "qa-guard-error: %s: %s" % (exc.__class__.__name__, exc)}
+    if result.get("warnings"):
+        skip("denied-reads-malformed", live["wf"])
     if result["decision"] != "deny":
         return
     reason = result["reason"]
@@ -231,7 +239,7 @@ def main():
         skip("scan-error:" + exc.__class__.__name__, None)
         return 0
     if live is not None:
-        enforce(payload, root, live)
+        enforce(payload, root, live, skip)
     return 0
 
 
