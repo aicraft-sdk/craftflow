@@ -15,5 +15,6 @@
   "stateReadCompaction": "block",
   "bashDestructiveTraversal": "block",
   "cleanStateSuppressions": "audit",
-  "machineShadow": "audit"
+  "machineShadow": "audit",
+  "qaGuard": "block"
 }
