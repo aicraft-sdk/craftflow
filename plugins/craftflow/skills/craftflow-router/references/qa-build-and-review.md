@@ -23,7 +23,7 @@ TaskUpdate({ taskId: qa_build_task_id, addBlockedBy: [qa_preflight_task_id] })
 
 ### QA mutation floor rounds
 
-The builder returns `gaps_found` when the mutation floor is unmet. The floor's three branches live in `agents/qa-harness-builder.md` and are not restated here. The router may close the gap with a `re-qa-build` round:
+The builder returns `PROOF_STATUS: gaps_found` when the mutation floor is unmet (that field is what the router reads as "floor met": `passed` only with an `assertion_falsified`). The floor's three branches live in `agents/qa-harness-builder.md` and are not restated here. The router may close the gap with a `re-qa-build` round:
 
 ```text
 TaskCreate({

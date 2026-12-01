@@ -7,8 +7,10 @@ Cross-field rules for the qa-harness-builder Router Contract that the field-leve
 for `--agent qa-harness-builder`. The contract has two modes (MODE: preflight | harness).
 
 Both modes:
-  - PRODUCT_CODE_TOUCHED true forces STATUS FAIL.
-  - BLOCKING follows STATUS (BLOCKED true, PASS false); PASS needs PHASE_STATUS completed.
+  - PRODUCT_CODE_TOUCHED is a boolean; true forces STATUS FAIL.
+  - BLOCKING follows STATUS (BLOCKED and FAIL true, PASS false); PASS needs PHASE_STATUS completed, PROOF_STATUS passed,
+    CRITICAL_ISSUES 0 and REMEDIATION_NEEDED false, and every CHECKS entry pass.
+  - Every REPO_CURRENCY row has a repo and commits_behind as an integer >= 0 or null; null carries a non-empty `reason`.
   - A non-empty GRANT_NEEDED needs STATUS BLOCKED with NEXT_ACTION gate; NEXT_ACTION gate needs
     STATUS BLOCKED and at least one of GRANT_NEEDED, HUMAN_PREREQUISITES, CURRENCY_GATE non-empty.
   - Every CHECKS entry that did not pass carries a classification from the failure vocabulary.
@@ -21,9 +23,10 @@ Preflight:
     BLOCKED_ITEMS forces BLOCKED.
   - A prerequisite carries an acquisition; a gate entry carries repo, commits_behind and three options;
     the gate is derived from REPO_CURRENCY (every repo behind, and no other repo).
-  - PASS needs every check to pass.
+  - PASS needs a non-empty CHECKS and a non-empty REPO_CURRENCY.
 Harness:
   - MUTATION_CHECKS, RERUN_CLEAN, TEARDOWN_VERIFIED, the scenario counts and TIER_COVERAGE are present.
+  - PROOF_STATUS is the floor-met field the router reads: `passed` only with at least one `assertion_falsified`, in any STATUS.
   - A `survived` mutation forces FAIL; `not_applied` is invalid; `blocked` carries failing_assertion
     and blocked_reason; `assertion_falsified` and `survived` carry applied_evidence.
   - PASS needs PHASE_EXIT_READY, at least one `assertion_falsified` (a floor of zero is not a floor;
@@ -70,14 +73,23 @@ def qa_harness_violations(parsed: dict) -> List[dict]:
     grants = verdict.get("GRANT_NEEDED")
 
     # Both modes: the verdict, the gate pairing, the product boundary.
-    if rationale.get("PRODUCT_CODE_TOUCHED") is True and status != "FAIL":
+    touched = rationale.get("PRODUCT_CODE_TOUCHED")
+    if not isinstance(touched, bool):
+        bad("PRODUCT_CODE_TOUCHED", "PRODUCT_CODE_TOUCHED is a boolean")
+    elif touched and status != "FAIL":
         bad("PRODUCT_CODE_TOUCHED", "PRODUCT_CODE_TOUCHED true forces STATUS FAIL")
     if status == "BLOCKED" and verdict.get("BLOCKING") is not True:
         bad("BLOCKING", "BLOCKED needs BLOCKING true")
     if status == "PASS" and verdict.get("BLOCKING") is True:
         bad("BLOCKING", "PASS needs BLOCKING false")
-    if status == "PASS" and verdict.get("PHASE_STATUS") != "completed":
-        bad("PHASE_STATUS", "PASS needs PHASE_STATUS completed")
+    if status == "FAIL" and verdict.get("BLOCKING") is not True:
+        bad("BLOCKING", "FAIL needs BLOCKING true")
+    if status == "PASS":
+        if verdict.get("PHASE_STATUS") != "completed":
+            bad("PHASE_STATUS", "PASS needs PHASE_STATUS completed")
+        for field, want in (("PROOF_STATUS", "passed"), ("CRITICAL_ISSUES", 0), ("REMEDIATION_NEEDED", False)):
+            if verdict.get(field) != want or isinstance(verdict.get(field), bool) != isinstance(want, bool):
+                bad(field, f"PASS needs {field} {want if not isinstance(want, bool) else str(want).lower()}")
     if _nonempty_list(grants) and status != "BLOCKED":
         bad("GRANT_NEEDED", "GRANT_NEEDED is non-empty only with STATUS BLOCKED")
     if _nonempty_list(grants) and status == "BLOCKED" and action != "gate":
@@ -93,10 +105,20 @@ def qa_harness_violations(parsed: dict) -> List[dict]:
             bad("CHECKS", f"entry {index} has no result pass or fail")
         elif entry["result"] != "pass" and entry.get("classification") not in CLASSES:
             bad("CHECKS", f"failing entry {index} needs a classification of {'|'.join(CLASSES)}")
+    if status == "PASS" and any(not isinstance(e, dict) or e.get("result") != "pass" for e in _entries(checks)):
+        bad("CHECKS", "a PASS needs every check to pass")
+    for index, entry in enumerate(_entries(rationale.get("REPO_CURRENCY")), start=1):
+        behind = entry.get("commits_behind", "<absent>") if isinstance(entry, dict) else "<absent>"
+        if not isinstance(entry, dict) or not _nonempty_str(entry.get("repo")) or not (behind is None or (_int(behind) and behind >= 0)):
+            bad("REPO_CURRENCY", f"entry {index} needs a repo and commits_behind as an integer >= 0 or null")
+        elif behind is None and not _nonempty_str(entry.get("reason")):
+            bad("REPO_CURRENCY", f"entry {index} has commits_behind null and needs a non-empty reason")
     for index, entry in enumerate(_entries(rationale.get("BUG_CANDIDATES")), start=1):
         measured = entry.get("measured_on") if isinstance(entry, dict) else None
         if not isinstance(measured, list) or not any(isinstance(m, dict) and "commits_behind" in m for m in measured):
             bad("BUG_CANDIDATES", f"entry {index} has no measured_on with commits_behind")
+        elif any(isinstance(m, dict) and m.get("commits_behind") is not None and not (_int(m["commits_behind"]) and m["commits_behind"] >= 0) for m in measured):
+            bad("BUG_CANDIDATES", f"entry {index} has a measured_on commits_behind that is not an integer >= 0 or null")
         elif any(isinstance(m, dict) and _int(m.get("commits_behind")) and m["commits_behind"] > 0 for m in measured) \
                 and entry.get("severity") != "unconfirmed":
             bad("BUG_CANDIDATES", f"entry {index} was measured on a stale checkout and must be severity unconfirmed")
@@ -138,8 +160,9 @@ def _preflight(rationale: dict, verdict: dict, bad: Any) -> None:
     if behind != gated:
         bad("CURRENCY_GATE", f"the gate is derived from REPO_CURRENCY: repos behind are {sorted(map(str, behind))}, gated {sorted(map(str, gated))}")
     if status == "PASS":
-        if any(isinstance(e, dict) and e.get("result") != "pass" for e in _entries(rationale.get("CHECKS"))):
-            bad("CHECKS", "a preflight PASS needs every check to pass")
+        for field in ("CHECKS", "REPO_CURRENCY"):
+            if not _nonempty_list(rationale.get(field)):
+                bad(field, f"a preflight PASS measured something: {field} is non-empty")
 
 
 def _harness(rationale: dict, verdict: dict, bad: Any) -> None:
@@ -165,12 +188,15 @@ def _harness(rationale: dict, verdict: dict, bad: Any) -> None:
             bad("MUTATION_CHECKS", f"entry {index} has no applied_evidence")
         elif outcome == "assertion_falsified" and not _nonempty_str(entry.get("failing_assertion")):
             bad("MUTATION_CHECKS", f"falsified entry {index} names no failing_assertion")
+    floor_met = any(isinstance(e, dict) and e.get("outcome") == "assertion_falsified" for e in mutations)
+    if status != "PASS" and not floor_met and verdict.get("PROOF_STATUS") == "passed":  # a PASS reports the floor below
+        bad("PROOF_STATUS", "PROOF_STATUS passed claims the mutation floor is met: with no assertion_falsified it is gaps_found")
     survived = any(isinstance(e, dict) and e.get("outcome") == "survived" for e in mutations)
     if survived and status != "FAIL":
         bad("MUTATION_CHECKS", "a survived mutation forces STATUS FAIL")
     if status != "PASS":
         return
-    if not any(isinstance(e, dict) and e.get("outcome") == "assertion_falsified" for e in mutations):
+    if not floor_met:
         bad("MUTATION_CHECKS", "PASS needs at least one assertion_falsified mutation: a floor of zero is not a floor")
     if verdict.get("PHASE_EXIT_READY") is not True:
         bad("PHASE_EXIT_READY", "PASS needs PHASE_EXIT_READY true")

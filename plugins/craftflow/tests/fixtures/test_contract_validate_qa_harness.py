@@ -8,12 +8,15 @@ Run from the plugin root:
     python3 tests/fixtures/test_contract_validate_qa_harness.py
 """
 import copy
+import importlib
 import json
 import os
 import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(HERE, "../../scripts"))
+qa_harness_violations = importlib.import_module("craftflow_contract_validate_qa_harness").qa_harness_violations
 SCRIPT_PATH = os.path.join(HERE, "../../scripts/craftflow_contract_validate_pilot.py")
 
 PASS = 0
@@ -221,8 +224,8 @@ check("a repo behind its default branch with no gate entry is rejected",
       fields(edit(preflight(), **behind_repo)), (1, ["CURRENCY_GATE"]))
 check("a gate entry for a repo that is not behind is rejected",
       fields(edit(preflight(), **BLOCKED_GATE, r_CURRENCY_GATE=[GATE])), (1, ["CURRENCY_GATE"]))
-check("an unmeasured repo (commits_behind null) needs no gate entry",
-      fields(edit(preflight(), r_REPO_CURRENCY=[dict(REPO, default_branch=None, commits_behind=None)])), OK)
+check("an unmeasured repo (commits_behind null) with its reason needs no gate entry",
+      fields(edit(preflight(), r_REPO_CURRENCY=[dict(REPO, default_branch=None, commits_behind=None, reason="detached HEAD")])), OK)
 no_repo = preflight()
 del no_repo["rationale"]["REPO_CURRENCY"]
 check("a preflight without REPO_CURRENCY is rejected", fields(no_repo), (1, ["REPO_CURRENCY"]))
@@ -264,6 +267,55 @@ check("a harness contract without MUTATION_CHECKS is rejected", fields(no_mut), 
 no_rerun = edit(harness(), **fail_v)
 del no_rerun["rationale"]["RERUN_CLEAN"]
 check("a FAIL harness contract without RERUN_CLEAN is still rejected", fields(no_rerun), (1, ["RERUN_CLEAN"]))
+
+print("[both modes: a PASS is clean on every proof field]")
+check("harness PASS with PROOF_STATUS gaps_found is rejected", fields(edit(harness(), v_PROOF_STATUS="gaps_found")), (1, ["PROOF_STATUS"]))
+check("preflight PASS with PROOF_STATUS human_needed is rejected", fields(edit(preflight(), v_PROOF_STATUS="human_needed")), (1, ["PROOF_STATUS"]))
+check("PASS with CRITICAL_ISSUES 1 is rejected", fields(edit(harness(), v_CRITICAL_ISSUES=1)), (1, ["CRITICAL_ISSUES"]))
+check("PASS with REMEDIATION_NEEDED true is rejected", fields(edit(harness(), v_REMEDIATION_NEEDED=True)), (1, ["REMEDIATION_NEEDED"]))
+check("PASS with a failing check is rejected in harness mode too",
+      fields(edit(harness(), r_CHECKS=[dict(failing, classification="defect")])), (1, ["CHECKS"]))
+
+print("[harness: PROOF_STATUS passed means the mutation floor is met]")
+blocked_only = dict(r_MUTATION_CHECKS=[blocked_mut])
+check("BLOCKED with an unmet floor claiming PROOF_STATUS passed is rejected",
+      fields(edit(harness(), **dict(BLOCKED_GATE, v_PROOF_STATUS="passed"), v_GRANT_NEEDED=["db_access"], **blocked_only)), (1, ["PROOF_STATUS"]))
+check("BLOCKED with an unmet floor reporting gaps_found is valid",
+      fields(edit(harness(), **dict(BLOCKED_GATE, v_PROOF_STATUS="gaps_found"), v_GRANT_NEEDED=["db_access"], **blocked_only)), OK)
+check("FAIL with an empty MUTATION_CHECKS claiming PROOF_STATUS passed is rejected",
+      fields(edit(harness(), **dict(fail_v, v_PROOF_STATUS="passed"), r_MUTATION_CHECKS=[])), (1, ["PROOF_STATUS"]))
+check("FAIL with the floor met may report PROOF_STATUS passed",
+      fields(edit(harness(), **dict(fail_v, v_PROOF_STATUS="passed"), r_PRODUCT_CODE_TOUCHED=True)), OK)
+
+print("[both modes: PRODUCT_CODE_TOUCHED is a bool, FAIL is blocking]")
+for mode_name, base in (("preflight", preflight()), ("harness", harness())):
+    for junk in ("yes", None, 1):
+        check(f"{mode_name}: PRODUCT_CODE_TOUCHED {junk!r} is a violation of the cross-field validator itself",
+              [v["field"] for v in qa_harness_violations(edit(base, r_PRODUCT_CODE_TOUCHED=junk))], ["PRODUCT_CODE_TOUCHED"])
+check("FAIL with BLOCKING false is rejected", fields(edit(harness(), **dict(fail_v, v_BLOCKING=False))), (1, ["BLOCKING"]))
+check("FAIL with product code touched and BLOCKING false is rejected",
+      fields(edit(harness(), **dict(fail_v, v_BLOCKING=False), r_PRODUCT_CODE_TOUCHED=True)), (1, ["BLOCKING"]))
+
+print("[preflight: a PASS measured something]")
+check("a preflight PASS with an empty REPO_CURRENCY is rejected", fields(edit(preflight(), r_REPO_CURRENCY=[])), (1, ["REPO_CURRENCY"]))
+check("a preflight PASS with an empty CHECKS is rejected", fields(edit(preflight(), r_CHECKS=[])), (1, ["CHECKS"]))
+check("a preflight BLOCKED may carry an empty CHECKS",
+      fields(edit(preflight(), **BLOCKED_GATE, r_CHECKS=[], r_HUMAN_PREREQUISITES=need)), OK)
+
+print("[REPO_CURRENCY rows and measured_on carry typed baselines]")
+for label, row in (("a blank repo", dict(REPO, repo="")), ("a negative commits_behind", dict(REPO, commits_behind=-1)),
+                   ("a string commits_behind", dict(REPO, commits_behind="3")), ("a bool commits_behind", dict(REPO, commits_behind=True)),
+                   ("a missing commits_behind", {k: v for k, v in REPO.items() if k != "commits_behind"}),
+                   ("a null commits_behind without a reason", dict(REPO, default_branch=None, commits_behind=None)),
+                   ("a null commits_behind with a blank reason", dict(REPO, default_branch=None, commits_behind=None, reason=" "))):
+    check(f"a REPO_CURRENCY row with {label} is rejected", fields(edit(preflight(), r_REPO_CURRENCY=[row])), (1, ["REPO_CURRENCY"]))
+check("a REPO_CURRENCY row is checked in harness mode too",
+      fields(edit(harness(), r_REPO_CURRENCY=[dict(REPO, repo="")])), (1, ["REPO_CURRENCY"]))
+unmeasured = dict(CAND, measured_on=[{"repo": "api", "branch": "main", "sha": "abc1234", "commits_behind": None}])
+check("a candidate measured on an unmeasurable baseline (null) is valid", fields(edit(preflight(), r_BUG_CANDIDATES=[unmeasured])), OK)
+for junk in ("2", True):
+    check(f"a candidate whose measured_on commits_behind is {junk!r} is rejected",
+          fields(edit(preflight(), r_BUG_CANDIDATES=[dict(CAND, measured_on=[{"repo": "api", "commits_behind": junk}])])), (1, ["BUG_CANDIDATES"]))
 
 print("[fail closed]")
 code, result = run("not yaml at all")
