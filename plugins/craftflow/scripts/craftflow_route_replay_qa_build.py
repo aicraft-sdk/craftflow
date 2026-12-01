@@ -16,11 +16,27 @@ deferred minors, the probe escalation). The checks read the LIVE stage file `qa-
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 BUILD = "skills/craftflow-router/references/qa-build-and-review.md"
+PROTOCOL = "skills/_shared/router-protocol.md"
+KERNEL = "skills/craftflow-router/SKILL.md"
 FILE_CAP = 18_500
+CARVE_OUT = ("A completed QA `re-qa-build` never enters this loop: it re-enters a fresh `qa-review`/`qa-hunt` pair "
+             "per `references/qa-build-and-review.md`.")
+CARVE_OUT_CAP = 300
+DISPATCH_ROWS = {
+    "`qa-preflight`, `qa-build`, `re-qa-build`": "`craftflow:qa-harness-builder`",
+    "`qa-review`": "`craftflow:code-reviewer`",
+    "`qa-hunt`": "`craftflow:silent-failure-hunter`",
+    "`kind:remfix` + `origin:qa-harness-builder`": "`craftflow:qa-harness-builder`",
+}
+SCAFFOLD_LINES = (
+    "- `## Grants` (one `name: granted|denied|ask` line per `qa.negotiation.grants` entry plus the act-or-gate sentence) for every QA agent dispatch.",
+    "- `Denied reads:` (joined from `intent.constraints`, else `None`) for every QA agent dispatch.",
+)
 ORIGIN = "qa-harness-builder"
 AXES = {"code-reviewer": ("spec", "standards"), "silent-failure-hunter": ("hunt",)}
 STOP = "qa_rebuild_cap"
@@ -54,6 +70,32 @@ def pin_problems(read: Callable[[str], str]) -> List[str]:
     out = [f"{BUILD} lacks the pinned text {pin!r}" for pin in DOC_PINS if pin not in text]
     if "(pending)" in text or "Not yet used" in text or len(text.encode("utf-8")) > FILE_CAP:
         out.append(f"{BUILD} is still a stub or over {FILE_CAP} B ({len(text.encode('utf-8'))})")
+    return out
+
+
+def wiring_problems(read: Callable[[str], str]) -> List[str]:
+    """The four dispatcher rows, the two optional-scaffold lines and the kernel section 11 carve-out (one sentence, no new heading)."""
+    out: List[str] = []
+    protocol = read(PROTOCOL)
+    table = {}
+    for line in protocol.split("## Explicit Dispatcher", 1)[-1].splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if line.startswith("|") and len(cells) == 2:
+            table[cells[0]] = cells[1]
+    out += [f"dispatcher maps {cell} to {table.get(cell)!r}, expected {agent}" for cell, agent in DISPATCH_ROWS.items() if table.get(cell) != agent]
+    lines = protocol.splitlines()
+    out += [f"the optional scaffold list lacks {line!r}" for line in SCAFFOLD_LINES if line not in lines]
+    if all(line in lines for line in SCAFFOLD_LINES) and lines.index(SCAFFOLD_LINES[0]) > lines.index(SCAFFOLD_LINES[1]):
+        out.append("the `## Grants` scaffold line must precede the `Denied reads:` line")
+    kernel = read(KERNEL)
+    match = re.search(r"^## 11\. Re-Review Loop\n(.*?)(?=^## )", kernel, re.S | re.M)
+    section = match.group(1) if match else ""
+    if CARVE_OUT not in section:
+        out.append("the kernel section 11 lacks the QA re-qa-build carve-out sentence")
+    if "\n#" in "\n" + section:
+        out.append("the kernel section 11 carries a new heading")
+    if len(CARVE_OUT.encode("utf-8")) > CARVE_OUT_CAP:
+        out.append(f"the carve-out sentence exceeds {CARVE_OUT_CAP} B")
     return out
 
 
@@ -235,7 +277,8 @@ def sequence_problems(sc: Dict[str, Any]) -> List[str]:
 def check_build(fixture: Any, root: Path) -> List[Tuple[str, List[str]]]:
     seq = [p for sc in fixture["scenarios"] for p in sequence_problems(sc)]
     return [("QA harness build and review transcripts (BASE, rounds, two axes, cap, deferred, escalation)", seq),
-            ("QA build and review doc pins", pin_problems(lambda rel: (root / rel).read_text(encoding="utf-8")))]
+            ("QA build and review doc pins", pin_problems(lambda rel: (root / rel).read_text(encoding="utf-8"))),
+            ("dispatcher rows, optional scaffold lines and the kernel section 11 carve-out", wiring_problems(lambda rel: (root / rel).read_text(encoding="utf-8")))]
 
 
 # fixture name -> (shape, run(fixture, root)); same registry shape as craftflow_route_replay_qa.CHECKS

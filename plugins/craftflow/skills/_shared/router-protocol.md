@@ -174,6 +174,8 @@ Optional sections:
 - `## Original User Request` only for `plan-gap-reviewer`.
 - `## Approved Context Files` only for `plan-gap-reviewer`.
 - `## Review Base` (BASE sha and package path) for reviewer, hunter, verifier, doc-syncer and investigator dispatches in BUILD, DEBUG and QA.
+- `## Grants` (one `name: granted|denied|ask` line per `qa.negotiation.grants` entry plus the act-or-gate sentence) for every QA agent dispatch.
+- `Denied reads:` (joined from `intent.constraints`, else `None`) for every QA agent dispatch.
 - `## Handoff Context` (source route, input path, `handoff.mode`) for a handoff child's first dispatch.
 - `## Previous Agent Findings` only for integration-verifier and only after review/hunt phases.
 
@@ -218,4 +220,8 @@ On `skill-author` `COMPLETE`, `Read()` `skills/_shared/skill-distill-approval.md
 | `qa-research` | `craftflow:qa-researcher` |
 | `qa-plan`, `qa-re-plan` | `craftflow:planner` |
 | `qa-plan-review`, `qa-plan-review-2` | `craftflow:plan-gap-reviewer` |
+| `qa-preflight`, `qa-build`, `re-qa-build` | `craftflow:qa-harness-builder` |
+| `qa-review` | `craftflow:code-reviewer` |
+| `qa-hunt` | `craftflow:silent-failure-hunter` |
+| `kind:remfix` + `origin:qa-harness-builder` | `craftflow:qa-harness-builder` |
 | `kind:remfix` + `origin:code-reviewer|silent-failure-hunter|integration-verifier|router` | `craftflow:component-builder` |

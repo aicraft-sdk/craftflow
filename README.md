@@ -49,7 +49,7 @@ BUILD takes the **fast path** when the request has no risk keywords. Words such 
 ```mermaid
 flowchart LR
     U([Your request]) --> R[craftflow-router]
-    R -->|dispatch| A[14 specialist agents]
+    R -->|dispatch| A[17 specialist agents]
     R -.->|loads on demand| S[37 skills]
     A -->|BUILD only| W[(isolated git worktree)]
     R <-->|read / write| ST[(.craftflow/state)]
@@ -102,6 +102,7 @@ Each agent pins its model in its `model:` frontmatter.
 | `doubt-verifier` | opus | Adversarial verification of claims and fixes |
 | `architecture-scanner` | opus | Deepening-candidate scan and HTML report (CODEBASE-HEALTH) |
 | `qa-researcher` | sonnet | Single-source QA scan with a Router Contract (QA route, dormant until it ships) |
+| `qa-harness-builder` | sonnet | QA preflight measurement and test-harness build with a Router Contract (QA route, dormant until it ships) |
 | `component-builder` | sonnet | TDD execution of an approved phase |
 | `code-reviewer` | sonnet | Diff review |
 | `silent-failure-hunter` | sonnet | Error-handling and swallowed-failure review |
@@ -216,7 +217,7 @@ State lives in `.craftflow/state/` at the project root:
 
 ```
 plugins/craftflow/
-├── agents/       # 15 agent definitions
+├── agents/       # 17 agent definitions
 ├── skills/       # 37 skills, each with SKILL.md and on-demand references/
 ├── scripts/      # 80 Python and shell scripts: hooks, validators, benchmarks
 ├── hooks/        # hook bindings for Claude Code

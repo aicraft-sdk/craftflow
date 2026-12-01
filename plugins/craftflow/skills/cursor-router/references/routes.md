@@ -28,6 +28,7 @@ The QA route is not live yet; these rows are the contract checks its Cursor chai
 | Agent | Contract check |
 |---|---|
 | qa-researcher | Validate with `scripts/craftflow_contract_validate_pilot.py --agent qa-researcher --stdin`. `STATUS=PASS` needs full or partial `SOURCE_COVERAGE` with a non-empty `USER_FLOW` or `SYSTEM_FLOW`, or empty or unavailable coverage with a `SOURCE_COVERAGE_REASON`; `STATUS=BLOCKED` needs `NEXT_ACTION: gate`, a non-empty `GRANT_NEEDED` and `BLOCKING true`; `STATUS=PASS` needs `BLOCKING false`, and with partial coverage a `SOURCE_COVERAGE_REASON` or a `GAPS` entry; a `complete: false` surface entry needs a `GAPS` entry. The brief tells the agent to Read `skills/qa-strategy/SKILL.md` first. |
+| qa-harness-builder | Validate with `scripts/craftflow_contract_validate_pilot.py --agent qa-harness-builder --stdin`. The dispatch names `MODE: preflight` or `MODE: harness`. A preflight needs `SERVICES_PROVISIONED: []` (a non-empty value is a FAIL), and a non-empty `HUMAN_PREREQUISITES` or `CURRENCY_GATE` is `STATUS=BLOCKED` with `NEXT_ACTION: gate`, never PASS or FAIL; every failing check carries a `classification` of `missing-input`, `wrong-guess` or `defect`. A harness `STATUS=PASS` needs `RERUN_CLEAN` and `TEARDOWN_VERIFIED` true and at least one `assertion_falsified` mutation, and a `survived` mutation is a FAIL. `PRODUCT_CODE_TOUCHED: true` is a FAIL in both modes. The brief tells the agent to Read `skills/qa-strategy/SKILL.md` first. |
 
 ### Advisory handoff (Cursor)
 

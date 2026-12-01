@@ -397,6 +397,7 @@ After any agent returns, read `references/post-agent-validation.md` (once per co
 ## 11. Re-Review Loop
 
 - See `references/remediation-and-research.md` and apply its `## 11. Re-Review Loop` block whenever a `kind:remfix` task completes.
+- A completed QA `re-qa-build` never enters this loop: it re-enters a fresh `qa-review`/`qa-hunt` pair per `references/qa-build-and-review.md`.
 
 ## 12. Chain Execution Loop
 

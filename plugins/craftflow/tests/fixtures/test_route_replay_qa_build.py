@@ -189,6 +189,43 @@ def pin_controls() -> None:
     check("pin: an oversize file is caught", any("over" in p for p in b.pin_problems({b.BUILD: texts[b.BUILD] + "x" * b.FILE_CAP}.__getitem__)), "")
 
 
+def synthetic_wiring() -> dict:
+    rows = "".join(f"| {k} | {v} |\n" for k, v in b.DISPATCH_ROWS.items())
+    return {b.PROTOCOL: "## Explicit Dispatcher\n| a | b |\n" + rows + "\n## Next\n" + "\n".join(b.SCAFFOLD_LINES) + "\n",
+            b.KERNEL: "## 10. Research\n\n- x\n\n## 11. Re-Review Loop\n\n- See the block.\n\n" + b.CARVE_OUT + "\n\n## 12. Chain\n"}
+
+
+def wiring_controls() -> None:
+    clean = synthetic_wiring()
+    check("wiring: the synthetic protocol and kernel are clean", b.wiring_problems(clean.__getitem__) == [], str(b.wiring_problems(clean.__getitem__)))
+    for cell in b.DISPATCH_ROWS:
+        t = dict(clean)
+        t[b.PROTOCOL] = t[b.PROTOCOL].replace(f"| {cell} |", "| `other` |")
+        check(f"wiring: a missing dispatcher row for {cell} is caught", any(cell in p for p in b.wiring_problems(t.__getitem__)), "")
+    t = dict(clean)
+    t[b.PROTOCOL] = t[b.PROTOCOL].replace("`craftflow:qa-harness-builder` |\n| `qa-review`", "`craftflow:component-builder` |\n| `qa-review`")
+    check("wiring: a QA phase row mapped to a product builder is caught", b.wiring_problems(t.__getitem__) != [], "")
+    for line in b.SCAFFOLD_LINES:
+        t = dict(clean)
+        t[b.PROTOCOL] = t[b.PROTOCOL].replace(line + "\n", "")
+        check(f"wiring: a missing scaffold line ({line[:24]}...) is caught", any(line in p for p in b.wiring_problems(t.__getitem__)), "")
+    t = dict(clean)
+    t[b.PROTOCOL] = t[b.PROTOCOL].replace("\n".join(b.SCAFFOLD_LINES), "\n".join(reversed(b.SCAFFOLD_LINES)))
+    check("wiring: the scaffold lines in the wrong order are caught", any("precede" in p for p in b.wiring_problems(t.__getitem__)), "")
+    t = dict(clean)
+    t[b.KERNEL] = t[b.KERNEL].replace(b.CARVE_OUT, "")
+    check("wiring: a kernel without the carve-out is caught", any("carve-out" in p for p in b.wiring_problems(t.__getitem__)), "")
+    t = dict(clean)
+    t[b.KERNEL] = t[b.KERNEL].replace(b.CARVE_OUT, "").replace("## 12. Chain\n", "## 12. Chain\n\n" + b.CARVE_OUT + "\n")
+    check("wiring: a carve-out placed outside section 11 is caught", any("carve-out" in p for p in b.wiring_problems(t.__getitem__)), "")
+    t = dict(clean)
+    t[b.KERNEL] = t[b.KERNEL].replace(b.CARVE_OUT, "### QA\n\n" + b.CARVE_OUT)
+    check("wiring: a new heading in section 11 is caught", any("heading" in p for p in b.wiring_problems(t.__getitem__)), "")
+    check("wiring: the carve-out stays within its byte cap", len(b.CARVE_OUT.encode("utf-8")) <= b.CARVE_OUT_CAP, str(len(b.CARVE_OUT.encode("utf-8"))))
+    live = b.wiring_problems(lambda rel: (PLUGIN_ROOT / rel).read_text(encoding="utf-8"))
+    check("live: the dispatcher rows, scaffold lines and kernel carve-out are in place", live == [], "; ".join(live[:3]))
+
+
 def live_checks() -> None:
     sys.stdout.flush()
     live = b.pin_problems(lambda rel: (PLUGIN_ROOT / rel).read_text(encoding="utf-8"))
@@ -203,7 +240,7 @@ def live_checks() -> None:
 
 
 def main() -> int:
-    for fn in (shape_controls, base_and_rounds, review_controls, escalation_controls, pin_controls, live_checks):
+    for fn in (shape_controls, base_and_rounds, review_controls, escalation_controls, pin_controls, wiring_controls, live_checks):
         print(f"\n[{fn.__name__}]")
         fn()
     print(f"\n{_passes} passed, {len(_errors)} failed")
