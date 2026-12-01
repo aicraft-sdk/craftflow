@@ -2,13 +2,16 @@
 """Pure Bash command reading for the QA isolation guard (ADR-0075 AD-8). No file reads, no logging, no env access.
 
 `bash_scan(command)` returns `(reads, writes, words)`: the raw path tokens a shell command visibly reads and writes, and
-every word token as `(cd_prefix, text)` for the guard's last-resort check. It raises ValueError on a command it cannot read
+every word token as `(cd_prefix, text)` for the guard's last-resort checks. It raises ValueError on a command it cannot read
 (unbalanced quote, unterminated heredoc, nesting too deep); the core turns that into a `qa-unresolved-path` deny.
 
 The lexer is hand-written so that an operator is told from a quoted word: shlex hands back `;\\n`, `)|` or `&&(` as one
 token and loses the difference between `;` and `';'`. Operators are split into atoms, `<<`/`<<-` open a heredoc only when
-unquoted (its body is dropped, but `$(..)` and backticks in an unquoted body are scanned), and `$(..)` or backticks inside
-double quotes are scanned as commands. Interpreter bodies (`python -c`) stay a documented blind spot.
+unquoted and outside arithmetic (`$((..))`, `((..))`, `$[..]`), its body is dropped but `$(..)` and backticks in an unquoted
+body are scanned, `${..}` is one word (a `#` in it is not a comment), `$'..'` is decoded, `$".."` is a double-quoted word, and
+`$(..)` or backticks inside double quotes are scanned as commands (quote-aware). `eval`, `su -c`, `ssh host cmd`, `env -S`,
+`bash -c [--]` and a wrapper that is given a whole command string (`watch 'cmd'`) are scanned as commands. Interpreter
+bodies (`python -c`) stay a documented blind spot, as do variables and substitutions in verbs the model does not know.
 """
 import os
 import re
@@ -27,10 +30,13 @@ _WRAPPER_VALUE_OPTS = {
     "timeout": ("-s", "-k", "--signal", "--kill-after"), "stdbuf": ("-i", "-o", "-e"), "ionice": ("-c", "-n", "-p", "-P", "-u"),
     "watch": ("-n", "-d", "--interval"), "xargs": ("-n", "-I", "-L", "-P", "-s", "-d", "-E", "-a", "-l"),
 }
+_SSH_VALUE_OPTS = ("-p", "-i", "-l", "-o", "-F", "-J", "-L", "-R", "-D", "-b", "-c", "-e", "-m", "-O", "-S", "-W", "-w", "-E", "-B", "-I", "-Q")
 _SHELLS = frozenset(("bash", "sh", "zsh", "dash", "ksh"))
 _ASSIGN = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=")
+_BRACE = re.compile(r"\{([^{}]*)\}")
 NO_WRITE_TARGETS = frozenset(("/dev/null", "/dev/stdout", "/dev/stderr", "/dev/tty", "/dev/zero"))
 MAX_DEPTH = 3
+MAX_BRACE = 256
 
 _PLAIN_READ = frozenset(("cat", "head", "tail", "less", "more", "nl", "tac", "wc", "bat", "strings", "xxd", "od", "diff", "cmp", "source", "."))
 _PATTERN_READ = frozenset(("grep", "egrep", "fgrep", "rg", "ag", "awk", "gawk", "sed"))
@@ -43,19 +49,48 @@ _VALUE_OPTS = {
     "rg": ("-e", "-f", "-g", "-t", "-T", "-m", "-A", "-B", "-C", "-j", "-r"), "ag": ("-G", "-A", "-B", "-C", "-m"),
     "awk": ("-f", "-v", "-F"), "gawk": ("-f", "-v", "-F"), "sed": ("-e", "-f", "-s"),
     "cp": ("-t", "-S"), "mv": ("-t", "-S"), "mkdir": ("-m",), "touch": ("-t", "-d", "-r"), "truncate": ("-s", "-r"),
-    "ln": ("-t",),
+    "ln": ("-t",), "ssh": _SSH_VALUE_OPTS,
 }
 _FILE_OPTS = frozenset(("-f",))
 _SCRIPT_OPTS = frozenset(("-e", "-f", "--regexp", "--file"))
 
 
-def _balanced(text, start):
-    """The text between the parenthesis that opens at `start - 1` and its match; ValueError when it never closes."""
+def _end_dq(text, j):
+    """Index after the `"` that closes a double-quoted string whose body starts at `j`."""
+    while j < len(text):
+        if text[j] == "\\":
+            j += 2
+        elif text[j] == '"':
+            return j + 1
+        elif text.startswith("$(", j):
+            j = _end_subst(text, j + 2)
+        else:
+            j += 1
+    raise ValueError("No closing quotation")
+
+
+def _end_subst(text, j):
+    """Index after the `)` that closes a `$(` whose body starts at `j`; quotes and nested parentheses are respected."""
     depth = 1
-    for j in range(start, len(text)):
-        depth += (text[j] == "(") - (text[j] == ")")
-        if depth == 0:
-            return text[start:j]
+    while j < len(text):
+        ch = text[j]
+        if ch == "\\":
+            j += 2
+            continue
+        if ch == "'":
+            j = text.find("'", j + 1)
+            if j < 0:
+                break
+        elif ch == '"':
+            j = _end_dq(text, j + 1)
+            continue
+        elif ch == "(":
+            depth += 1
+        elif ch == ")":
+            depth -= 1
+            if depth == 0:
+                return j + 1
+        j += 1
     raise ValueError("unbalanced command substitution")
 
 
@@ -63,10 +98,12 @@ def _substitutions(text):
     """The command texts inside `$(..)` and backticks of a string."""
     found, i = [], 0
     while i < len(text):
-        if text.startswith("$(", i):
-            inner = _balanced(text, i + 2)
-            found.append(inner)
-            i += len(inner) + 3
+        if text.startswith("$((", i) and _arith_end(text, i + 3, False):
+            i += 3  # arithmetic, not a substitution: look for substitutions inside it
+        elif text.startswith("$(", i):
+            end = _end_subst(text, i + 2)
+            found.append(text[i + 2:end - 1])
+            i = end
         elif text[i] == "`":
             end = text.find("`", i + 1)
             if end < 0:
@@ -76,6 +113,30 @@ def _substitutions(text):
         else:
             i += 1
     return found
+
+
+def _arith_end(text, j, strict):
+    """Index after the `))` that closes an arithmetic body starting at `j` (after the opening pair), else None. A body with
+    `;` is a command list, and (when `strict`) a body with `(` may be nested subshells: neither is arithmetic."""
+    depth = 2
+    for k in range(j, len(text)):
+        ch = text[k]
+        if ch == ";" or (strict and ch == "("):
+            return None
+        depth += (ch == "(") - (ch == ")")
+        if depth == 0:
+            return k + 1 if text[k - 1] == ")" else None
+    return None
+
+
+def _group_end(text, j, open_ch, close_ch):
+    """Index after the matching `close_ch` of a `${` or `$[` whose body starts at `j`."""
+    depth = 1
+    for k in range(j, len(text)):
+        depth += (text[k] == open_ch) - (text[k] == close_ch)
+        if depth == 0:
+            return k + 1
+    raise ValueError("unbalanced %s%s" % (open_ch, close_ch))
 
 
 def _heredoc_bodies(command, pos, pending, subs):
@@ -96,10 +157,32 @@ def _heredoc_bodies(command, pos, pending, subs):
     return pos
 
 
+def _dq_body(command, i, subs):
+    """(text, index after the closing quote) of the double-quoted string opening at `i`; `$(..)` is kept raw and recorded."""
+    j, inner = i + 1, []
+    while j < len(command) and command[j] != '"':
+        if command[j] == "\\" and j + 1 < len(command) and command[j + 1] in '$`"\\\n':
+            inner.append("" if command[j + 1] == "\n" else command[j + 1])
+            j += 2
+        elif command.startswith("$(", j):
+            end = _end_subst(command, j + 2)
+            inner.append(command[j:end])
+            j = end
+        else:
+            inner.append(command[j])
+            j += 1
+    if j >= len(command):
+        raise ValueError("No closing quotation")
+    text = "".join(inner)
+    if "$(" in text or "`" in text:
+        subs.append(text)
+    return text, j + 1
+
+
 def _lex(command):
     """([(text, is_op)], substitution-bearing strings). Operators come out as atoms; quoted text is always a word."""
     toks, subs, pending = [], [], []
-    buf, started, quoted, want = [], False, False, None
+    buf, started, quoted, want, in_bt = [], False, False, None, False
     i, n = 0, len(command)
 
     def end_word():
@@ -113,12 +196,22 @@ def _lex(command):
         del buf[:]
         started = quoted = False
 
+    def group(end):
+        """Take command[i:end] (arithmetic, `${..}`) into the current word; its substitutions are scanned."""
+        nonlocal started
+        text = command[i:end]
+        buf.append(text)
+        started = True
+        if "$(" in text or "`" in text:
+            subs.append(text)
+        return end
+
     while i < n:
         ch = command[i]
         if ch in " \t\r":
             end_word()
         elif ch == "#" and not started:
-            while i < n and command[i] != "\n":
+            while i < n and command[i] != "\n" and not (in_bt and command[i] == "`"):
                 i += 1
             continue
         elif ch == "\\":
@@ -139,22 +232,40 @@ def _lex(command):
             i = end + 1
             continue
         elif ch == '"':
-            j, inner = i + 1, []
-            while j < n and command[j] != '"':
-                if command[j] == "\\" and j + 1 < n and command[j + 1] in '$`"\\\n':
-                    inner.append("" if command[j + 1] == "\n" else command[j + 1])
-                    j += 2
-                    continue
-                inner.append(command[j])
-                j += 1
-            if j >= n:
-                raise ValueError("No closing quotation")
-            text = "".join(inner)
-            if "$(" in text or "`" in text:
-                subs.append(text)
+            text, i = _dq_body(command, i, subs)
             buf.append(text)
             started = quoted = True
+            continue
+        elif command.startswith("$'", i):
+            j = i + 2
+            while j < n and command[j] != "'":
+                j += 2 if command[j] == "\\" else 1
+            if j >= n:
+                raise ValueError("No closing quotation")
+            try:
+                buf.append(command[i + 2:j].encode("utf-8").decode("unicode_escape"))
+            except UnicodeDecodeError as exc:
+                raise ValueError("bad $'..' escape: %s" % exc)
+            started = quoted = True
             i = j + 1
+            continue
+        elif command.startswith('$"', i):
+            i += 1  # a locale-translated string reads as the plain double-quoted string
+            continue
+        elif command.startswith("${", i):
+            i = group(_group_end(command, i + 2, "{", "}"))
+            continue
+        elif command.startswith("$[", i):
+            i = group(_group_end(command, i + 2, "[", "]"))
+            continue
+        elif command.startswith("$((", i) and _arith_end(command, i + 3, False):
+            i = group(_arith_end(command, i + 3, False))
+            continue
+        elif command.startswith("((", i) and not started and (not toks or toks[-1][1]) and _arith_end(command, i + 2, True):
+            end = _arith_end(command, i + 2, True)
+            if "$(" in command[i:end] or "`" in command[i:end]:
+                subs.append(command[i:end])
+            i = end
             continue
         else:
             op = next((o for o in _OPS if command.startswith(o, i)), None)
@@ -165,6 +276,7 @@ def _lex(command):
                 if op == "`":
                     buf.append(op)  # like the `$` of `$(`: a substitution used as an argument is a word the guard cannot resolve
                     started = True
+                    in_bt = not in_bt
                 end_word()
                 toks.append((op, True))
                 if op in ("<<", "<<-"):
@@ -179,6 +291,44 @@ def _lex(command):
     if pending:
         raise ValueError("unterminated heredoc <<%s" % pending[0][0])
     return toks, subs
+
+
+def _alternatives(body):
+    if "," in body:
+        return body.split(",")
+    lo, _, hi = body.partition("..")
+    try:
+        a, b = int(lo), int(hi)
+        if abs(b - a) >= MAX_BRACE:
+            raise ValueError("brace range too large")
+        return [str(k) for k in range(a, b + (1 if b >= a else -1), 1 if b >= a else -1)]
+    except ValueError as exc:
+        if "too large" in str(exc):
+            raise
+    if len(lo) == 1 and len(hi) == 1:
+        a, b = ord(lo), ord(hi)
+        return [chr(k) for k in range(a, b + (1 if b >= a else -1), 1 if b >= a else -1)]
+    return [body]
+
+
+def bash_expand(word):
+    """Brace expansion of `a{b,c}d` and `{1..3}`; a word with no brace list is returned as is. ValueError when too large."""
+    out = [word]
+    for _ in range(8):
+        grown, changed = [], False
+        for w in out:
+            m = next((m for m in _BRACE.finditer(w) if "," in m.group(1) or ".." in m.group(1)), None)
+            if m is None:
+                grown.append(w)
+                continue
+            changed = True
+            grown.extend(w[:m.start()] + alt + w[m.end():] for alt in _alternatives(m.group(1)))
+        out = grown
+        if len(out) > MAX_BRACE:
+            raise ValueError("brace expansion too large")
+        if not changed:
+            break
+    return out
 
 
 def _split_args(args, value_opts):
@@ -235,10 +385,16 @@ def _verb_paths(verb, args, prefix, out, depth):
     elif verb == "dd":
         reads.extend(joined(prefix, a[3:]) for a in args if a.startswith("if="))
         writes.extend(joined(prefix, a[3:]) for a in args if a.startswith("of="))
-    elif verb in _SHELLS:
+    elif verb == "eval" and args:
+        _merge(out, _scan(" ".join(args), prefix, depth + 1))
+    elif verb == "ssh" and len(positional) > 1:
+        _merge(out, _scan(" ".join(positional[1:]), prefix, depth + 1))
+    elif verb in _SHELLS or verb == "su":
         for i, a in enumerate(args[:-1]):
-            if a.startswith("-") and "c" in a[1:] and not a.startswith("--"):
-                _merge(out, _scan(args[i + 1], prefix, depth + 1))
+            if a.startswith("-") and "c" in a[1:] and (verb == "su" or not a.startswith("--")) or a == "--command":
+                body = args[i + 1:]
+                body = body[1:] if body[0] == "--" and len(body) > 1 else body
+                _merge(out, _scan(body[0], prefix, depth + 1))
                 break
 
 
@@ -260,7 +416,10 @@ def _strip_leading(words):
                 opt = words.pop(0)
                 if opt == "--":
                     break
-                if opt in value_opts and words:
+                if head == "env" and (opt == "-S" or opt.startswith("--split-string")):
+                    split = opt.partition("=")[2] if "=" in opt else (words.pop(0) if words else "")
+                    words.insert(0, split)  # env -S 'cmd args': the string is a command line
+                elif opt in value_opts and words:
                     words.pop(0)
             if head == "timeout" and words:
                 words.pop(0)
@@ -279,7 +438,9 @@ def _scan(command, prefix, depth):
     def flush():
         nonlocal prefix
         _strip_leading(words)
-        if words:
+        if words and any(c.isspace() for c in words[0]):  # a wrapper was given a whole command line: `watch 'cat x'`
+            _merge(out, _scan(" ".join(words), prefix, depth + 1))
+        elif words:
             verb, args = os.path.basename(words[0]), words[1:]
             if verb == "cd":
                 target = [a for a in args if not a.startswith("-")]

@@ -11,6 +11,7 @@ import os
 import random
 import sys
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 _spec = importlib.util.spec_from_file_location(
@@ -106,6 +107,26 @@ check("shell keywords start a segment", core.bash_paths("if true; then cat a; el
 check("a heredoc operator inside quotes is text", core.bash_paths('echo "use <<EOF here"\ncat a'), (["a"], []))
 check("a heredoc operator inside a comment is text", core.bash_paths("echo hi # <<EOF\ncat a"), (["a"], []))
 check("<<- strips leading tabs on the delimiter line", core.bash_paths("cat > o <<-EOF\n\tbody\n\tEOF\ncat a"), (["a"], ["o"]))
+# --- round 2: lexer-vs-bash gaps (C-N1, H-N1..H-N4, M-N2) -----------------------------------------------------
+check("C-N1 $(( )) shift is not a heredoc", core.bash_paths("echo $((1<<2))\ncat a\n2"), (["a"], []))
+check("C-N1 (( )) shift is not a heredoc", core.bash_paths("(( x = 1 << 2 ))\ncat a\n2"), (["a"], []))
+check("C-N1 $[ ] shift is not a heredoc", core.bash_paths("echo $[1<<2]\ncat a\n2]"), (["a"], []))
+check("C-N1 a subshell that starts with (( is still a subshell", core.bash_paths("((true); cat a)"), (["a"], []))
+check("C-N1 a substitution inside arithmetic is scanned", core.bash_paths("echo $(( $(cat a) + 1 ))"), (["a"], []))
+check("H-N1 # inside ${ } is not a comment", core.bash_paths("echo ${x:-a #b}; cat a"), (["a"], []))
+check("H-N1 # inside backticks ends at the backtick", core.bash_paths("echo `echo hi #`; cat a"), (["a"], []))
+check("H-N3 bash -c -- takes the next word", core.bash_paths("bash -c -- 'cat a'"), (["a"], []))
+check("H-N3 eval runs its words", core.bash_paths("eval 'cat a'"), (["a"], []))
+check("H-N3 su -c runs its string", core.bash_paths("su root -c 'cat a'"), (["a"], []))
+check("H-N3 watch runs its string", core.bash_paths("watch -n 2 'cat a'"), (["a"], []))
+check("H-N3 env -S runs its string", core.bash_paths("env -S 'cat a'"), (["a"], []))
+check("H-N3 env --split-string= runs its string", core.bash_paths("env --split-string='cat a'"), (["a"], []))
+check("H-N3 ssh host command", core.bash_paths("ssh -p 22 host cat a"), (["a"], []))
+check("H-N4 $'..' is decoded", core.bash_paths("cat $'s\\x65cret/a\\t'"), (["secret/a\t"], []))
+check("H-N4 $\"..\" is a double-quoted word", core.bash_paths('cat $"a b"'), (["a b"], []))
+check("H-N4 brace expansion lists", core.bash_expand("s{ecret,x}/a{1..3}"), ["secret/a1", "secret/a2", "secret/a3", "sx/a1", "sx/a2", "sx/a3"])
+check("H-N4 a word with no brace list is itself", core.bash_expand("a{b}c"), ["a{b}c"])
+check("M-N2 quote-aware substitution in double quotes", core.bash_paths('echo "$(echo "a")"; x="$(cat "b")"'), (["b"], []))
 check("a here-string is not a heredoc", core.bash_paths("cat <<< hi\ncat a"), (["a"], []))
 try:
     core.bash_paths("cat > o <<EOF\nbody\ncat a")
@@ -179,8 +200,12 @@ with tempfile.TemporaryDirectory() as tmp:
                 "cat < secret/notes.md", "bash -c 'cat secret/notes.md'", "echo $(cat secret/notes.md)", "cp secret/notes.md /tmp/x",
                 "sed -n 1p secret/notes.md", "cat s*/notes.md", "cat src/link-to-secret/notes.md"):
         check("(a) bash: %s" % cmd, verdict("Bash", {"command": cmd}, root, live), "deny")
-    check("(a) bash heredoc body is not a read", verdict("Bash", {"command": "cat > .craftflow/qa/wf-qa-1/n.md <<EOF\ncat secret/notes.md\nEOF\n"}, root, live), "allow")
-    check("(a) bash python -c is a documented blind spot", verdict("Bash", {"command": "python3 -c \"print(open('secret/notes.md').read())\""}, root, live), "allow")
+    check("(a) bash heredoc body naming a denied path is denied by the raw-text backstop (reword it)",
+          verdict("Bash", {"command": "cat > .craftflow/qa/wf-qa-1/n.md <<EOF\ncat secret/notes.md\nEOF\n"}, root, live), "deny")
+    check("(a) bash heredoc body that names no denied path is allowed",
+          verdict("Bash", {"command": "cat > .craftflow/qa/wf-qa-1/n.md <<EOF\ncat src/a.py\nEOF\n"}, root, live), "allow")
+    check("(a) bash python -c with a literal denied path is caught by the raw-text backstop", verdict("Bash", {"command": "python3 -c \"print(open('secret/notes.md').read())\""}, root, live), "deny")
+    check("(a) bash python -c with a built path is a documented blind spot", verdict("Bash", {"command": "python3 -c \"print(open('sec' + 'ret/notes.md').read())\""}, root, live), "allow")
     check("(a) bash ls src is allowed", verdict("Bash", {"command": "ls src && cat src/a.py"}, root, live), "allow")
 
     # --- (b) planning-phase writes --------------------------------------------------------------------------
@@ -248,7 +273,7 @@ with tempfile.TemporaryDirectory() as tmp:
     d = core.decide("Bash", {"command": "cat > .craftflow/qa/wf-qa-1/n.md <<EOF\nbody\ncat secret/notes.md"}, root, live)
     check("C2 an unterminated heredoc fails closed", (d["decision"], d["reason"].startswith("qa-unresolved-path")), ("deny", True))
     check("C2 a quoted-delimiter heredoc body with a substitution is text",
-          verdict("Bash", {"command": "cat > .craftflow/qa/wf-qa-1/n.md <<'EOF'\n$(cat secret/notes.md)\nEOF\n"}, root, live), "allow")
+          verdict("Bash", {"command": "cat > .craftflow/qa/wf-qa-1/n.md <<'EOF'\n$(cat src/a.py)\nEOF\n"}, root, live), "allow")
 
     # --- H2/H3: the last-resort raw check -------------------------------------------------------------------
     for cmd in ("ls secret", "find secret -exec cat {} +", "jq . secret/notes.md", "tar cf - secret", "git show HEAD:secret/notes.md", "ln secret/notes.md x",
@@ -258,7 +283,34 @@ with tempfile.TemporaryDirectory() as tmp:
     check("raw check deny names the Denied reads path", "secret/" in core.decide("Bash", {"command": "ls secret"}, root, live)["reason"], True)
     for cmd in ("ls src", "git show HEAD:src/a.py", "echo secret-other", "tool --file=src/a.py", "timeout 5 cat src/a.py", "echo hello world", "ls src | wc -l"):
         check("raw check allow: %r" % cmd, verdict("Bash", {"command": cmd}, root, live), "allow")
-    check("raw check: a here-string operand is text", verdict("Bash", {"command": "cat <<< secret"}, root, live), "allow")
+    check("raw check: a here-string operand is text", verdict("Bash", {"command": "cat <<< hello"}, root, live), "allow")
+
+    # --- round 2 ---------------------------------------------------------------------------------------------
+    for cmd in ("echo $((1<<2))\ncat s*/notes.md\n2", "(( x = 1 << 2 ))\ncat s*/notes.md\n2", "echo $[1<<2]\ncat s*/notes.md\n2]",
+                "echo ${x:-a #b}; cat s*/notes.md", "echo `echo hi #`; cat s*/notes.md",
+                "cd /nonexistent; cat s*/notes.md", "(cd /tmp); cat s*/notes.md", "cd /tmp; cd -; cat s*/notes.md", "cd /tmp | cat s*/notes.md", "cd /tmp & cat s*/notes.md",
+                "eval 'cat $X'", "su -c 'cat $X'", "watch 'cat $X'", "env -S 'cat $X'", "env --split-string='cat $X'", "ssh host 'cat $X'", "bash -c -- 'cat $X'",
+                "eval 'cat s*/notes.md'", "tool 'a s*/notes.md'", "cat $'s\\x65cret/notes.md'", 'cat $"s*/notes.md"', "cat s{ecret,x}/notes.md", "cat {a,secret}/notes.md",
+                "cat ~+/s*/notes.md", "cat ~-/s*/notes.md", 'echo "$(cat "s*/notes.md")"', "echo hi # secret/notes.md", 'echo "secret"', "ls ./secret",
+                "cd src; cd ..; cat s*/notes.md"):
+        check("round 2 deny: %r" % cmd, verdict("Bash", {"command": cmd}, root, live), "deny")
+    for cmd in ("echo $((1<<2))", "echo $((1<<2)) && ls src", "(( x = 1 << 2 )); ls src", 'echo "$(echo "a")"', 'x="$(git rev-parse "HEAD")"', "eval 'echo hi'",
+                "bash -c -- 'echo hi'", "ls src/{a,b}", "echo secret-other mysecret/x secrets", "echo ${x:-a #b}; ls src", "cat $'src/a.py'"):
+        check("round 2 allow: %r" % cmd, verdict("Bash", {"command": cmd}, root, live), "allow")
+    d = core.decide("Bash", {"command": "echo hi # secret/notes.md"}, root, live)
+    check("backstop reason says to reword", (d["reason"].startswith("qa-denied-read"), "mentions the Denied reads path secret/" in d["reason"], "reword" in d["reason"]), (True, True, True))
+    file_live = make_live(root, constraints=["Denied reads: docs/one.md — f", "Denied reads: /srv/data/tenant-b/ — abs"])
+    check("backstop: a file root named in text", verdict("Bash", {"command": "echo docs/one.md"}, root, file_live), "deny")
+    check("backstop: an absolute root named in text", verdict("Bash", {"command": "echo '/srv/data/tenant-b/x'"}, root, file_live), "deny")
+    check("backstop: a file root with a longer name is allowed", verdict("Bash", {"command": "echo docs/one.md.bak docs/one.mdx"}, root, file_live), "allow")
+    check("backstop: the absolute path of a relative root", verdict("Bash", {"command": "echo " + root + "/secret"}, root, live), "deny")
+    check("backstop: only Bash is text-scanned (a Write body may name it)",
+          verdict("Write", {"file_path": ".craftflow/qa/wf-qa-1/p.md", "content": "secret/"}, root, live), "allow")
+    check("L-N1 a command over 64 KB is denied as unresolved", core.decide("Bash", {"command": "echo " + "a" * 65536}, root, live)["reason"].startswith("qa-unresolved-path"), True)
+    big = " ".join(["ls src"] * 9000)
+    t0 = time.perf_counter()
+    check("L-N1 a 54 KB command is decided", verdict("Bash", {"command": big}, root, live), "allow")
+    check("L-N1 and in under 2 s", time.perf_counter() - t0 < 2.0, True)
 
     # --- H5: an unknown phase is treated as planning --------------------------------------------------------
     for ph in sorted(core.QA_PHASES):

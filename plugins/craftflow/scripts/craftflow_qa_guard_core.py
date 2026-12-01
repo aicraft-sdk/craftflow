@@ -6,7 +6,11 @@ session (every payload is then allowed), else `{wf, phase_cursor, constraints, p
 
   (a) a Read, Grep, Glob or Bash read under a `Denied reads:` path is denied (`qa-denied-read`). For Bash the modelled
       readers are checked first, then a last-resort raw check: any word of the command (also the part after `:` or `=`)
-      that resolves under a denied root denies, whatever the verb (`ls secret`, `jq . secret/a`, `git show HEAD:secret/a`);
+      that resolves under a denied root denies, whatever the verb (`ls secret`, `jq . secret/a`, `git show HEAD:secret/a`),
+      each word tried unprefixed and under every directory a `cd` may have left (also whitespace parts, brace expansions,
+      `~+`); then a raw-text backstop denies a command whose text names a denied root (project-relative, absolute or as
+      written) even where the lexer lost it (a comment, a heredoc body, an eval string, an interpreter body): the deny asks
+      the agent to reword. A Bash command over 64 KB is denied unresolved (`MAX_COMMAND`);
   (b) in a planning phase, an Edit/Write/MultiEdit/NotebookEdit or detectable Bash write outside
       `.craftflow/qa/{wf}/` and `.craftflow/state/` is denied (`qa-planning-write`). A phase_cursor that is not one of the
       frozen QA phase tokens (QA_PHASES) is treated as planning, and the deny says so;
@@ -18,7 +22,8 @@ session (every payload is then allowed), else `{wf, phase_cursor, constraints, p
 `Denied reads:` entries the grammar rejects, see `denied_problems`) only when there are any; the shell logs them.
 
 The Bash lexer and verb model live in craftflow_qa_guard_bash.py. Documented blind spots: interpreter bodies
-(`python -c`, `perl -e`, scripts), tools Cursor does not route through preToolUse, recursive searches rooted at an
+(`python -c`, `perl -e`, scripts) whose path is built at run time (a literal path is caught by the backstop); a variable or
+substitution in a verb the model does not know (`ls $X`, `find $D`), which no text check can resolve, tools Cursor does not route through preToolUse, recursive searches rooted at an
 ancestor of a denied path (`grep -r .`, `find .`), and content that reaches the agent through an allowed source. Planning
 writes are best effort: the verbs modelled as writers are redirections, `tee mkdir touch rm rmdir unlink truncate ln cp mv
 dd of= sed -i`; unmodelled writers include `perl -pi`, `curl -o`, `wget -O`, `git checkout/apply/restore`, `rsync`,
@@ -41,7 +46,7 @@ def _sibling(name):
 
 
 _bash = _sibling("craftflow_qa_guard_bash")
-bash_paths, bash_scan = _bash.bash_paths, _bash.bash_scan
+bash_paths, bash_scan, bash_expand = _bash.bash_paths, _bash.bash_scan, _bash.bash_expand
 
 PREFIX = "Denied reads:"
 SEPARATOR = " — "
@@ -51,6 +56,8 @@ QA_PHASES = PLANNING_PHASES | frozenset(("qa-preflight", "qa-build", "re-qa-buil
 WRITE_TOOLS = frozenset(("Edit", "Write", "MultiEdit", "NotebookEdit"))
 PATH_KEYS = ("file_path", "notebook_path", "path", "target_file", "filePath")
 WILDCARDS = "*?["
+MAX_COMMAND = 65536  # a longer Bash command is denied unresolved while live: the scan must stay fast
+MAX_PREFIXES = 16
 
 
 class _Unresolved(Exception):
@@ -230,6 +237,8 @@ def _decide(tool, tool_input, cwd, live):
     command = tool_input.get("command")
     if not isinstance(command, str):
         raise _Unresolved("Bash command is not text")
+    if len(command) > MAX_COMMAND:
+        raise _Unresolved("the command is longer than %d bytes" % MAX_COMMAND)
     try:
         reads, writes, words = bash_scan(command)
     except ValueError as exc:
@@ -243,20 +252,49 @@ def _decide(tool, tool_input, cwd, live):
             found = _check_write(token, (root, wf, live.get("qa_home"), cwd, note), True, shell=True)
             if found:
                 return found
-    for prefix, word in words:  # last resort: a word that names a denied path is a read, whatever the verb
-        for piece in _pieces(word):
-            found = denied_read(_bash.joined(prefix, piece), cwd)
-            if found:
-                return found
-    return _allow()
+    prefixes = {""} | {prefix for prefix, _word in words}  # every directory a `cd` may have left the shell in
+    if len(prefixes) > MAX_PREFIXES:
+        raise _Unresolved("the command changes directory too often to follow")
+    for _prefix, word in words:  # last resort: a word that names a denied path is a read, whatever the verb
+        try:
+            pieces = _pieces(word)
+        except ValueError as exc:
+            raise _Unresolved("cannot expand %r: %s" % (word, exc))
+        for piece in pieces:
+            for prefix in sorted(prefixes):
+                found = denied_read(_bash.joined(prefix, piece), cwd)
+                if found:
+                    return found
+    found = _mentions(command, roots, root)  # backstop: the raw text names a denied path, however it is hidden
+    return _deny("qa-denied-read", "the command mentions the Denied reads path %s; reword it so it does not name that path" % found) if found else _allow()
+
+
+def _mentions(command, roots, project_root):
+    """The raw `Denied reads:` path whose project-relative, absolute or written form appears in `command`, else None."""
+    text = _fold(command)
+    for resolved, _is_dir, raw in roots:
+        names = {raw.rstrip("/"), resolved, os.path.relpath(resolved, project_root)}
+        for name in names:
+            if name in ("", ".") or name.startswith(".."):
+                continue
+            if re.search(r"(?<![\w.-])" + re.escape(_fold(name)) + r"(?![\w-]|\.\w)", text):
+                return raw
+    return None
 
 
 def _pieces(word):
-    """The word itself and each part of it around a `:` or `=` (`HEAD:secret/a`, `--file=secret/a`), minus options and shell-built text."""
+    """What a word may name: the word, its whitespace parts, each brace expansion, and each part around a `:` or `=`
+    (`HEAD:secret/a`, `--file=secret/a`), minus options and shell-built text. `~+` is the working directory; `~-` is unknown."""
     seen = []
-    for piece in [word] + re.split(r"[:=]", word) + ([word.split(":", 1)[1]] if ":" in word else []):
-        if piece and not piece.startswith("-") and "$" not in piece and "`" not in piece and piece not in seen:
-            seen.append(piece)
+    for part in [word] + word.split():
+        for expanded in bash_expand(part):
+            if expanded.startswith("~-"):
+                raise ValueError("~- is the previous directory")
+            if expanded.startswith("~+"):
+                expanded = "." + expanded[2:]
+            for piece in [expanded] + re.split(r"[:=]", expanded) + ([expanded.split(":", 1)[1]] if ":" in expanded else []):
+                if piece and not piece.startswith("-") and "$" not in piece and "`" not in piece and piece not in seen:
+                    seen.append(piece)
     return seen
 
 
