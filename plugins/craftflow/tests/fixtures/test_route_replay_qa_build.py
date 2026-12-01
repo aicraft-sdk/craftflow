@@ -20,6 +20,7 @@ PLUGIN_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PLUGIN_ROOT / "scripts"))
 
 b = importlib.import_module("craftflow_route_replay_qa_build")
+dispatch_table = importlib.import_module("craftflow_dispatch_table")
 
 FIXTURE = PLUGIN_ROOT / "tests" / "fixtures" / "qa-build-review-replay.json"
 _passes = 0
@@ -230,6 +231,12 @@ def wiring_controls() -> None:
           any("cells" in p for p in b.wiring_problems(t.__getitem__)), str(b.wiring_problems(t.__getitem__)))
     dup = dict(clean, **{b.PROTOCOL: clean[b.PROTOCOL].replace("\n## Next", "| `qa-review` | `craftflow:component-builder` |\n\n## Next")})
     check("wiring: a second row for a required cell with another agent is caught", b.wiring_problems(dup.__getitem__) != [], "")
+    right_row = "| `qa-review` | `craftflow:code-reviewer` |\n"
+    wrong_first = clean[b.PROTOCOL].replace(right_row, "| `qa-review` | `craftflow:component-builder` |\n" + right_row, 1)
+    t = dict(clean, **{b.PROTOCOL: wrong_first})
+    check("wiring: a wrong first row then the right row for one key is a duplicate, not last-row-wins",
+          any("twice" in p for p in b.wiring_problems(t.__getitem__)), str(b.wiring_problems(t.__getitem__)))
+    check("wiring: the duplicate helper lists repeated first cells", dispatch_table.duplicate_cells([["a", "x"], ["b", "y"], ["a", "z"]]) == ["a"], "")
     check("wiring: the carve-out stays within its byte cap", len(b.CARVE_OUT.encode("utf-8")) <= b.CARVE_OUT_CAP, str(len(b.CARVE_OUT.encode("utf-8"))))
     live = b.wiring_problems(lambda rel: (PLUGIN_ROOT / rel).read_text(encoding="utf-8"))
     check("live: the dispatcher rows, scaffold lines and kernel carve-out are in place", live == [], "; ".join(live[:3]))
@@ -240,6 +247,8 @@ def cap_controls() -> None:
     check("cap: the round cap is read from the Cap sentence of the law", b.round_cap(law) == 2, str(b.round_cap(law)))
     check("cap: a law with no Cap sentence yields no cap", b.round_cap("no cap here") is None, "")
     nine = law.replace("**Cap 2 rounds,", "**Cap 9 rounds,", 1)
+    check("cap: a second conflicting Cap sentence yields no cap (exactly one is required)", b.round_cap(law + "\n- **Cap 9 rounds, then x**\n") is None, "")
+    check("cap: a Cap 0 rounds sentence yields no cap (the cap is at least 1)", b.round_cap(law.replace("**Cap 2 rounds,", "**Cap 0 rounds,", 1)) is None, "")
     check("cap: the control edit changed the law", nine != law and b.round_cap(nine) == 9, str(b.round_cap(nine)))
     with tempfile.TemporaryDirectory() as tmp:
         for rel in (b.BUILD, b.PROTOCOL, b.KERNEL):

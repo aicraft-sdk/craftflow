@@ -58,7 +58,7 @@ NEEDLES = (
     ".craftflow/qa/env/{env_key}/setup.md", "templates/qa-setup.template.md", "Memory First",
     "CONTRACT {", "### Router Contract (MACHINE-READABLE)", "verdict:", "rationale:", "scripts/schemas/qa-harness-builder.json",
     "Completion is router-owned", "Do NOT call `TaskUpdate`", "do NOT attempt to write directly to the workflow artifact JSON",
-    "unconfirmed", "measured_on",
+    "unconfirmed", "measured_on", "`commits_behind > 0` or `null` is capped", "and sets `PROOF_STATUS: passed`", "has no mutation floor",
 )
 
 
@@ -124,6 +124,8 @@ def main() -> int:
             "completion rule lost": lambda t: t.replace("Completion is router-owned", "Completion is yours"),
             "contract heading lost": lambda t: t.replace("### Router Contract (MACHINE-READABLE)", "### Contract"),
             "severity cap lost": lambda t: t.replace("unconfirmed", "critical"),
+            "null-baseline severity cap lost": lambda t: t.replace("`commits_behind > 0` or `null` is capped", "`commits_behind > 0` is capped"),
+            "preflight PROOF_STATUS rule lost": lambda t: t.replace("and sets `PROOF_STATUS: passed`", ""),
             "denied reads lost": lambda t: t.replace("Denied reads:", "Reads:"),
         }
         for label, fn in mutations.items():

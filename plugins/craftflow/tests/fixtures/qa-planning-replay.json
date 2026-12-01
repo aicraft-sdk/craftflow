@@ -246,6 +246,19 @@
         {"op": "persist", "key": "results.qa_harness_builder"},
         {"op": "unblock", "task": "qa-review"}
       ]
+    },
+    {
+      "name": "build-repeated-grant-request-is-the-agents-failure",
+      "kind": "gate",
+      "just_go": false,
+      "interactive": true,
+      "expected": {"questions": 0, "stop": "qa_harness_builder_failed", "dispatches": 1},
+      "steps": [
+        {"op": "dispatch", "phase": "qa-build"},
+        {"op": "return", "phase": "qa-build", "status": "BLOCKED", "prereqs": 0, "currency": 0, "grants": 1, "repeat": true},
+        {"op": "persist", "key": "results.qa_harness_builder"},
+        {"op": "failure", "event": "failure_stop_gate", "pending_gate": "qa_harness_builder_failed"}
+      ]
     }
   ]
 }

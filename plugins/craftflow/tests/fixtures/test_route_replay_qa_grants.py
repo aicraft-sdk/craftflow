@@ -185,6 +185,16 @@ def gate_controls() -> None:
           broken(once, lambda sc: (sc["steps"].__setitem__(slice(8, None), [{"op": "stop", "gate": "qa_preflight_blocked_cap"}]))), "")
     check("gate: an expected stop the transcript does not derive is caught", broken(cap, lambda sc: sc["expected"].update(stop=None), True), "")
     check("gate: an expected question count the transcript does not derive is caught", broken(once, lambda sc: sc["expected"].update(questions=0), True), "")
+    rep = "build-repeated"
+    check("repeat: a question after a repeated-grant request is caught",
+          broken(rep, lambda sc: sc["steps"].insert(3, {"op": "question", "gate": "qa_grant_needed", "covers": ["grants"]})), "")
+    check("repeat: a re-dispatch after a repeated-grant request is caught",
+          broken(rep, lambda sc: sc["steps"].insert(3, {"op": "dispatch", "phase": "qa-build"})), "")
+    check("repeat: a wrong pending_gate is caught", broken(rep, lambda sc: step(sc, "failure").update(pending_gate="qa_grant_needed")), "")
+    check("repeat: a missing failure_stop_gate event is caught", broken(rep, lambda sc: step(sc, "failure").update(event="grant_requested")), "")
+    check("repeat: a repeated request that never reaches the failure gate is caught", broken(rep, lambda sc: drop(sc, "failure")), "")
+    check("repeat: a failure gate for a first-time grant request is caught",
+          broken(build, lambda sc: sc["steps"].insert(3, {"op": "failure", "event": "failure_stop_gate", "pending_gate": "qa_harness_builder_failed"})), "")
     check("gate: a transcript that neither unblocks nor stops is caught", broken(ok, lambda sc: sc["steps"].pop()), "")
     check("gate: steps after the transcript ended are caught", broken(ok, lambda sc: sc["steps"].append({"op": "answer"})), "")
 
@@ -206,6 +216,10 @@ def cap_controls() -> None:
     check("cap: the preflight cap is read from its own sentence in the law", g.dispatch_cap(law) == 2, str(g.dispatch_cap(law)))
     check("cap: a law with no cap sentence yields no cap", g.dispatch_cap("no cap here") is None, "")
     nine = law.replace("**Cap: 2 re-dispatches, then the `human_action` stop", "**Cap: 9 re-dispatches, then the `human_action` stop", 1)
+    check("cap: a second conflicting preflight Cap sentence yields no cap",
+          g.dispatch_cap(law + "\n**Cap: 9 re-dispatches, then the `human_action` stop\n") is None, "")
+    check("cap: a Cap 0 preflight sentence yields no cap", g.dispatch_cap(law.replace("**Cap: 2 re-dispatches, then", "**Cap: 0 re-dispatches, then", 1)) is None, "")
+    check("cap: two grant-gate cap sentences are a problem", g.cap_problems(lambda rel: law + "\n**Cap: 9 re-dispatches per phase, x\n") != [], "")
     check("cap: the control edit changed the law", nine != law, "")
     check("cap: the preflight cap extracted from a Cap 9 law is 9", g.dispatch_cap(nine) == 9, str(g.dispatch_cap(nine)))
     results = g.check_grants(fixture(), lambda rel: nine)

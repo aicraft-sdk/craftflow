@@ -35,3 +35,9 @@ def dispatcher_rows(text: str) -> List[List[str]]:
         if line.startswith("|") and not line.startswith("|--") and "Task Phase" not in line:
             rows.append(split_row(line))
     return rows
+
+
+def duplicate_cells(rows: List[List[str]]) -> List[str]:
+    """First cells that more than one row defines: a later row must never silently replace an earlier one."""
+    firsts = [cells[0] for cells in rows if cells]
+    return sorted({cell for cell in firsts if firsts.count(cell) > 1})

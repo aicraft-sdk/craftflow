@@ -312,7 +312,13 @@ for label, row in (("a blank repo", dict(REPO, repo="")), ("a negative commits_b
 check("a REPO_CURRENCY row is checked in harness mode too",
       fields(edit(harness(), r_REPO_CURRENCY=[dict(REPO, repo="")])), (1, ["REPO_CURRENCY"]))
 unmeasured = dict(CAND, measured_on=[{"repo": "api", "branch": "main", "sha": "abc1234", "commits_behind": None}])
-check("a candidate measured on an unmeasurable baseline (null) is valid", fields(edit(preflight(), r_BUG_CANDIDATES=[unmeasured])), OK)
+check("a candidate measured on an unmeasurable baseline (null) is capped at unconfirmed",
+      fields(edit(preflight(), r_BUG_CANDIDATES=[unmeasured])), (1, ["BUG_CANDIDATES"]))
+check("a candidate on an unmeasurable baseline at unconfirmed is valid",
+      fields(edit(preflight(), r_BUG_CANDIDATES=[dict(unmeasured, severity="unconfirmed")])), OK)
+for junk in (0.0, 1.0, False, "0"):
+    check(f"PASS with CRITICAL_ISSUES {junk!r} is rejected (an integer 0 is required)",
+          [v["field"] for v in qa_harness_violations(edit(harness(), v_CRITICAL_ISSUES=junk))], ["CRITICAL_ISSUES"])
 for junk in ("2", True):
     check(f"a candidate whose measured_on commits_behind is {junk!r} is rejected",
           fields(edit(preflight(), r_BUG_CANDIDATES=[dict(CAND, measured_on=[{"repo": "api", "commits_behind": junk}])])), (1, ["BUG_CANDIDATES"]))

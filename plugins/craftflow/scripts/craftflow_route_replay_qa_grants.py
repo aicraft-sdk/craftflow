@@ -23,6 +23,7 @@ STATES = ("granted", "denied", "ask")
 DETAILS = ("tool_unavailable", "tool_error", "no_answer")
 SLOTS = {"qa-preflight": "results.qa_preflight", "qa-build": "results.qa_harness_builder"}
 CAP_STOP = "qa_preflight_blocked_cap"
+FAILURE_GATE = "qa_harness_builder_failed"  # the requesting agent's `{agent}_failed` (route-advisory failure law)
 
 DOC_PINS = (
     "### QA grants negotiation", "### QA Grants block", "### QA grant gate", "### QA preflight\n", "### QA preflight batched ask",
@@ -39,7 +40,7 @@ STEP_KEYS: Dict[str, Dict[str, Tuple[type, ...]]] = {
     "measure": {"needed": LIST}, "question": {"gate": STR}, "answer": {}, "decline": {"reason": STR, "detail": STR},
     "record": {"grants": DICT, "approval": STR}, "event": {"name": STR}, "cursor": {"value": STR}, "dispatch": {"phase": STR},
     "return": {"phase": STR, "status": STR, "prereqs": INT, "currency": INT, "grants": INT}, "persist": {"key": STR},
-    "gate": {"pending_gate": STR}, "stop": {"gate": STR}, "unblock": {"task": STR},
+    "gate": {"pending_gate": STR}, "stop": {"gate": STR}, "unblock": {"task": STR}, "failure": {"event": STR, "pending_gate": STR},
 }
 SCENARIO_KEYS = {"name": STR, "kind": STR, "just_go": BOOL, "interactive": BOOL, "expected": DICT, "steps": LIST}
 
@@ -50,16 +51,16 @@ GATE_CAP_RE = re.compile(r"\*\*Cap: (\d+) re-dispatches per phase,")
 
 def dispatch_cap(text: str) -> Optional[int]:
     """The preflight re-dispatch cap, read from the law's own `**Cap: N re-dispatches, then the `human_action` stop` sentence."""
-    match = PREFLIGHT_CAP_RE.search(text)
-    return int(match.group(1)) if match else None
+    found = PREFLIGHT_CAP_RE.findall(text)
+    return int(found[0]) if len(found) == 1 and int(found[0]) >= 1 else None  # exactly one sentence, a cap of at least 1
 
 
 def cap_problems(read: Callable[[str], str]) -> List[str]:
     text = read(PREFLIGHT)
-    cap, gate = dispatch_cap(text), GATE_CAP_RE.search(text)
-    if cap is None or gate is None:
-        return [f"{PREFLIGHT} lacks the preflight or the grant-gate `**Cap: N re-dispatches` sentence"]
-    return [] if int(gate.group(1)) == cap else [f"the grant-gate cap {gate.group(1)} differs from the preflight cap {cap}"]
+    cap, gate = dispatch_cap(text), GATE_CAP_RE.findall(text)
+    if cap is None or len(gate) != 1:
+        return [f"{PREFLIGHT} needs exactly one preflight and one grant-gate `**Cap: N re-dispatches` sentence, with N >= 1"]
+    return [] if int(gate[0]) == cap else [f"the grant-gate cap {gate[0]} differs from the preflight cap {cap}"]
 
 
 def pin_problems(read: Callable[[str], str]) -> List[str]:
@@ -195,7 +196,9 @@ def gate_problems(sc: Dict[str, Any], cap: int = 2) -> List[str]:
             if phase not in dispatches:
                 out.append(f"step {i}: unknown phase {phase!r}")
                 continue
-            if open_return is not None and not (asked_for_return and answered):
+            if open_return is not None and open_return.get("repeat"):
+                out.append(f"step {i}: a repeated-grant request is a failure of the agent: no re-dispatch")
+            elif open_return is not None and not (asked_for_return and answered):
                 out.append(f"step {i}: re-dispatch before the batched question was answered")
             if phase == "qa-preflight" and cursor != "qa-preflight":
                 out.append(f"step {i}: qa-preflight dispatched with phase_cursor {cursor!r}, it must be set to qa-preflight first")
@@ -207,6 +210,8 @@ def gate_problems(sc: Dict[str, Any], cap: int = 2) -> List[str]:
             open_return = s
             asked_for_return = persisted = False
             events, gate_seen = [], None
+            if s.get("repeat") and not (s["status"] == "BLOCKED" and s["grants"]):
+                out.append(f"step {i}: `repeat` marks a BLOCKED return that requests a grant")
             need_covers = [name for name, n in (("prerequisites", s["prereqs"]), ("currency", s["currency"]), ("grants", s["grants"])) if n]
             if s["phase"] != phase:
                 out.append(f"step {i}: a {s['phase']} return without its dispatch")
@@ -225,6 +230,9 @@ def gate_problems(sc: Dict[str, Any], cap: int = 2) -> List[str]:
             gate_seen = s["pending_gate"]
         elif op == "question":
             questions += 1
+            if open_return is not None and open_return.get("repeat"):
+                out.append(f"step {i}: a repeated-grant request raises no question")
+                continue
             if open_return is None or open_return["status"] != "BLOCKED":
                 out.append(f"step {i}: a question without a BLOCKED return")
                 continue
@@ -251,6 +259,13 @@ def gate_problems(sc: Dict[str, Any], cap: int = 2) -> List[str]:
                 out.append(f"step {i}: the cap stop {stop!r} belongs to the third BLOCKED qa-preflight return only")
             if asked_for_return:
                 out.append(f"step {i}: the cap stop must replace the question, not follow it")
+            ended = True
+        elif op == "failure":
+            if open_return is None or not open_return.get("repeat"):
+                out.append(f"step {i}: the failure gate follows a repeated-grant request only")
+            if s["event"] != "failure_stop_gate" or s["pending_gate"] != FAILURE_GATE:
+                out.append(f"step {i}: the failure records failure_stop_gate with pending_gate {FAILURE_GATE!r}, got {s['event']!r} / {s['pending_gate']!r}")
+            stop = s["pending_gate"]
             ended = True
         elif op == "unblock":
             if open_return is None or open_return["status"] != "PASS" or not persisted:

@@ -258,7 +258,7 @@ rationale:
 - `BLOCKING` is `true` with `BLOCKED` and `FAIL`, `false` with `PASS`. `PASS` needs `PHASE_STATUS: completed`, `PROOF_STATUS: passed`, `CRITICAL_ISSUES: 0`, `REMEDIATION_NEEDED: false`.
 - `REPO_CURRENCY` rows carry a non-empty `repo` and `commits_behind` as an integer >= 0 or `null`; `null` needs a non-empty `reason`. `BUG_CANDIDATES` `measured_on.commits_behind` is an integer or `null`.
 - `NEXT_ACTION: gate` needs `STATUS: BLOCKED` and a non-empty `GRANT_NEEDED`, `HUMAN_PREREQUISITES` or `CURRENCY_GATE`. A gate names what it waits for. A `denied` grant is never a gate.
-- Every `BUG_CANDIDATES` entry carries `measured_on`. A candidate measured on a repo with `commits_behind > 0` is capped at `severity: unconfirmed`: a confidence floor, not an impact level, because the baseline does not support a severity claim yet.
+- Every `BUG_CANDIDATES` entry carries `measured_on`. A candidate measured on a repo with `commits_behind > 0` or `null` is capped at `severity: unconfirmed`: a confidence floor, not an impact level, because the baseline does not support a severity claim yet.
 - Non-empty `SCOPE_INCREASES` escalates `qa_scope` from probe to standard in both modes.
 
 **Contract rules, `MODE: harness`:**
@@ -270,7 +270,7 @@ rationale:
 **Contract rules, `MODE: preflight`:**
 - `SERVICES_PROVISIONED` must be `[]`. A non-empty `HUMAN_PREREQUISITES` or `CURRENCY_GATE` forces `STATUS: BLOCKED` with `NEXT_ACTION: gate`, never `PASS` and never `FAIL`: a missing credential or a stale checkout is an environment fact, not a product failure. Non-empty `BLOCKED_ITEMS` forces `BLOCKED` too, with `NEXT_ACTION: abort` when every entry is a `denied grant:` item.
 - `CURRENCY_GATE` has one entry per repo with `commits_behind > 0` and for no other reason; each carries `commits_behind` and its three `options`. `dirty` is a reported fact, never a trigger: QA is usually pointed at uncommitted work, so the third option (the uncommitted work is the system under test) is usually right. Currency never makes a failed `CHECKS` entry, and neither it nor `BLOCKED_ITEMS` escalates `qa_scope`.
-- `STATUS: PASS` needs a non-empty `CHECKS` and `REPO_CURRENCY`, every `CHECKS` entry `pass`, `HUMAN_PREREQUISITES: []`, `CURRENCY_GATE: []` and `BLOCKED_ITEMS: []`. The harness-mode scenario, mutation and teardown rules do not apply: preflight builds no suite.
+- `STATUS: PASS` needs a non-empty `CHECKS` and `REPO_CURRENCY`, every `CHECKS` entry `pass`, `HUMAN_PREREQUISITES: []`, `CURRENCY_GATE: []` and `BLOCKED_ITEMS: []`, and sets `PROOF_STATUS: passed`. The harness-mode scenario, mutation and teardown rules do not apply: preflight builds no suite and has no mutation floor.
 - Every `CHECKS` entry carries `tier`, `command`, `expected`, `actual`, `result`; every `HUMAN_PREREQUISITES` entry carries an `acquisition`.
 
 Then a short prose summary and a `### Memory Notes (For Workflow-Final Persistence)` section carrying the same learnings, patterns, verification and deferred items.

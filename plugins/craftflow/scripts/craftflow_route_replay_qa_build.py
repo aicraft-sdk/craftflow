@@ -20,7 +20,7 @@ import re
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from craftflow_dispatch_table import dispatcher_rows
+from craftflow_dispatch_table import dispatcher_rows, duplicate_cells
 
 BUILD = "skills/craftflow-router/references/qa-build-and-review.md"
 PROTOCOL = "skills/_shared/router-protocol.md"
@@ -72,8 +72,8 @@ ROUND_CAP_RE = re.compile(r"\*\*Cap (\d+) rounds,")
 
 def round_cap(text: str) -> Optional[int]:
     """The re-qa-build round cap, read from the law's own `**Cap N rounds,` sentence (never a constant of this script)."""
-    match = ROUND_CAP_RE.search(text)
-    return int(match.group(1)) if match else None
+    found = ROUND_CAP_RE.findall(text)
+    return int(found[0]) if len(found) == 1 and int(found[0]) >= 1 else None  # exactly one sentence, a cap of at least 1
 
 
 def pin_problems(read: Callable[[str], str]) -> List[str]:
@@ -89,7 +89,9 @@ def wiring_problems(read: Callable[[str], str]) -> List[str]:
     out: List[str] = []
     protocol = read(PROTOCOL)
     table = {}
-    for cells in dispatcher_rows(protocol):
+    rows = dispatcher_rows(protocol)
+    out += [f"the dispatcher lists {cell} twice" for cell in duplicate_cells(rows)]
+    for cells in rows:
         if len(cells) == 2:
             table[cells[0]] = cells[1]
         else:

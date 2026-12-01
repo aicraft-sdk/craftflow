@@ -88,7 +88,7 @@ def qa_harness_violations(parsed: dict) -> List[dict]:
         if verdict.get("PHASE_STATUS") != "completed":
             bad("PHASE_STATUS", "PASS needs PHASE_STATUS completed")
         for field, want in (("PROOF_STATUS", "passed"), ("CRITICAL_ISSUES", 0), ("REMEDIATION_NEEDED", False)):
-            if verdict.get(field) != want or isinstance(verdict.get(field), bool) != isinstance(want, bool):
+            if verdict.get(field) != want or type(verdict.get(field)) is not type(want):  # 0.0 and False are not the integer 0
                 bad(field, f"PASS needs {field} {want if not isinstance(want, bool) else str(want).lower()}")
     if _nonempty_list(grants) and status != "BLOCKED":
         bad("GRANT_NEEDED", "GRANT_NEEDED is non-empty only with STATUS BLOCKED")
@@ -119,9 +119,9 @@ def qa_harness_violations(parsed: dict) -> List[dict]:
             bad("BUG_CANDIDATES", f"entry {index} has no measured_on with commits_behind")
         elif any(isinstance(m, dict) and m.get("commits_behind") is not None and not (_int(m["commits_behind"]) and m["commits_behind"] >= 0) for m in measured):
             bad("BUG_CANDIDATES", f"entry {index} has a measured_on commits_behind that is not an integer >= 0 or null")
-        elif any(isinstance(m, dict) and _int(m.get("commits_behind")) and m["commits_behind"] > 0 for m in measured) \
+        elif any(isinstance(m, dict) and (m["commits_behind"] is None or m["commits_behind"] > 0) for m in measured if isinstance(m, dict) and "commits_behind" in m) \
                 and entry.get("severity") != "unconfirmed":
-            bad("BUG_CANDIDATES", f"entry {index} was measured on a stale checkout and must be severity unconfirmed")
+            bad("BUG_CANDIDATES", f"entry {index} was measured on a stale or unmeasurable checkout (commits_behind > 0 or null) and must be severity unconfirmed")
 
     if mode == "preflight":
         _preflight(rationale, verdict, bad)
