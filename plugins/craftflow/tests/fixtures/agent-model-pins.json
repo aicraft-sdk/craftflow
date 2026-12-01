@@ -14,5 +14,6 @@
   "doc-syncer": "sonnet",
   "learn-distiller": "sonnet",
   "skill-author": "sonnet",
-  "qa-researcher": "sonnet"
+  "qa-researcher": "sonnet",
+  "qa-harness-builder": "sonnet"
 }
