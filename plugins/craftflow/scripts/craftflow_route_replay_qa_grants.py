@@ -12,6 +12,7 @@ The checks read the live stage file `qa-preflight-and-grants.md` for its pinned 
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -41,6 +42,24 @@ STEP_KEYS: Dict[str, Dict[str, Tuple[type, ...]]] = {
     "gate": {"pending_gate": STR}, "stop": {"gate": STR}, "unblock": {"task": STR},
 }
 SCENARIO_KEYS = {"name": STR, "kind": STR, "just_go": BOOL, "interactive": BOOL, "expected": DICT, "steps": LIST}
+
+
+PREFLIGHT_CAP_RE = re.compile(r"\*\*Cap: (\d+) re-dispatches, then the `human_action` stop")
+GATE_CAP_RE = re.compile(r"\*\*Cap: (\d+) re-dispatches per phase,")
+
+
+def dispatch_cap(text: str) -> Optional[int]:
+    """The preflight re-dispatch cap, read from the law's own `**Cap: N re-dispatches, then the `human_action` stop` sentence."""
+    match = PREFLIGHT_CAP_RE.search(text)
+    return int(match.group(1)) if match else None
+
+
+def cap_problems(read: Callable[[str], str]) -> List[str]:
+    text = read(PREFLIGHT)
+    cap, gate = dispatch_cap(text), GATE_CAP_RE.search(text)
+    if cap is None or gate is None:
+        return [f"{PREFLIGHT} lacks the preflight or the grant-gate `**Cap: N re-dispatches` sentence"]
+    return [] if int(gate.group(1)) == cap else [f"the grant-gate cap {gate.group(1)} differs from the preflight cap {cap}"]
 
 
 def pin_problems(read: Callable[[str], str]) -> List[str]:
@@ -150,7 +169,7 @@ def negotiation_problems(sc: Dict[str, Any]) -> List[str]:
     return [f"{sc['name']}: {p}" for p in out]
 
 
-def gate_problems(sc: Dict[str, Any]) -> List[str]:
+def gate_problems(sc: Dict[str, Any], cap: int = 2) -> List[str]:
     out: List[str] = []
     jg, exp = sc["just_go"], sc["expected"]
     cursor: Optional[str] = None
@@ -181,8 +200,8 @@ def gate_problems(sc: Dict[str, Any]) -> List[str]:
             if phase == "qa-preflight" and cursor != "qa-preflight":
                 out.append(f"step {i}: qa-preflight dispatched with phase_cursor {cursor!r}, it must be set to qa-preflight first")
             dispatches[phase] += 1
-            if dispatches[phase] > 3:
-                out.append(f"step {i}: a fourth {phase} dispatch (the cap is 2 re-dispatches)")
+            if dispatches[phase] > cap + 1:
+                out.append(f"step {i}: a fourth {phase} dispatch (the cap is {cap} re-dispatches)")
             open_return, asked_for_return, persisted, answered, events, gate_seen = None, False, False, False, [], None
         elif op == "return":
             open_return = s
@@ -228,7 +247,7 @@ def gate_problems(sc: Dict[str, Any]) -> List[str]:
                 out.append(f"step {i}: an answer without a question")
         elif op == "stop":
             stop = s["gate"]
-            if phase != "qa-preflight" or stop != CAP_STOP or dispatches[phase] != 3 or open_return is None or open_return["status"] != "BLOCKED":
+            if phase != "qa-preflight" or stop != CAP_STOP or dispatches[phase] != cap + 1 or open_return is None or open_return["status"] != "BLOCKED":
                 out.append(f"step {i}: the cap stop {stop!r} belongs to the third BLOCKED qa-preflight return only")
             if asked_for_return:
                 out.append(f"step {i}: the cap stop must replace the question, not follow it")
@@ -239,7 +258,7 @@ def gate_problems(sc: Dict[str, Any]) -> List[str]:
             ended = True
         else:
             out.append(f"step {i}: op {op!r} is not part of a gate transcript")
-        if op == "return" and open_return is not None and open_return["status"] == "BLOCKED" and dispatches.get(phase, 0) == 3 \
+        if op == "return" and open_return is not None and open_return["status"] == "BLOCKED" and dispatches.get(phase, 0) == cap + 1 \
                 and phase == "qa-preflight" and not any(x["op"] == "stop" for x in sc["steps"][i + 1:]):
             out.append(f"step {i}: the third BLOCKED qa-preflight return must raise the {CAP_STOP} stop")
     if not ended:
@@ -256,7 +275,8 @@ def gate_problems(sc: Dict[str, Any]) -> List[str]:
 def check_grants(fixture: Dict[str, Any], read: Callable[[str], str]) -> List[Tuple[str, List[str]]]:
     scenarios = fixture.get("grants") or []
     neg = [p for sc in scenarios if sc.get("kind") == "negotiation" for p in negotiation_problems(sc)]
-    gate = [p for sc in scenarios if sc.get("kind") == "gate" for p in gate_problems(sc)]
+    cap = dispatch_cap(read(PREFLIGHT))
+    gate = cap_problems(read) + ([p for sc in scenarios if sc.get("kind") == "gate" for p in gate_problems(sc, cap)] if cap is not None else [])
     return [
         ("grants negotiation transcripts (never automatic, one question, non-interactive decline)", neg),
         ("preflight and grant gate transcripts (cursor, slot, one batched question, cap of 2)", gate),

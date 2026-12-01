@@ -20,6 +20,8 @@ import re
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from craftflow_dispatch_table import dispatcher_rows
+
 BUILD = "skills/craftflow-router/references/qa-build-and-review.md"
 PROTOCOL = "skills/_shared/router-protocol.md"
 KERNEL = "skills/craftflow-router/SKILL.md"
@@ -65,6 +67,15 @@ STEP_KEYS: Dict[str, Dict[str, Tuple[type, ...]]] = {
 }
 
 
+ROUND_CAP_RE = re.compile(r"\*\*Cap (\d+) rounds,")
+
+
+def round_cap(text: str) -> Optional[int]:
+    """The re-qa-build round cap, read from the law's own `**Cap N rounds,` sentence (never a constant of this script)."""
+    match = ROUND_CAP_RE.search(text)
+    return int(match.group(1)) if match else None
+
+
 def pin_problems(read: Callable[[str], str]) -> List[str]:
     text = read(BUILD)
     out = [f"{BUILD} lacks the pinned text {pin!r}" for pin in DOC_PINS if pin not in text]
@@ -78,10 +89,11 @@ def wiring_problems(read: Callable[[str], str]) -> List[str]:
     out: List[str] = []
     protocol = read(PROTOCOL)
     table = {}
-    for line in protocol.split("## Explicit Dispatcher", 1)[-1].splitlines():
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if line.startswith("|") and len(cells) == 2:
+    for cells in dispatcher_rows(protocol):
+        if len(cells) == 2:
             table[cells[0]] = cells[1]
+        else:
+            out.append(f"a dispatcher row has {len(cells)} cells, expected 2: {' | '.join(cells)[:80]!r}")
     out += [f"dispatcher maps {cell} to {table.get(cell)!r}, expected {agent}" for cell, agent in DISPATCH_ROWS.items() if table.get(cell) != agent]
     lines = protocol.splitlines()
     out += [f"the optional scaffold list lacks {line!r}" for line in SCAFFOLD_LINES if line not in lines]
@@ -135,7 +147,7 @@ def shape(fixture: Any) -> List[str]:
     return problems
 
 
-def sequence_problems(sc: Dict[str, Any]) -> List[str]:
+def sequence_problems(sc: Dict[str, Any], cap: int = 2) -> List[str]:
     out: List[str] = []
     variant, exp = sc["variant"], sc["expected"]
     base_ready = False          # a `base` op since the last build dispatch
@@ -232,7 +244,7 @@ def sequence_problems(sc: Dict[str, Any]) -> List[str]:
             minors_pending = 0
         elif op == "remfix":
             trigger = open_block if open_block else ("mutation_floor" if floor_gap else None)
-            if rounds >= 2:
+            if rounds >= cap:
                 out.append(f"step {i}: a third re-qa-build (cap 2): the router stops at {STOP} instead")
             if trigger is None or s["reason_source"] != trigger:
                 out.append(f"step {i}: a remfix needs an unmet floor or a blocking finding, and names its true source in reason (trigger {trigger!r}, reason {s['reason_source']!r})")
@@ -249,8 +261,8 @@ def sequence_problems(sc: Dict[str, Any]) -> List[str]:
         elif op == "stop":
             stop = s["gate"]
             trigger = open_block or floor_gap
-            if s["gate"] != STOP or rounds != 2 or not trigger:
-                out.append(f"step {i}: the cap stop {s['gate']!r} follows two rounds and a still-failing floor or review (rounds={rounds})")
+            if s["gate"] != STOP or rounds != cap or not trigger:
+                out.append(f"step {i}: the cap stop {s['gate']!r} follows {cap} rounds and a still-failing floor or review (rounds={rounds})")
             unblocked = True
         elif op == "unblock":
             if s["task"] != "qa-execute":
@@ -275,7 +287,8 @@ def sequence_problems(sc: Dict[str, Any]) -> List[str]:
 
 
 def check_build(fixture: Any, root: Path) -> List[Tuple[str, List[str]]]:
-    seq = [p for sc in fixture["scenarios"] for p in sequence_problems(sc)]
+    cap = round_cap((root / BUILD).read_text(encoding="utf-8"))
+    seq = [p for sc in fixture["scenarios"] for p in sequence_problems(sc, cap)] if cap is not None else [f"{BUILD} has no `**Cap N rounds,` sentence"]
     return [("QA harness build and review transcripts (BASE, rounds, two axes, cap, deferred, escalation)", seq),
             ("QA build and review doc pins", pin_problems(lambda rel: (root / rel).read_text(encoding="utf-8"))),
             ("dispatcher rows, optional scaffold lines and the kernel section 11 carve-out", wiring_problems(lambda rel: (root / rel).read_text(encoding="utf-8")))]

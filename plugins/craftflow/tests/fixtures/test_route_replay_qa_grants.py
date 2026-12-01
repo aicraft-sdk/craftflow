@@ -2,8 +2,8 @@
 """H9: the QA grants and preflight replay checks go RED on a hollow or reverted law (controls for craftflow_route_replay_qa_grants.py).
 
 Run: python3 tests/fixtures/test_route_replay_qa_grants.py   (non-zero exit on any FAIL)
-Each transcript rule has an in-memory mutation control that makes it fail; the live checks at the end are RED until
-`qa-preflight-and-grants.md` carries the law (Task 9.3).
+Each transcript rule has an in-memory mutation control that makes it fail; the live checks at the end read
+`qa-preflight-and-grants.md`.
 """
 from __future__ import annotations
 
@@ -201,6 +201,24 @@ def pin_controls() -> None:
     check("pin: an oversize file is caught", any("over" in p for p in g.pin_problems(big.__getitem__)), "")
 
 
+def cap_controls() -> None:
+    law = (PLUGIN_ROOT / g.PREFLIGHT).read_text(encoding="utf-8")
+    check("cap: the preflight cap is read from its own sentence in the law", g.dispatch_cap(law) == 2, str(g.dispatch_cap(law)))
+    check("cap: a law with no cap sentence yields no cap", g.dispatch_cap("no cap here") is None, "")
+    nine = law.replace("**Cap: 2 re-dispatches, then the `human_action` stop", "**Cap: 9 re-dispatches, then the `human_action` stop", 1)
+    check("cap: the control edit changed the law", nine != law, "")
+    check("cap: the preflight cap extracted from a Cap 9 law is 9", g.dispatch_cap(nine) == 9, str(g.dispatch_cap(nine)))
+    results = g.check_grants(fixture(), lambda rel: nine)
+    check("cap: changing the law to Cap 9 re-dispatches fails the replay", any(problems for name, problems in results if "gate" in name), "")
+    clean = g.check_grants(fixture(), lambda rel: law)
+    check("cap: the live law replays clean", all(not problems for name, problems in clean if "gate" in name), str(clean))
+    gate_sc = scenario("preflight-third")
+    check("cap: the cap-stop transcript fails against a cap of 9", g.gate_problems(gate_sc, cap=9) != [], "")
+    grant_gate = law.replace("**Cap: 2 re-dispatches per phase,", "**Cap: 9 re-dispatches per phase,", 1)
+    check("cap: the grant-gate cap sentence must agree with the preflight cap",
+          g.cap_problems(lambda rel: grant_gate) != [] and g.cap_problems(lambda rel: law) == [], str(g.cap_problems(lambda rel: grant_gate)))
+
+
 def live_checks() -> None:
     sys.stdout.flush()
     live = g.pin_problems(g.read_root(PLUGIN_ROOT))
@@ -212,7 +230,7 @@ def live_checks() -> None:
 
 
 def main() -> int:
-    for fn in (shape_controls, negotiation_controls, gate_controls, pin_controls, live_checks):
+    for fn in (shape_controls, negotiation_controls, gate_controls, pin_controls, cap_controls, live_checks):
         print(f"\n[{fn.__name__}]")
         fn()
     print(f"\n{_passes} passed, {len(_errors)} failed")

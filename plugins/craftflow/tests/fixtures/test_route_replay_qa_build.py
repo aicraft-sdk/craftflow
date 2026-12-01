@@ -2,8 +2,8 @@
 """H9: the QA harness build and review replay checks go RED on a hollow or reverted law (controls for craftflow_route_replay_qa_build.py).
 
 Run: python3 tests/fixtures/test_route_replay_qa_build.py   (non-zero exit on any FAIL)
-Each transcript rule has an in-memory mutation control that makes exactly that rule fail; the live checks at the end are RED until
-`qa-build-and-review.md` carries the law (Task 9.4).
+Each transcript rule has an in-memory mutation control that makes exactly that rule fail; the live checks at the end read
+`qa-build-and-review.md`.
 """
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ import importlib
 import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Callable
 
@@ -221,9 +222,37 @@ def wiring_controls() -> None:
     t = dict(clean)
     t[b.KERNEL] = t[b.KERNEL].replace(b.CARVE_OUT, "### QA\n\n" + b.CARVE_OUT)
     check("wiring: a new heading in section 11 is caught", any("heading" in p for p in b.wiring_problems(t.__getitem__)), "")
+    composite = dict(clean, **{b.PROTOCOL: clean[b.PROTOCOL].replace("\n## Next", "| `kind:remfix` + `origin:code-reviewer|router` | `craftflow:component-builder` |\n\n## Next")})
+    check("wiring: a composite row with a pipe inside backticks is a two-cell row, not dropped", b.wiring_problems(composite.__getitem__) == [],
+          str(b.wiring_problems(composite.__getitem__)))
+    t = dict(clean, **{b.PROTOCOL: clean[b.PROTOCOL].replace("\n## Next", "| `kind:remfix` + origin:a|b | `craftflow:x` |\n\n## Next")})
+    check("wiring: a row that splits into more than two cells is reported, not silently dropped",
+          any("cells" in p for p in b.wiring_problems(t.__getitem__)), str(b.wiring_problems(t.__getitem__)))
+    dup = dict(clean, **{b.PROTOCOL: clean[b.PROTOCOL].replace("\n## Next", "| `qa-review` | `craftflow:component-builder` |\n\n## Next")})
+    check("wiring: a second row for a required cell with another agent is caught", b.wiring_problems(dup.__getitem__) != [], "")
     check("wiring: the carve-out stays within its byte cap", len(b.CARVE_OUT.encode("utf-8")) <= b.CARVE_OUT_CAP, str(len(b.CARVE_OUT.encode("utf-8"))))
     live = b.wiring_problems(lambda rel: (PLUGIN_ROOT / rel).read_text(encoding="utf-8"))
     check("live: the dispatcher rows, scaffold lines and kernel carve-out are in place", live == [], "; ".join(live[:3]))
+
+
+def cap_controls() -> None:
+    law = (PLUGIN_ROOT / b.BUILD).read_text(encoding="utf-8")
+    check("cap: the round cap is read from the Cap sentence of the law", b.round_cap(law) == 2, str(b.round_cap(law)))
+    check("cap: a law with no Cap sentence yields no cap", b.round_cap("no cap here") is None, "")
+    nine = law.replace("**Cap 2 rounds,", "**Cap 9 rounds,", 1)
+    check("cap: the control edit changed the law", nine != law and b.round_cap(nine) == 9, str(b.round_cap(nine)))
+    with tempfile.TemporaryDirectory() as tmp:
+        for rel in (b.BUILD, b.PROTOCOL, b.KERNEL):
+            dest = Path(tmp) / rel
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text((PLUGIN_ROOT / rel).read_text(encoding="utf-8"), encoding="utf-8")
+        clean = [p for _, problems in b.check_build(fixture(), Path(tmp)) for p in problems]
+        (Path(tmp) / b.BUILD).write_text(nine, encoding="utf-8")
+        changed = [p for _, problems in b.check_build(fixture(), Path(tmp)) for p in problems]
+    check("cap: a copy of the live law replays clean", clean == [], str(clean[:2]))
+    check("cap: changing the law to Cap 9 rounds fails the replay", changed != [], "")
+    stop = scenario("third-round")
+    check("cap: the cap-stop transcript fails against a cap of 9", b.sequence_problems(stop, cap=9) != [], "")
 
 
 def live_checks() -> None:
@@ -240,7 +269,7 @@ def live_checks() -> None:
 
 
 def main() -> int:
-    for fn in (shape_controls, base_and_rounds, review_controls, escalation_controls, pin_controls, wiring_controls, live_checks):
+    for fn in (shape_controls, base_and_rounds, review_controls, escalation_controls, pin_controls, wiring_controls, cap_controls, live_checks):
         print(f"\n[{fn.__name__}]")
         fn()
     print(f"\n{_passes} passed, {len(_errors)} failed")

@@ -34,7 +34,8 @@ The gate is `qa_grant_needed`. On `STATUS: BLOCKED` with `NEXT_ACTION: gate` and
 - **Cap: 2 re-dispatches per phase, then a `human_action` checkpoint** carrying the pending grants. A `denied` answer re-dispatches too: the agent then works without the grant and records what it blocks, never a product verdict, never a second request, never a scope finding.
 - A `BLOCKED` return with an empty `GRANT_NEEDED` is not this gate's. A harness-builder return blocked by a denied grant alone (`NEXT_ACTION: abort`, nothing to ask) stops at a `human_action` checkpoint carrying its `BLOCKED_ITEMS`: only the user can change the plan or the grant. When the user changes the plan instead, route `qa-re-plan`.
 - A `qa-preflight` return that carries `GRANT_NEEDED` beside prerequisites or a currency gate is still one question: the grant lines fold into the preflight batched ask (the `pending_grant` write and the `grant_requested` event still happen), and the preflight cap counts both.
-- A request for a grant already `granted` or already `denied` is a contract violation, not a gate.
+- A request for a grant already `granted` or already `denied` is a contract violation, not a gate: record `failure_stop_gate` and set `pending_gate` to the requesting agent's `{agent}_failed` (`route-advisory.md`), with no question and no re-dispatch.
+- A grant re-dispatch of `re-qa-build` is not a mutation-floor round: it does not count toward the 2 rounds of `qa-build-and-review.md`. It is capped by the 2 re-dispatches above, per phase.
 
 ### QA preflight
 
