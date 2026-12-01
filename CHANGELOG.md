@@ -8,6 +8,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.45.0] - 2026-12-01
+
+### Features
+
+- add QA research and plan law (dormant)
+- add the QA plan section and sweep gates
+- add the qa-researcher agent and its contract validator
+- add the qa-strategy skill and QA plan templates
+- add the QA topology record core and CLI
+
+### Fixes
+
+- never replace an unreadable topology record, report unhashed fingerprints, and state the new qa-researcher contract rules
+- tighten the qa-researcher contract rules (blank entries, BLOCKING, partial coverage, incomplete surface)
+- keep the QA plan gates inside exit 0/2, surface refused secret lines, and fail closed on unreadable topology files
+- keep the QA replay registered in every plugin-copy test and add no lint suppressions
+- keep the upstream name to the pinned marker line in the new QA files
+
+### Documentation
+
+- sign the H8 qa-plan read-map widening row (delegated by David)
+
+### Tests
+
+- load the agent model pins from JSON
+
+### Chores
+
+- add the ADR-0074 H8 envelope rows
+
 ## [1.44.0] - 2026-11-24
 
 ### Features
