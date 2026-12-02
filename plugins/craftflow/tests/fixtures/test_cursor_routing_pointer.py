@@ -150,6 +150,14 @@ def main() -> int:
     row = " ".join(qa_rows.get("qa-researcher", []))
     check("(h) the Cursor qa-researcher row states the BLOCKING tie, the partial-coverage rule and the incomplete-surface rule",
           all(n in row for n in ("BLOCKING true", "BLOCKING false", "partial", "GAPS")), row)
+    check("(h) the Agent File Paths table has a qa-harness-builder row pointing at its agent file",
+          paths.get("qa-harness-builder") == "`tools/craftflow-plugin/plugins/craftflow/agents/qa-harness-builder.md`", str(paths.get("qa-harness-builder")))
+    builder_row = " ".join(qa_rows.get("qa-harness-builder", []))
+    check("(h) routes.md has a Cursor QA contracts row for qa-harness-builder naming the validator, both modes and the read-by-path rule",
+          "--agent qa-harness-builder" in builder_row and "MODE: preflight" in builder_row and "MODE: harness" in builder_row
+          and "skills/qa-strategy/SKILL.md" in builder_row, str(qa_rows.get("qa-harness-builder")))
+    check("(h) the Cursor qa-harness-builder row states the preflight ceiling, the gate rule and the mutation floor",
+          "SERVICES_PROVISIONED" in builder_row and "NEXT_ACTION: gate" in builder_row and "assertion_falsified" in builder_row, builder_row[:200])
     check("(h) routes.md line 3 still announces QA as pending (the route stays dormant)", "QA and TRIAGE are not yet available" in routes, "")
     print()
     for e in _errors:

@@ -92,5 +92,173 @@
         {"op": "unblock", "task": "qa-preflight"}
       ]
     }
+  ],
+  "grants": [
+    {
+      "name": "negotiation-no-needed-grant-asks-nothing",
+      "kind": "negotiation",
+      "just_go": false,
+      "interactive": true,
+      "expected": {"questions": 0, "grants": {"mcp_servers": "ask", "settings_changes": "ask", "db_access": "ask", "package_install": "ask", "service_start": "ask", "external_network": "ask", "writes_outside_allowlist": "ask"}, "approval": "wait", "declined": null},
+      "steps": [
+        {"op": "measure", "needed": []},
+        {"op": "record", "grants": {"mcp_servers": "ask", "settings_changes": "ask", "db_access": "ask", "package_install": "ask", "service_start": "ask", "external_network": "ask", "writes_outside_allowlist": "ask"}, "approval": "wait"},
+        {"op": "event", "name": "negotiation_recorded"}
+      ]
+    },
+    {
+      "name": "negotiation-just-go-still-asks-a-needed-grant",
+      "kind": "negotiation",
+      "just_go": true,
+      "interactive": true,
+      "expected": {"questions": 1, "grants": {"mcp_servers": "ask", "settings_changes": "ask", "db_access": "ask", "package_install": "granted", "service_start": "ask", "external_network": "ask", "writes_outside_allowlist": "ask"}, "approval": "wait", "declined": null},
+      "steps": [
+        {"op": "measure", "needed": ["package_install"]},
+        {"op": "question", "gate": "qa_negotiation"},
+        {"op": "answer", "grants": {"package_install": "granted"}, "approval": "wait"},
+        {"op": "record", "grants": {"mcp_servers": "ask", "settings_changes": "ask", "db_access": "ask", "package_install": "granted", "service_start": "ask", "external_network": "ask", "writes_outside_allowlist": "ask"}, "approval": "wait"},
+        {"op": "event", "name": "negotiation_recorded"}
+      ]
+    },
+    {
+      "name": "negotiation-manual-answers-are-recorded-as-given",
+      "kind": "negotiation",
+      "just_go": false,
+      "interactive": true,
+      "expected": {"questions": 1, "grants": {"mcp_servers": "ask", "settings_changes": "ask", "db_access": "denied", "package_install": "ask", "service_start": "ask", "external_network": "ask", "writes_outside_allowlist": "ask"}, "approval": "run", "declined": null},
+      "steps": [
+        {"op": "measure", "needed": ["db_access", "service_start"]},
+        {"op": "question", "gate": "qa_negotiation"},
+        {"op": "answer", "grants": {"db_access": "denied", "service_start": "ask"}, "approval": "run"},
+        {"op": "record", "grants": {"mcp_servers": "ask", "settings_changes": "ask", "db_access": "denied", "package_install": "ask", "service_start": "ask", "external_network": "ask", "writes_outside_allowlist": "ask"}, "approval": "run"},
+        {"op": "event", "name": "negotiation_recorded"}
+      ]
+    },
+    {
+      "name": "negotiation-non-interactive-host-is-declined",
+      "kind": "negotiation",
+      "just_go": false,
+      "interactive": false,
+      "expected": {"questions": 0, "grants": {"mcp_servers": "ask", "settings_changes": "ask", "db_access": "ask", "package_install": "ask", "service_start": "ask", "external_network": "ask", "writes_outside_allowlist": "ask"}, "approval": "wait", "declined": "non_interactive"},
+      "steps": [
+        {"op": "measure", "needed": ["service_start"]},
+        {"op": "decline", "reason": "non_interactive", "detail": "tool_unavailable"},
+        {"op": "record", "grants": {"mcp_servers": "ask", "settings_changes": "ask", "db_access": "ask", "package_install": "ask", "service_start": "ask", "external_network": "ask", "writes_outside_allowlist": "ask"}, "approval": "wait"},
+        {"op": "event", "name": "negotiation_recorded"}
+      ]
+    },
+    {
+      "name": "negotiation-non-interactive-just-go-is-still-declined",
+      "kind": "negotiation",
+      "just_go": true,
+      "interactive": false,
+      "expected": {"questions": 0, "grants": {"mcp_servers": "ask", "settings_changes": "ask", "db_access": "ask", "package_install": "ask", "service_start": "ask", "external_network": "ask", "writes_outside_allowlist": "ask"}, "approval": "wait", "declined": "non_interactive"},
+      "steps": [
+        {"op": "measure", "needed": ["external_network"]},
+        {"op": "decline", "reason": "non_interactive", "detail": "no_answer"},
+        {"op": "record", "grants": {"mcp_servers": "ask", "settings_changes": "ask", "db_access": "ask", "package_install": "ask", "service_start": "ask", "external_network": "ask", "writes_outside_allowlist": "ask"}, "approval": "wait"},
+        {"op": "event", "name": "negotiation_recorded"}
+      ]
+    },
+    {
+      "name": "preflight-passes-first-time",
+      "kind": "gate",
+      "just_go": false,
+      "interactive": true,
+      "expected": {"questions": 0, "stop": null, "dispatches": 1},
+      "steps": [
+        {"op": "cursor", "value": "qa-preflight"},
+        {"op": "dispatch", "phase": "qa-preflight"},
+        {"op": "return", "phase": "qa-preflight", "status": "PASS", "prereqs": 0, "currency": 0, "grants": 0},
+        {"op": "persist", "key": "results.qa_preflight"},
+        {"op": "unblock", "task": "qa-build"}
+      ]
+    },
+    {
+      "name": "preflight-blocked-once-asks-one-batched-question",
+      "kind": "gate",
+      "just_go": false,
+      "interactive": true,
+      "expected": {"questions": 1, "stop": null, "dispatches": 2},
+      "steps": [
+        {"op": "cursor", "value": "qa-preflight"},
+        {"op": "dispatch", "phase": "qa-preflight"},
+        {"op": "return", "phase": "qa-preflight", "status": "BLOCKED", "prereqs": 2, "currency": 1, "grants": 1},
+        {"op": "persist", "key": "results.qa_preflight"},
+        {"op": "event", "name": "preflight_blocked"},
+        {"op": "event", "name": "grant_requested"},
+        {"op": "gate", "pending_gate": "qa_preflight_human_prerequisites"},
+        {"op": "question", "gate": "qa_preflight_human_prerequisites", "covers": ["currency", "grants", "prerequisites"]},
+        {"op": "answer"},
+        {"op": "cursor", "value": "qa-preflight"},
+        {"op": "dispatch", "phase": "qa-preflight"},
+        {"op": "return", "phase": "qa-preflight", "status": "PASS", "prereqs": 0, "currency": 0, "grants": 0},
+        {"op": "persist", "key": "results.qa_preflight"},
+        {"op": "unblock", "task": "qa-build"}
+      ]
+    },
+    {
+      "name": "preflight-third-blocked-raises-the-cap-stop",
+      "kind": "gate",
+      "just_go": true,
+      "interactive": true,
+      "expected": {"questions": 2, "stop": "qa_preflight_blocked_cap", "dispatches": 3},
+      "steps": [
+        {"op": "cursor", "value": "qa-preflight"},
+        {"op": "dispatch", "phase": "qa-preflight"},
+        {"op": "return", "phase": "qa-preflight", "status": "BLOCKED", "prereqs": 1, "currency": 0, "grants": 0},
+        {"op": "persist", "key": "results.qa_preflight"},
+        {"op": "event", "name": "preflight_blocked"},
+        {"op": "gate", "pending_gate": "qa_preflight_human_prerequisites"},
+        {"op": "question", "gate": "qa_preflight_human_prerequisites", "covers": ["prerequisites"]},
+        {"op": "answer"},
+        {"op": "cursor", "value": "qa-preflight"},
+        {"op": "dispatch", "phase": "qa-preflight"},
+        {"op": "return", "phase": "qa-preflight", "status": "BLOCKED", "prereqs": 0, "currency": 1, "grants": 0},
+        {"op": "persist", "key": "results.qa_preflight"},
+        {"op": "event", "name": "preflight_blocked"},
+        {"op": "gate", "pending_gate": "qa_preflight_human_prerequisites"},
+        {"op": "question", "gate": "qa_preflight_human_prerequisites", "covers": ["currency"]},
+        {"op": "answer"},
+        {"op": "cursor", "value": "qa-preflight"},
+        {"op": "dispatch", "phase": "qa-preflight"},
+        {"op": "return", "phase": "qa-preflight", "status": "BLOCKED", "prereqs": 1, "currency": 0, "grants": 0},
+        {"op": "persist", "key": "results.qa_preflight"},
+        {"op": "stop", "gate": "qa_preflight_blocked_cap"}
+      ]
+    },
+    {
+      "name": "build-grant-gate-asks-once-and-redispatches",
+      "kind": "gate",
+      "just_go": false,
+      "interactive": true,
+      "expected": {"questions": 1, "stop": null, "dispatches": 2},
+      "steps": [
+        {"op": "dispatch", "phase": "qa-build"},
+        {"op": "return", "phase": "qa-build", "status": "BLOCKED", "prereqs": 0, "currency": 0, "grants": 1},
+        {"op": "persist", "key": "results.qa_harness_builder"},
+        {"op": "event", "name": "grant_requested"},
+        {"op": "gate", "pending_gate": "qa_grant_needed"},
+        {"op": "question", "gate": "qa_grant_needed", "covers": ["grants"]},
+        {"op": "answer"},
+        {"op": "dispatch", "phase": "qa-build"},
+        {"op": "return", "phase": "qa-build", "status": "PASS", "prereqs": 0, "currency": 0, "grants": 0},
+        {"op": "persist", "key": "results.qa_harness_builder"},
+        {"op": "unblock", "task": "qa-review"}
+      ]
+    },
+    {
+      "name": "build-repeated-grant-request-is-the-agents-failure",
+      "kind": "gate",
+      "just_go": false,
+      "interactive": true,
+      "expected": {"questions": 0, "stop": "qa_harness_builder_failed", "dispatches": 1},
+      "steps": [
+        {"op": "dispatch", "phase": "qa-build"},
+        {"op": "return", "phase": "qa-build", "status": "BLOCKED", "prereqs": 0, "currency": 0, "grants": 1, "repeat": true},
+        {"op": "persist", "key": "results.qa_harness_builder"},
+        {"op": "failure", "event": "failure_stop_gate", "pending_gate": "qa_harness_builder_failed"}
+      ]
+    }
   ]
 }

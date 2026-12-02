@@ -87,6 +87,7 @@ All agent .md files live under:
 | skill-author | `tools/craftflow-plugin/plugins/craftflow/agents/skill-author.md` |
 | architecture-scanner | `tools/craftflow-plugin/plugins/craftflow/agents/architecture-scanner.md` |
 | qa-researcher | `tools/craftflow-plugin/plugins/craftflow/agents/qa-researcher.md` |
+| qa-harness-builder | `tools/craftflow-plugin/plugins/craftflow/agents/qa-harness-builder.md` |
 
 ## 1. Intent Routing
 

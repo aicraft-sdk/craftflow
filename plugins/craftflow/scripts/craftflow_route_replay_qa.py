@@ -26,6 +26,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import craftflow_route_replay_qa_grants as grants
 import craftflow_routing_law as law
 
 RESEARCH = "skills/craftflow-router/references/qa-research.md"
@@ -243,6 +244,7 @@ def shape(fixture: Any) -> List[str]:
         problems.append("intent.constraints must hold at least two `Denied reads:` entries")
     if not isinstance(fixture.get("sources"), list) or not fixture["sources"]:
         problems.append("sources must be a non-empty list")
+    problems += grants.shape(fixture.get("grants"))  # H9: the grants negotiation, grant gate and preflight transcripts
     scenarios = fixture.get("scenarios")
     if not isinstance(scenarios, list) or not scenarios:
         return problems + ["fixture needs a non-empty `scenarios` list"]
@@ -382,7 +384,7 @@ def check_qa(fixture: Any, root: Path) -> List[Tuple[str, List[str]]]:
         ("doc pins", pin_problems(read)),
         ("Denied reads grammar and scaffold rendering", denied_reads_problems(cases, fixture)),
         ("plan review DAG, sweep gate and test-plan approval transcript", seq),
-    ]
+    ] + grants.check_grants(fixture, read)
 
 
 # fixture name -> (shape, run(fixture, root)); same registry shape as craftflow_route_replay_ch.CHECKS

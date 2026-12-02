@@ -7,12 +7,16 @@ functions of the text so each has a control that proves it can fail.
 """
 from __future__ import annotations
 
+import importlib
 import re
 import sys
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Tuple, Union
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(PLUGIN_ROOT / "scripts"))
+_table = importlib.import_module("craftflow_dispatch_table")
+split_row, dispatcher_rows = _table.split_row, _table.dispatcher_rows
 PROTOCOL = PLUGIN_ROOT / "skills" / "_shared" / "router-protocol.md"
 WRITE_AGENTS = ("component-builder", "bug-investigator")
 ADVISORY_FILES = (
@@ -42,28 +46,61 @@ def check(name: str, cond: bool, reason: str = "") -> None:
         print(f"  FAIL: {name}: {reason}")
 
 
-def parse_dispatcher(text: str) -> Dict[str, str]:
-    """{phase token or kind/origin cell: agent cell} from the Explicit Dispatcher table."""
-    start = text.index("## Explicit Dispatcher")
-    end = text.find("\n## ", start + 1)
-    rows: Dict[str, str] = {}
-    for line in text[start:end if end != -1 else len(text)].splitlines():
-        if not line.startswith("|") or line.startswith("|--") or "Task Phase" in line:
-            continue
-        cells = [c.strip() for c in line.strip().strip("|").split("|")]
-        if len(cells) < 2:
-            continue
-        for token in TOKEN_RE.findall(cells[0]) or [cells[0]]:
-            rows[token] = cells[1]
+ORIGIN_SPAN_RE = re.compile(r"`origin:([a-z|-]+)`")
+ORIGIN_TOKEN_RE = re.compile(r"`origin:([a-z-]+)`")
+KIND_RE = re.compile(r"`(kind:[a-z]+)`")
+Key = Union[str, Tuple[str, str]]
+
+
+def cell_keys(cell: str) -> List[Key]:
+    """Keys of a first-column cell: `(kind, origin:X)` per listed origin for a composite cell, else the tokens."""
+    kinds, origins = KIND_RE.findall(cell), ORIGIN_SPAN_RE.findall(cell)
+    if kinds and origins:
+        return [(kinds[0], "origin:" + o) for span in origins for o in span.split("|") if o]
+    return list(TOKEN_RE.findall(cell) or [cell])
+
+
+def parse_dispatcher(text: str) -> Dict[Key, str]:
+    """{phase token or (kind, origin) pair: agent cell} from the Explicit Dispatcher table."""
+    rows: Dict[Key, str] = {}
+    for cells in dispatcher_rows(text):
+        if len(cells) >= 2:
+            for key in cell_keys(cells[0]):
+                rows[key] = cells[1]
     return rows
 
 
-def orient_dispatch_problems(table: Dict[str, str]) -> List[str]:
+def duplicate_problems(text: str) -> List[str]:
+    """Keys the dispatcher table defines more than once: a later row must not silently replace an earlier one."""
+    seen: Dict[Key, int] = {}
+    for cells in dispatcher_rows(text):
+        if len(cells) >= 2:
+            for key in cell_keys(cells[0]):
+                seen[key] = seen.get(key, 0) + 1
+    return [f"dispatcher key {k!r} appears {n} times" for k, n in seen.items() if n > 1]
+
+
+HARNESS_KEY: Key = ("kind:remfix", "origin:qa-harness-builder")
+HARNESS_AGENT = "`craftflow:qa-harness-builder`"
+
+
+def required_row_problems(table: Dict[Key, str]) -> List[str]:
+    """The QA harness-builder routes must exist and map to the harness builder."""
+    problems = []
+    if table.get(HARNESS_KEY) != HARNESS_AGENT:
+        problems.append(f"{HARNESS_KEY!r} must map to {HARNESS_AGENT}, got {table.get(HARNESS_KEY)!r}")
+    for phase in ("qa-preflight", "qa-build", "re-qa-build"):
+        if table.get(phase) != HARNESS_AGENT:
+            problems.append(f"{phase!r} must map to {HARNESS_AGENT}, got {table.get(phase)!r}")
+    return problems
+
+
+def orient_dispatch_problems(table: Dict[Key, str]) -> List[str]:
     return [f"dispatcher row {k!r} routes ORIENT work to {v!r}" for k, v in table.items()
-            if "orient" in k.lower()]
+            if "orient" in str(k).lower()]
 
 
-def advisory_write_problems(table: Dict[str, str], name: str, text: str) -> List[str]:
+def advisory_write_problems(table: Dict[Key, str], name: str, text: str) -> List[str]:
     """Tokens an advisory file schedules (outside negations) that the dispatcher maps to a write agent."""
     problems = []
     for line in text.splitlines():
@@ -71,17 +108,33 @@ def advisory_write_problems(table: Dict[str, str], name: str, text: str) -> List
             token = match.group(1)
             if NEGATION_RE.search(line[:match.start()]):  # a whole-word negation earlier in the line exempts the mention
                 continue
+            if token.startswith("kind:"):  # a kind resolves only together with the origin on the same line
+                origins = ["origin:" + o for o in ORIGIN_TOKEN_RE.findall(line)]
+                if not origins:
+                    problems.append(f"{name}: `{token}` names no origin on its line (ambiguous)")
+                for origin in origins:
+                    agent = table.get((token, origin), "")
+                    if any(w in agent for w in WRITE_AGENTS):
+                        problems.append(f"{name}: `{token}` + `{origin}` maps to {agent}")
+                continue
             agent = table.get(token, "")
             if any(w in agent for w in WRITE_AGENTS):
                 problems.append(f"{name}: `{token}` maps to {agent}")
     return problems
 
 
-def harness_builder_problems(table: Dict[str, str]) -> List[str]:
+def harness_builder_problems(table: Dict[Key, str]) -> List[str]:
     return [f"{k!r} -> {v!r}" for k, v in table.items()
-            if "qa-harness-builder" in k and "component-builder" in v]
+            if "qa-harness-builder" in str(k) and "component-builder" in v]
 
 
+PAIR_TABLE = """## Explicit Dispatcher
+| Task Phase / Kind | Agent |
+|---|---|
+| `kind:remfix` + `origin:bug-investigator` | `craftflow:bug-investigator` |
+| `kind:remfix` + `origin:qa-harness-builder` | `craftflow:qa-harness-builder` |
+| `kind:remfix` + `origin:code-reviewer|silent-failure-hunter|router` | `craftflow:component-builder` |
+"""
 ADVISORY = PLUGIN_ROOT / "skills" / "_shared" / "route-advisory.md"
 KERNEL = PLUGIN_ROOT / "skills" / "craftflow-router" / "SKILL.md"
 DETAIL_VALUES = ("tool_unavailable", "tool_error", "no_answer")
@@ -149,6 +202,10 @@ def main() -> int:
         check(f"{path.name}: no phase reaches component-builder or bug-investigator", problems == [], str(problems))
 
     # Controls: each check must be able to fail.
+    remfix_line = next(l for l in PROTOCOL.read_text(encoding="utf-8").splitlines() if "origin:code-reviewer|" in l)
+    cells = split_row(remfix_line)
+    check("composite remfix row keeps one cell per column and maps to its agent",
+          len(cells) == 2 and cells[1] == "`craftflow:component-builder`", str(cells))
     bad = dict(table, orient="`craftflow:component-builder`")
     check("control: an orient dispatcher row is caught", orient_dispatch_problems(bad) != [], "")
     check("control: a scheduled build-implement is caught",
@@ -161,6 +218,33 @@ def main() -> int:
           advisory_write_problems(table, "x", "The route cannot dispatch `build-implement`.") == [], "")
     check("control: a negation after the token does not exempt it",
           advisory_write_problems(table, "x", "Dispatch `build-implement` now, not later.") != [], "")
+    pair_table = parse_dispatcher(PAIR_TABLE)
+    check("pair keys: each origin of a composite cell is its own (kind, origin) key",
+          pair_table.get(("kind:remfix", "origin:router")) == "`craftflow:component-builder`"
+          and pair_table.get(("kind:remfix", "origin:qa-harness-builder")) == "`craftflow:qa-harness-builder`", str(pair_table))
+    check("control: a QA line pairing remfix with origin:qa-harness-builder passes",
+          advisory_write_problems(pair_table, "x", "Dispatch `kind:remfix` `origin:qa-harness-builder` again.") == [], "")
+    check("control: the same line with origin:router is caught",
+          advisory_write_problems(pair_table, "x", "Dispatch `kind:remfix` `origin:router` again.") != [], "")
+    check("control: a bare kind:remfix with no origin on the line is ambiguous and caught",
+          advisory_write_problems(pair_table, "x", "Dispatch `kind:remfix` again.") != [], "")
+    check("control: a negated kind:remfix is allowed",
+          advisory_write_problems(pair_table, "x", "Never dispatch `kind:remfix` here.") == [], "")
+    protocol_text = PROTOCOL.read_text(encoding="utf-8")
+    check("dispatcher keys are unique (no duplicate phase or (kind, origin) row)", duplicate_problems(protocol_text) == [],
+          str(duplicate_problems(protocol_text)))
+    check("dispatcher table carries the QA harness-builder routes", required_row_problems(table) == [], str(required_row_problems(table)))
+    dup = PAIR_TABLE + "| `kind:remfix` + `origin:qa-harness-builder` | `craftflow:component-builder` |\n| `qa-build` | `a` |\n| `qa-build` | `b` |\n"
+    check("control: a duplicate (kind, origin) row is caught", any("origin:qa-harness-builder" in p for p in duplicate_problems(dup)), str(duplicate_problems(dup)))
+    check("control: a duplicate phase row is caught", any("qa-build" in p for p in duplicate_problems(dup)), str(duplicate_problems(dup)))
+    check("control: a composite cell repeating one origin of another row is caught",
+          duplicate_problems(PAIR_TABLE + "| `kind:remfix` + `origin:router` | `craftflow:planner` |\n") != [], "")
+    check("control: a table without the harness-builder remfix row is caught",
+          required_row_problems({k: v for k, v in table.items() if k != ("kind:remfix", "origin:qa-harness-builder")}) != [], "")
+    check("control: a table without the qa-preflight/qa-build/re-qa-build row is caught",
+          required_row_problems({k: v for k, v in table.items() if k not in ("qa-preflight", "qa-build", "re-qa-build")}) != [], "")
+    check("control: a harness remfix row mapped to the component builder is caught",
+          required_row_problems({**table, ("kind:remfix", "origin:qa-harness-builder"): "`craftflow:component-builder`"}) != [], "")
     check("control: harness-builder to component-builder is caught",
           harness_builder_problems({"`origin:qa-harness-builder`": "craftflow:component-builder"}) != [], "")
 

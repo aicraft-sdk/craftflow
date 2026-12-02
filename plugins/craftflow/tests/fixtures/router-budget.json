@@ -23,15 +23,15 @@
   },
   "reach_amendment": null,
   "ceilings": {
-    "kernel_bytes": 36231,
-    "protocol_bytes": 16335,
+    "kernel_bytes": 36348,
+    "protocol_bytes": 16829,
     "reference_max_bytes": 19097,
     "description_chars": 4114,
     "readset": {
-      "BUILD": 103646,
-      "PLAN": 91462,
-      "DEBUG": 79317,
-      "REVIEW": 77268
+      "BUILD": 104284,
+      "PLAN": 92100,
+      "DEBUG": 79955,
+      "REVIEW": 77906
     }
   },
   "ceiling_raises": [
@@ -426,6 +426,54 @@
       "envelope": "ADR-0074",
       "at_sha": "16b18e89fd9d7fb2bbcbff94d4429e47bafc618f",
       "from": 77126
+    },
+    {
+      "phase": "H9",
+      "key": "kernel_bytes",
+      "to": 36348,
+      "envelope": "ADR-0074",
+      "at_sha": "d03a853c06638ed6285f6c37054913af6317b8ee",
+      "from": 36231
+    },
+    {
+      "phase": "H9",
+      "key": "protocol_bytes",
+      "to": 16829,
+      "envelope": "ADR-0074",
+      "at_sha": "d03a853c06638ed6285f6c37054913af6317b8ee",
+      "from": 16335
+    },
+    {
+      "phase": "H9",
+      "key": "readset.BUILD",
+      "to": 104284,
+      "envelope": "ADR-0074",
+      "at_sha": "d03a853c06638ed6285f6c37054913af6317b8ee",
+      "from": 103646
+    },
+    {
+      "phase": "H9",
+      "key": "readset.PLAN",
+      "to": 92100,
+      "envelope": "ADR-0074",
+      "at_sha": "d03a853c06638ed6285f6c37054913af6317b8ee",
+      "from": 91462
+    },
+    {
+      "phase": "H9",
+      "key": "readset.DEBUG",
+      "to": 79955,
+      "envelope": "ADR-0074",
+      "at_sha": "d03a853c06638ed6285f6c37054913af6317b8ee",
+      "from": 79317
+    },
+    {
+      "phase": "H9",
+      "key": "readset.REVIEW",
+      "to": 77906,
+      "envelope": "ADR-0074",
+      "at_sha": "d03a853c06638ed6285f6c37054913af6317b8ee",
+      "from": 77268
     }
   ],
   "targets": {

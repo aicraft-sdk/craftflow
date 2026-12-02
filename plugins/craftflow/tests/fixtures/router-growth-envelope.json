@@ -287,6 +287,48 @@
       "to": 77268,
       "at_sha": "16b18e89fd9d7fb2bbcbff94d4429e47bafc618f",
       "from": 77126
+    },
+    {
+      "phase": "H9",
+      "key": "kernel_bytes",
+      "to": 36348,
+      "at_sha": "d03a853c06638ed6285f6c37054913af6317b8ee",
+      "from": 36231
+    },
+    {
+      "phase": "H9",
+      "key": "protocol_bytes",
+      "to": 16829,
+      "at_sha": "d03a853c06638ed6285f6c37054913af6317b8ee",
+      "from": 16335
+    },
+    {
+      "phase": "H9",
+      "key": "readset.BUILD",
+      "to": 104284,
+      "at_sha": "d03a853c06638ed6285f6c37054913af6317b8ee",
+      "from": 103646
+    },
+    {
+      "phase": "H9",
+      "key": "readset.PLAN",
+      "to": 92100,
+      "at_sha": "d03a853c06638ed6285f6c37054913af6317b8ee",
+      "from": 91462
+    },
+    {
+      "phase": "H9",
+      "key": "readset.DEBUG",
+      "to": 79955,
+      "at_sha": "d03a853c06638ed6285f6c37054913af6317b8ee",
+      "from": 79317
+    },
+    {
+      "phase": "H9",
+      "key": "readset.REVIEW",
+      "to": 77906,
+      "at_sha": "d03a853c06638ed6285f6c37054913af6317b8ee",
+      "from": 77268
     }
   ]
 }
