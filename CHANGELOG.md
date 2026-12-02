@@ -8,6 +8,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.46.0] - 2026-12-02
+
+### Features
+
+- add the QA harness dispatcher rows, scaffold lines and re-qa-build carve-out (dormant)
+- add the QA harness build and review law with the two-axis review (dormant)
+- add the QA grants, grant gate and preflight law (dormant)
+- add the qa-harness-builder agent and its contract validator
+
+### Fixes
+
+- close the H9 re-hunt residuals
+- pin the QA replay caps to the law, share the dispatcher row splitter and define the repeated grant request
+- tighten the QA harness validator (PASS proof fields, floor-met PROOF_STATUS, REPO_CURRENCY rows, FAIL blocking)
+
+### Tests
+
+- split dispatcher cells outside backticks and resolve remfix rows by kind and origin
+
+### Chores
+
+- add the ADR-0074 H9 envelope rows
+
 ## [1.45.0] - 2026-12-01
 
 ### Features
