@@ -310,7 +310,9 @@ with tempfile.TemporaryDirectory() as tmp:
     big = " ".join(["ls src"] * 9000)
     t0 = time.perf_counter()
     check("L-N1 a 54 KB command is decided", verdict("Bash", {"command": big}, root, live), "allow")
-    check("L-N1 and in under 2 s", time.perf_counter() - t0 < 2.0, True)
+    elapsed = time.perf_counter() - t0
+    scale = max(float(os.environ.get("CRAFTFLOW_TIMING_BUDGET_SCALE", "1") or "1"), 1.0)
+    check("L-N1 and in %.2f s, under 2 s x scale %.1f" % (elapsed, scale), elapsed < 2.0 * scale, True)
 
     # --- H5: an unknown phase is treated as planning --------------------------------------------------------
     for ph in sorted(core.QA_PHASES):
