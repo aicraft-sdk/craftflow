@@ -1,6 +1,6 @@
 ---
 name: profile
-description: "Use when the user asks to build, switch or refresh a role profile (DevOps, AI engineer) so the agent keeps that role's context across sessions."
+description: "Use to build, switch or refresh a role profile (e.g. DevOps) that stays loaded across sessions."
 allowed-tools: Read Write Edit Bash Grep Glob WebFetch
 ---
 

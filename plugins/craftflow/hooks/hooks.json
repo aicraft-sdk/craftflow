@@ -119,17 +119,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/craftflow_profile_context.py\"",
-            "timeout": 10,
-            "statusMessage": "CRAFTFLOW role profile context"
-          }
-        ]
-      },
-      {
-        "matcher": "startup|resume|compact",
-        "hooks": [
-          {
-            "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/craftflow_hook_selfcheck.py\"",
             "timeout": 15,
             "statusMessage": "CRAFTFLOW hook import self-check"
@@ -155,6 +144,17 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/craftflow_context_nudge.py\" --reset",
             "timeout": 5,
             "statusMessage": "CRAFTFLOW context-nudge reset after compaction"
+          }
+        ]
+      },
+      {
+        "matcher": "startup|resume|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/craftflow_profile_context.py\"",
+            "timeout": 10,
+            "statusMessage": "CRAFTFLOW role profile context"
           }
         ]
       }
