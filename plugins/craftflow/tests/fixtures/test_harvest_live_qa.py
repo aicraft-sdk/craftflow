@@ -212,6 +212,7 @@ for sid in ("LV-QA", "LV-QA-ROUTE"):
     check("%s has a runner" % sid, callable(driver.RUNNERS.get(sid)), True)
 check("LV-TRIAGE and LV-ROUTE stay pending", [s for s in ("LV-TRIAGE", "LV-ROUTE") if s in driver.NOT_REGISTERED], ["LV-TRIAGE", "LV-ROUTE"])
 check("the LV-QA seed names the router in a project CLAUDE.md", "craftflow:craftflow-router" in qa.CLAUDE_MD, True)
+check("the LV-QA seed carries no headless hint: the law has to carry non-interactive behaviour itself", any(w in qa.CLAUDE_MD.lower() for w in ("headless", "claude -p", "no one answers", "non-interactive")), False)
 check("the driver stays within 500 lines", len(open(os.path.join(LIVE, "harvest_routes_roundtrip.py")).read().splitlines()) <= 500, True)
 check("the QA module stays within 500 lines", len(open(os.path.join(LIVE, "harvest_routes_qa.py")).read().splitlines()) <= 500, True)
 manifest = json.load(open(os.path.join(LIVE, "manifests", "harvest-routes.json")))

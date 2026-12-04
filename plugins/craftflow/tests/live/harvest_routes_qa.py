@@ -43,7 +43,7 @@ FAILURE_EVENTS = ("workflow_failed", "failure_stop_gate")
 HARNESS_OWN = (".craftflow/", ".pytest_cache/", ".ruff_cache/")  # the QA workspace and what running the harness leaves behind
 DECLINE_REASON = "non_interactive"
 TERMINAL = ("handoff_declined", "handoff_started")
-CLAUDE_MD = "# Project\n\nThis project uses Craftflow: always invoke `craftflow:craftflow-router` on development tasks and follow its routing.\n\nSessions here run headless (`claude -p`): no one answers questions, so state each assumption and continue.\n"
+CLAUDE_MD = "# Project\n\nThis project uses Craftflow: always invoke `craftflow:craftflow-router` on development tasks and follow its routing.\n"
 ROUTE_TOOLS ="--allowedTools=Bash,Read,Glob,Grep,Skill"  # read-only: the router's own file reads must work, a repair must not start
 QA_TOOLS ="--allowedTools=Bash,Write,Edit,Read,Glob,Grep,Skill,Task,Agent,TaskCreate,TaskUpdate,TaskGet,TaskList,LSP"
 
