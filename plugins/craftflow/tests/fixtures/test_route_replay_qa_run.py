@@ -228,6 +228,8 @@ def wiring_controls() -> None:
         check(f"wiring: dropping {heading!r} from route-qa.md is caught", caught(r.ROUTE_QA, heading + "\n", "### x\n", heading), "")
     for heading in r.WORKFLOW_HEADINGS:
         check(f"wiring: dropping {heading!r} from qa-workflow.md is caught", caught(r.WORKFLOW, heading + "\n", "### x\n", heading), "")
+    for text in r.NONINTERACTIVE:
+        check(f"wiring: dropping {text!r} from the non-interactive rule is caught", caught(r.ROUTE_QA, text, "x", "non-interactive rule", every=True), "")
     check("wiring: a dormant announce in route-qa.md is caught", caught(r.ROUTE_QA, "### QA preparation\n", "### QA preparation\n\nNot yet available; pending\n", "dormant"), "")
     check("wiring: a dormant stub in qa-workflow.md is caught", caught(r.WORKFLOW, "### QA start\n", "### QA start (pending\n", "dormant"), "")
     check("wiring: a missing phase token is caught", caught(r.ROUTE_QA, "`re-qa-execute`", "`re-qa-exec`", "re-qa-execute", every=True), "")

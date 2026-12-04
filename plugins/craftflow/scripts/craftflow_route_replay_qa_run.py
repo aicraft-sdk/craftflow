@@ -35,6 +35,8 @@ ROUTE_HEADINGS = ("### QA preparation", "### QA scope", "### QA isolation", "###
 WORKFLOW_HEADINGS = ("### QA start", "### QA task graph", "### QA probe graph", "### QA task-tool fallback")
 QA_PHASES = ("qa", "qa-research", "qa-plan", "qa-plan-review", "qa-re-plan", "qa-plan-review-2", "qa-preflight", "qa-build",
              "re-qa-build", "qa-review", "qa-hunt", "qa-execute", "re-qa-execute")
+NONINTERACTIVE = ("A non-interactive host", "sources question records no ticket", "repo-set confirmation takes the measured set",
+                  "where the tests live is not asked", "still asks all three")
 DORMANT = ("(pending", "; pending", "Not yet available", "not yet available")
 FILE_CAP = 18_500
 STUB_MARKS = ("(pending)", "Not yet used")
@@ -114,8 +116,10 @@ def wiring_problems(read: Callable[[str], str]) -> List[str]:
     out += [f"{ROUTE_QA} `### QA phases` lacks the phase token `{p}`" for p in QA_PHASES if f"`{p}`" not in section(route, "### QA phases")]
     out += [f"{ROUTE_QA} does not declare the failure class `{c}`" for c in ("missing-input", "wrong-guess", "defect")
             if f"`{c}`" not in section(route, "### QA failure vocabulary")]
+    gates = section(route, "### QA gates and JUST_GO")
+    out += [f"{ROUTE_QA} `### QA gates and JUST_GO` lacks the non-interactive rule text {t!r}" for t in NONINTERACTIVE if t not in gates]
     graph = section(flow, "### QA task graph")
-    order = [n for n in STAGE_FILES if f"references/{n}" in graph]
+    order =[n for n in STAGE_FILES if f"references/{n}" in graph]
     if order != list(STAGE_FILES):
         out.append(f"{WORKFLOW} `### QA task graph` names the stage files {order}, expected {list(STAGE_FILES)}")
     firsts = sorted((graph.find(f"references/{n}"), n) for n in STAGE_FILES if f"references/{n}" in graph)
