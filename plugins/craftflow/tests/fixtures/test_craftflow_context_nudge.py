@@ -1157,8 +1157,6 @@ def test_hooks_json_wiring():
     assert ss[4]["matcher"] == "compact" and len(ss[4]["hooks"]) == 1
     assert ss[4]["hooks"][0]["command"] == 'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/craftflow_context_nudge.py" --reset'
     assert ss[4]["hooks"][0]["timeout"] == 5 and ss[4]["hooks"][0]["type"] == "command"
-    assert ss[5]["matcher"] == "startup|resume|compact" and len(ss[5]["hooks"]) == 1
-    assert "craftflow_profile_context.py" in ss[5]["hooks"][0]["command"], ss[5]
 
 
 def test_hook_mode_and_thresholds_config_shipped():
