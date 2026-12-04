@@ -8,6 +8,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.48.0] - 2026-12-04
+
+### Features
+
+- role profiles loaded every session and after compaction
+
+### Fixes
+
+- order and classify the profile hook for the wiring and anchor checks; shorten its skill description
+
+### Tests
+
+- keep the nudge wiring test within its file-size baseline
+
+### Chores
+
+- raise the skill-descriptions budget for the profile skill (H92, ADR-0074)
+
 ## [1.47.0] - 2026-12-04
 
 ### Features
