@@ -1,0 +1,225 @@
+#!/usr/bin/env python3
+"""H11: the QA execute and bug-handoff replay checks go RED on a hollow or reverted law (controls for craftflow_route_replay_qa_run.py).
+
+Run: python3 tests/fixtures/test_route_replay_qa_run.py   (non-zero exit on any FAIL)
+Each transcript rule has an in-memory mutation control that makes exactly that rule fail; the live checks at the end read
+`qa-execute.md` and `qa-bug-handoff.md`.
+"""
+from __future__ import annotations
+
+import copy
+import importlib
+import json
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+from typing import Callable
+
+PLUGIN_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(PLUGIN_ROOT / "scripts"))
+
+r = importlib.import_module("craftflow_route_replay_qa_run")
+
+FIXTURE = PLUGIN_ROOT / "tests" / "fixtures" / "qa-happy-path.json"
+_passes = 0
+_errors: list = []
+
+
+def check(name: str, cond: bool, reason: str = "") -> None:
+    global _passes
+    if cond:
+        _passes += 1
+        print(f"  PASS: {name}")
+    else:
+        _errors.append(f"FAIL [{name}]: {reason}")
+        print(f"  FAIL: {name}: {reason}")
+
+
+def fixture() -> dict:
+    return json.loads(FIXTURE.read_text(encoding="utf-8"))
+
+
+def scenario(name: str) -> dict:
+    return copy.deepcopy(next(sc for sc in fixture()["scenarios"] if sc["name"].startswith(name)))
+
+
+def step(sc: dict, op: str, nth: int = 0) -> dict:
+    return [s for s in sc["steps"] if s["op"] == op][nth]
+
+
+def at(sc: dict, op: str, nth: int = 0) -> int:
+    return [i for i, s in enumerate(sc["steps"]) if s["op"] == op][nth]
+
+
+def drop(sc: dict, op: str, nth: int = 0) -> None:
+    sc["steps"].pop(at(sc, op, nth))
+
+
+def dispatch(sc: dict, phase: str) -> dict:
+    return next(s for s in sc["steps"] if s["op"] == "dispatch" and s["phase"] == phase)
+
+
+def broken(name: str, mutate: Callable[[dict], None], expectation: bool = False) -> bool:
+    """The mutation makes the check fail. By default the failure must come from the rule under test, not from the scenario's
+    `expected` block no longer matching (that comparison has its own controls, `expectation=True`)."""
+    sc = scenario(name)
+    before = r.sequence_problems(sc)
+    mutate(sc)
+    return before == [] and any(("fixture expectation:" in p) == expectation for p in r.sequence_problems(sc))
+
+
+STD, PRB, DEF, MISS, DECL, NONI, INV, UNV = ("standard-clean", "probe-clean", "valid-fail-with-a-defect", "missing-input", "declined-offer",
+                                             "non-interactive", "invalid-contract", "unverified-debug-fix")
+
+
+def shape_controls() -> None:
+    fx = fixture()
+    check("shape: the shipped fixture is well formed", r.shape(fx) == [], str(r.shape(fx)))
+    no_next = copy.deepcopy(fx)
+    del no_next["expected"]["next_action"]
+    check("shape: a fixture without expected.next_action is caught (the machine check would skip it silently)", r.shape(no_next) != [], "")
+    for label, mut in (("workflow_type", lambda f: f.update(workflow_type="BUILD")), ("no scenarios", lambda f: f.update(scenarios=[])),
+                       ("an unknown op", lambda f: f["scenarios"][0]["steps"].append({"op": "bogus"})),
+                       ("a mistyped step", lambda f: f["scenarios"][0]["steps"][0].update(phase=1)),
+                       ("an unknown variant", lambda f: f["scenarios"][0].update(variant="deep"))):
+        bad = copy.deepcopy(fx)
+        mut(bad)
+        check(f"shape: {label} is caught", r.shape(bad) != [], "")
+    for label, keep in (("every probe scenario", lambda sc: sc["variant"] != "probe"), ("every standard scenario", lambda sc: sc["variant"] != "standard"),
+                        ("every JUST_GO scenario", lambda sc: not sc["just_go"]), ("every non-JUST_GO scenario", lambda sc: sc["just_go"])):
+        thin = copy.deepcopy(fx)
+        thin["scenarios"] = [sc for sc in thin["scenarios"] if keep(sc)]
+        check(f"shape: a fixture without {label} is caught (scenario floor)", r.shape(thin) != [] and thin["scenarios"] != [], "")
+
+
+def graph_controls() -> None:
+    for sc in fixture()["scenarios"]:
+        check(f"transcript: {sc['name']} is clean", r.sequence_problems(sc) == [], str(r.sequence_problems(sc)))
+    check("graph: a standard run that skips plan review is caught", broken(STD, lambda sc: sc["steps"].pop(at(sc, "dispatch", 2))), "")
+    check("graph: a probe run that adds plan review is caught", broken(PRB, lambda sc: sc["steps"].insert(
+        at(sc, "dispatch", 2), {"op": "dispatch", "phase": "qa-plan-review", "cursor": "qa-plan-review"})), "")
+    check("graph: execute before the build is caught", broken(STD, lambda sc: sc["steps"].insert(
+        at(sc, "dispatch", 4), copy.deepcopy(step(sc, "dispatch", 7)))), "")
+    check("graph: a phase_cursor that is not the dispatched token is caught", broken(STD, lambda sc: dispatch(sc, "qa-build").update(cursor="qa-plan")), "")
+    check("graph: preflight before the approval is caught", broken(STD, lambda sc: sc["steps"].insert(at(sc, "approval"), step(sc, "dispatch", 3))), "")
+    check("graph: an automatic approval outside JUST_GO is caught", broken(STD, lambda sc: step(sc, "approval").update(auto=True)), "")
+    check("graph: a JUST_GO approval that is asked is caught", broken(PRB, lambda sc: step(sc, "approval").update(auto=False)), "")
+    check("graph: a transcript that never reaches memory is caught", broken(STD, lambda sc: [drop(sc, "memory"), drop(sc, "memory_finalized"), drop(sc, "report")]), "")
+
+
+def execute_controls() -> None:
+    check("seed: the report copied at plan time is caught", broken(STD, lambda sc: sc["steps"].insert(
+        1, {"op": "seed_report", "before": "qa-execute"})), "")
+    check("seed: no report seed before execute is caught", broken(STD, lambda sc: drop(sc, "seed_report")), "")
+    check("seed: a seed for another phase is caught", broken(STD, lambda sc: step(sc, "seed_report").update(before="qa-build")), "")
+    check("task: a standard execute task not blocked on the reviews and the hunt is caught",
+          broken(STD, lambda sc: step(sc, "create_task").update(blocked_by=["qa-build"])), "")
+    check("task: a standard execute task missing one axis is caught",
+          broken(STD, lambda sc: step(sc, "create_task").update(blocked_by=["qa-review:spec", "qa-hunt"])), "")
+    check("task: a probe execute task blocked on reviews that never exist is caught",
+          broken(PRB, lambda sc: step(sc, "create_task").update(blocked_by=["qa-review:spec", "qa-review:standards", "qa-hunt"])), "")
+    check("verdict: an invalid contract without the failure stop is caught", broken(INV, lambda sc: drop(sc, "failure_gate")), "")
+    check("verdict: the failure stop under another name is caught", broken(INV, lambda sc: step(sc, "failure_gate").update(gate="qa_failed")), "")
+    check("verdict: a PASS with no report on disk that is called valid is caught", broken(INV, lambda sc: step(sc, "return").update(valid=True)), "")
+    check("verdict: a memory task over an open failure stop is caught", broken(INV, lambda sc: sc["steps"].__setitem__(
+        slice(at(sc, "retry"), at(sc, "retry", 0) + 4), [])), "")
+    check("verdict: a valid FAIL raised as a failure stop is caught", broken(DEF, lambda sc: sc["steps"].insert(
+        at(sc, "return") + 1, {"op": "failure_gate", "gate": "qa_executor_failed"})), "")
+    check("verdict: a valid BLOCKED raised as a failure stop is caught", broken(DEF, lambda sc: (step(sc, "return").update(status="BLOCKED"), sc["steps"].insert(
+        at(sc, "return") + 1, {"op": "failure_gate", "gate": "qa_executor_failed"}))), "")
+    check("verdict: a retry with no failure stop is caught", broken(STD, lambda sc: sc["steps"].insert(at(sc, "return") + 1, {"op": "retry"})), "")
+    check("verdict: a second execute dispatch without a retry is caught", broken(STD, lambda sc: sc["steps"].insert(
+        at(sc, "return"), copy.deepcopy(step(sc, "dispatch", 7)))), "")
+    check("verdict: a return for a phase that was not dispatched is caught", broken(STD, lambda sc: step(sc, "return").update(phase="re-qa-execute")), "")
+    check("memory: the memory task before the topology write is caught", broken(STD, lambda sc: drop(sc, "topology_write")), "")
+    check("memory: an unknown topology status is caught", broken(STD, lambda sc: step(sc, "topology_write").update(status="confirmed")), "")
+    check("memory: memory_finalized with no memory task is caught", broken(STD, lambda sc: drop(sc, "memory")), "")
+    check("memory: the report surfaced before finalization is caught", broken(STD, lambda sc: sc["steps"].insert(at(sc, "memory"), step(sc, "report"))), "")
+    check("expectation: an expected value the transcript does not derive is caught", broken(DEF, lambda sc: sc["expected"].update(offers=0), True), "")
+    for key in r.EXPECTED_KEYS:
+        check(f"expectation: a scenario whose expected lacks `{key}` is caught", broken(DEF, lambda sc, k=key: sc["expected"].pop(k), True), "")
+
+
+def handoff_controls() -> None:
+    check("candidates: a missing-input candidate is caught", broken(DEF, lambda sc: step(sc, "return").update(candidates=["missing-input"])), "")
+    check("candidates: a wrong-guess candidate is caught", broken(DEF, lambda sc: step(sc, "return").update(candidates=["defect", "wrong-guess"])), "")
+    check("candidates: a defect candidate with no defect failure is caught", broken(DEF, lambda sc: step(sc, "return").update(failures=["wrong-guess"])), "")
+    check("candidates: not persisted before memory is caught", broken(DEF, lambda sc: drop(sc, "persist_candidates")), "")
+    check("candidates: persisting after the memory task is caught", broken(DEF, lambda sc: sc["steps"].insert(
+        at(sc, "memory") + 1, sc["steps"].pop(at(sc, "persist_candidates")))), "")
+    check("candidates: a wrong persisted count is caught", broken(DEF, lambda sc: step(sc, "persist_candidates").update(count=2)), "")
+    check("offer: no offer for a defect is caught", broken(DECL, lambda sc: [drop(sc, "offer"), drop(sc, "answer"), drop(sc, "record")]), "")
+    check("offer: an offer for a missing-input failure is caught", broken(MISS, lambda sc: sc["steps"].append(
+        {"op": "offer", "via": "route-advisory", "asked": True})), "")
+    check("offer: a second offer is caught", broken(DEF, lambda sc: sc["steps"].insert(at(sc, "offer") + 1, copy.deepcopy(step(sc, "offer")))), "")
+    check("offer: a re-offer after a decline is caught", broken(DECL, lambda sc: sc["steps"].append(copy.deepcopy(step(sc, "offer")))), "")
+    check("offer: a re-offer after a non-interactive decline is caught", broken(NONI, lambda sc: sc["steps"].append(copy.deepcopy(step(sc, "offer")))), "")
+    check("offer: not asked under JUST_GO is caught", broken(DEF, lambda sc: step(sc, "offer").update(asked=False)), "")
+    check("offer: through another channel is caught", broken(DEF, lambda sc: step(sc, "offer").update(via="auto")), "")
+    check("offer: before memory_finalized is caught", broken(DEF, lambda sc: sc["steps"].insert(at(sc, "memory"), sc["steps"].pop(at(sc, "offer")))), "")
+    check("record: a decline recorded as accept is caught", broken(DECL, lambda sc: step(sc, "record").update(kind="accept", reason=None)), "")
+    check("record: a user decline with the non-interactive reason is caught", broken(DECL, lambda sc: step(sc, "record").update(reason="non_interactive")), "")
+    check("record: a non-interactive answer recorded as a user decline is caught", broken(NONI, lambda sc: step(sc, "record").update(reason="user_declined")), "")
+    check("handoff: a DEBUG child without a recorded accept is caught", broken(DEF, lambda sc: drop(sc, "record")), "")
+    check("handoff: a DEBUG child minted after a decline is caught", broken(DECL, lambda sc: sc["steps"].append(
+        {"op": "handoff", "target": "DEBUG", "input_kind": "bug-context", "accepted": True})), "")
+    check("handoff: another target is caught", broken(DEF, lambda sc: step(sc, "handoff").update(target="BUILD")), "")
+    check("handoff: a brief instead of the bug context is caught", broken(DEF, lambda sc: step(sc, "handoff").update(input_kind="brief")), "")
+    check("handoff: a mint that the user did not accept is caught", broken(DEF, lambda sc: step(sc, "handoff").update(accepted=False)), "")
+
+
+def rerun_controls() -> None:
+    check("rerun: no automatic re-run after a verified fix is caught", broken(DEF, lambda sc: drop(sc, "rerun")), "")
+    check("rerun: a re-run after an unverified fix is caught", broken(UNV, lambda sc: sc["steps"].append(copy.deepcopy(step(scenario(DEF), "rerun")))), "")
+    check("rerun: a re-run before the DEBUG child finalized is caught", broken(DEF, lambda sc: step(sc, "debug_done").update(memory_finalized=False)), "")
+    check("rerun: a re-run asked instead of automatic is caught", broken(DEF, lambda sc: step(sc, "rerun").update(auto=False)), "")
+    check("rerun: no announce line is caught", broken(DEF, lambda sc: step(sc, "rerun").update(announce=0)), "")
+    check("rerun: two announce lines are caught", broken(DEF, lambda sc: step(sc, "rerun").update(announce=2)), "")
+    check("rerun: a re-run that loses --source-qa-wf is caught", broken(DEF, lambda sc: step(sc, "rerun").update(source_qa_wf=False)), "")
+    check("rerun: a re-run that loses Denied reads is caught", broken(DEF, lambda sc: step(sc, "rerun").update(denied_reads=False)), "")
+    check("rerun: a re-run in another phase is caught", broken(DEF, lambda sc: step(sc, "rerun").update(phase="qa-execute")), "")
+    check("rerun: a re-run to another target is caught", broken(DEF, lambda sc: step(sc, "rerun").update(target="DEBUG")), "")
+    check("rerun: reading qa-execute before qa-bug-handoff is caught", broken(DEF, lambda sc: step(sc, "rerun").update(reads=["qa-execute.md", "qa-bug-handoff.md"])), "")
+    check("rerun: reading only qa-execute is caught", broken(DEF, lambda sc: step(sc, "rerun").update(reads=["qa-execute.md"])), "")
+    check("rerun: a second re-run is caught", broken(DEF, lambda sc: sc["steps"].append(copy.deepcopy(step(sc, "rerun")))), "")
+
+
+def live_controls() -> None:
+    texts = {r.EXECUTE: "\n".join(p for f, p in r.DOC_PINS if f == r.EXECUTE) + "\n", r.HANDOFF: "\n".join(p for f, p in r.DOC_PINS if f == r.HANDOFF) + "\n"}
+    check("pins: a synthetic law with every pin is clean", r.pin_problems(texts.__getitem__) == [], str(r.pin_problems(texts.__getitem__)))
+    for file, pin in r.DOC_PINS:
+        mutated = dict(texts, **{file: texts[file].replace(pin, "", 1)})
+        check(f"pin: dropping {pin!r} from {Path(file).name} is caught", any(repr(pin)[1:-1] in p for p in r.pin_problems(mutated.__getitem__)), "")
+    stub = dict(texts, **{r.EXECUTE: "### qa-execute (pending)\n\nNot yet used in this release.\n"})
+    check("pin: a stub file is caught", any("stub" in p for p in r.pin_problems(stub.__getitem__)), "")
+    big = dict(texts, **{r.HANDOFF: texts[r.HANDOFF] + "x" * r.FILE_CAP})
+    check("pin: an oversize file is caught", any("over" in p for p in r.pin_problems(big.__getitem__)), "")
+    fenced = dict(texts, **{r.HANDOFF: texts[r.HANDOFF] + "start `debug-investigate` here\n"})
+    check("pin: a backticked debug-investigate is caught", any("debug-investigate" in p for p in r.pin_problems(fenced.__getitem__)), "")
+    live = r.check_run(fixture(), PLUGIN_ROOT)
+    check("live: the shipped law and fixture pass every check", all(p == [] for _name, p in live), str([p for _n, p in live if p][:1])[:600])
+    out = subprocess.run([sys.executable, str(PLUGIN_ROOT / "scripts" / "craftflow_route_replay_check.py"), "--fixture", str(FIXTURE)],
+                         capture_output=True, text=True)
+    check("live: the replay CLI registers and passes qa-happy-path.json", out.returncode == 0 and "FAIL" not in out.stdout, out.stdout[-500:] + out.stderr[-300:])
+    with tempfile.TemporaryDirectory() as tmp:
+        copy_root = Path(tmp) / "craftflow"
+        for rel in (r.EXECUTE, r.HANDOFF):
+            (copy_root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (copy_root / rel).write_text("### stub (pending)\n\nNot yet used in this release.\n", encoding="utf-8")
+        hollow = r.check_run(fixture(), copy_root)
+        check("live: a hollow law (stub files) fails the pin check", any(p for name, p in hollow if "doc pins" in name), "")
+
+
+def main() -> int:
+    for fn in (shape_controls, graph_controls, execute_controls, handoff_controls, rerun_controls, live_controls):
+        print(f"[{fn.__name__}]")
+        fn()
+    print(f"\n{_passes} passed, {len(_errors)} failed")
+    for err in _errors:
+        print(err)
+    return 1 if _errors else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

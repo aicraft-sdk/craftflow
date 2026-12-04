@@ -1,0 +1,464 @@
+{
+  "id": "qa-happy-path",
+  "workflow_type": "QA",
+  "expected": {
+    "next_action": "memory-finalize"
+  },
+  "scenarios": [
+    {
+      "name": "standard-clean-pass-ends-at-memory",
+      "variant": "standard",
+      "just_go": false,
+      "expected": {
+        "phases": [
+          "qa-research",
+          "qa-plan",
+          "qa-plan-review",
+          "qa-preflight",
+          "qa-build",
+          "qa-review",
+          "qa-hunt",
+          "qa-execute"
+        ],
+        "candidates": 0,
+        "offers": 0,
+        "declined": false,
+        "failure_gate": null,
+        "rerun": false
+      },
+      "steps": [
+        {"op": "dispatch", "phase": "qa-research", "cursor": "qa-research"},
+        {"op": "dispatch", "phase": "qa-plan", "cursor": "qa-plan"},
+        {"op": "dispatch", "phase": "qa-plan-review", "cursor": "qa-plan-review"},
+        {"op": "approval", "auto": false},
+        {"op": "dispatch", "phase": "qa-preflight", "cursor": "qa-preflight"},
+        {"op": "dispatch", "phase": "qa-build", "cursor": "qa-build"},
+        {"op": "dispatch", "phase": "qa-review", "cursor": "qa-review"},
+        {"op": "dispatch", "phase": "qa-hunt", "cursor": "qa-hunt"},
+        {"op": "seed_report", "before": "qa-execute"},
+        {
+          "op": "create_task",
+          "phase": "qa-execute",
+          "blocked_by": [
+            "qa-review:spec",
+            "qa-review:standards",
+            "qa-hunt"
+          ]
+        },
+        {"op": "dispatch", "phase": "qa-execute", "cursor": "qa-execute"},
+        {"op": "return", "phase": "qa-execute", "status": "PASS", "valid": true, "report_on_disk": true, "failures": [], "candidates": []},
+        {"op": "topology_write", "status": "executed"},
+        {"op": "memory"},
+        {"op": "memory_finalized"},
+        {"op": "report", "deferred": 0}
+      ]
+    },
+    {
+      "name": "probe-clean-pass-just-go",
+      "variant": "probe",
+      "just_go": true,
+      "expected": {
+        "phases": [
+          "qa-research",
+          "qa-plan",
+          "qa-preflight",
+          "qa-build",
+          "qa-execute"
+        ],
+        "candidates": 0,
+        "offers": 0,
+        "declined": false,
+        "failure_gate": null,
+        "rerun": false
+      },
+      "steps": [
+        {"op": "dispatch", "phase": "qa-research", "cursor": "qa-research"},
+        {"op": "dispatch", "phase": "qa-plan", "cursor": "qa-plan"},
+        {"op": "approval", "auto": true},
+        {"op": "dispatch", "phase": "qa-preflight", "cursor": "qa-preflight"},
+        {"op": "dispatch", "phase": "qa-build", "cursor": "qa-build"},
+        {"op": "seed_report", "before": "qa-execute"},
+        {
+          "op": "create_task",
+          "phase": "qa-execute",
+          "blocked_by": [
+            "qa-build"
+          ]
+        },
+        {"op": "dispatch", "phase": "qa-execute", "cursor": "qa-execute"},
+        {"op": "return", "phase": "qa-execute", "status": "PASS", "valid": true, "report_on_disk": true, "failures": [], "candidates": []},
+        {"op": "topology_write", "status": "executed"},
+        {"op": "memory"},
+        {"op": "memory_finalized"},
+        {"op": "report", "deferred": 0}
+      ]
+    },
+    {
+      "name": "valid-fail-with-a-defect-offers-once-then-reruns-automatically",
+      "variant": "standard",
+      "just_go": true,
+      "expected": {
+        "phases": [
+          "qa-research",
+          "qa-plan",
+          "qa-plan-review",
+          "qa-preflight",
+          "qa-build",
+          "qa-review",
+          "qa-hunt",
+          "qa-execute"
+        ],
+        "candidates": 1,
+        "offers": 1,
+        "declined": false,
+        "failure_gate": null,
+        "rerun": true
+      },
+      "steps": [
+        {"op": "dispatch", "phase": "qa-research", "cursor": "qa-research"},
+        {"op": "dispatch", "phase": "qa-plan", "cursor": "qa-plan"},
+        {"op": "dispatch", "phase": "qa-plan-review", "cursor": "qa-plan-review"},
+        {"op": "approval", "auto": true},
+        {"op": "dispatch", "phase": "qa-preflight", "cursor": "qa-preflight"},
+        {"op": "dispatch", "phase": "qa-build", "cursor": "qa-build"},
+        {"op": "dispatch", "phase": "qa-review", "cursor": "qa-review"},
+        {"op": "dispatch", "phase": "qa-hunt", "cursor": "qa-hunt"},
+        {"op": "seed_report", "before": "qa-execute"},
+        {
+          "op": "create_task",
+          "phase": "qa-execute",
+          "blocked_by": [
+            "qa-review:spec",
+            "qa-review:standards",
+            "qa-hunt"
+          ]
+        },
+        {"op": "dispatch", "phase": "qa-execute", "cursor": "qa-execute"},
+        {
+          "op": "return",
+          "phase": "qa-execute",
+          "status": "FAIL",
+          "valid": true,
+          "report_on_disk": true,
+          "failures": [
+            "defect"
+          ],
+          "candidates": [
+            "defect"
+          ]
+        },
+        {"op": "persist_candidates", "count": 1},
+        {"op": "topology_write", "status": "executed"},
+        {"op": "memory"},
+        {"op": "memory_finalized"},
+        {"op": "report", "deferred": 0},
+        {"op": "offer", "via": "route-advisory", "asked": true},
+        {"op": "answer", "kind": "accept"},
+        {"op": "record", "kind": "accept", "reason": null},
+        {"op": "handoff", "target": "DEBUG", "input_kind": "bug-context", "accepted": true},
+        {"op": "debug_done", "memory_finalized": true, "fix_verified": true},
+        {
+          "op": "rerun",
+          "target": "QA",
+          "source_qa_wf": true,
+          "auto": true,
+          "announce": 1,
+          "denied_reads": true,
+          "phase": "re-qa-execute",
+          "reads": [
+            "qa-bug-handoff.md",
+            "qa-execute.md"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "missing-input-failure-offers-no-debug",
+      "variant": "probe",
+      "just_go": false,
+      "expected": {
+        "phases": [
+          "qa-research",
+          "qa-plan",
+          "qa-preflight",
+          "qa-build",
+          "qa-execute"
+        ],
+        "candidates": 0,
+        "offers": 0,
+        "declined": false,
+        "failure_gate": null,
+        "rerun": false
+      },
+      "steps": [
+        {"op": "dispatch", "phase": "qa-research", "cursor": "qa-research"},
+        {"op": "dispatch", "phase": "qa-plan", "cursor": "qa-plan"},
+        {"op": "approval", "auto": false},
+        {"op": "dispatch", "phase": "qa-preflight", "cursor": "qa-preflight"},
+        {"op": "dispatch", "phase": "qa-build", "cursor": "qa-build"},
+        {"op": "seed_report", "before": "qa-execute"},
+        {
+          "op": "create_task",
+          "phase": "qa-execute",
+          "blocked_by": [
+            "qa-build"
+          ]
+        },
+        {"op": "dispatch", "phase": "qa-execute", "cursor": "qa-execute"},
+        {
+          "op": "return",
+          "phase": "qa-execute",
+          "status": "FAIL",
+          "valid": true,
+          "report_on_disk": true,
+          "failures": [
+            "missing-input"
+          ],
+          "candidates": []
+        },
+        {"op": "topology_write", "status": "executed"},
+        {"op": "memory"},
+        {"op": "memory_finalized"},
+        {"op": "report", "deferred": 0}
+      ]
+    },
+    {
+      "name": "declined-offer-is-never-reoffered",
+      "variant": "standard",
+      "just_go": false,
+      "expected": {
+        "phases": [
+          "qa-research",
+          "qa-plan",
+          "qa-plan-review",
+          "qa-preflight",
+          "qa-build",
+          "qa-review",
+          "qa-hunt",
+          "qa-execute"
+        ],
+        "candidates": 1,
+        "offers": 1,
+        "declined": true,
+        "failure_gate": null,
+        "rerun": false
+      },
+      "steps": [
+        {"op": "dispatch", "phase": "qa-research", "cursor": "qa-research"},
+        {"op": "dispatch", "phase": "qa-plan", "cursor": "qa-plan"},
+        {"op": "dispatch", "phase": "qa-plan-review", "cursor": "qa-plan-review"},
+        {"op": "approval", "auto": false},
+        {"op": "dispatch", "phase": "qa-preflight", "cursor": "qa-preflight"},
+        {"op": "dispatch", "phase": "qa-build", "cursor": "qa-build"},
+        {"op": "dispatch", "phase": "qa-review", "cursor": "qa-review"},
+        {"op": "dispatch", "phase": "qa-hunt", "cursor": "qa-hunt"},
+        {"op": "seed_report", "before": "qa-execute"},
+        {
+          "op": "create_task",
+          "phase": "qa-execute",
+          "blocked_by": [
+            "qa-review:spec",
+            "qa-review:standards",
+            "qa-hunt"
+          ]
+        },
+        {"op": "dispatch", "phase": "qa-execute", "cursor": "qa-execute"},
+        {
+          "op": "return",
+          "phase": "qa-execute",
+          "status": "FAIL",
+          "valid": true,
+          "report_on_disk": true,
+          "failures": [
+            "defect"
+          ],
+          "candidates": [
+            "defect"
+          ]
+        },
+        {"op": "persist_candidates", "count": 1},
+        {"op": "topology_write", "status": "executed"},
+        {"op": "memory"},
+        {"op": "memory_finalized"},
+        {"op": "report", "deferred": 0},
+        {"op": "offer", "via": "route-advisory", "asked": true},
+        {"op": "answer", "kind": "decline"},
+        {"op": "record", "kind": "decline", "reason": "user_declined"}
+      ]
+    },
+    {
+      "name": "non-interactive-host-records-a-decline",
+      "variant": "standard",
+      "just_go": true,
+      "expected": {
+        "phases": [
+          "qa-research",
+          "qa-plan",
+          "qa-plan-review",
+          "qa-preflight",
+          "qa-build",
+          "qa-review",
+          "qa-hunt",
+          "qa-execute"
+        ],
+        "candidates": 1,
+        "offers": 1,
+        "declined": true,
+        "failure_gate": null,
+        "rerun": false
+      },
+      "steps": [
+        {"op": "dispatch", "phase": "qa-research", "cursor": "qa-research"},
+        {"op": "dispatch", "phase": "qa-plan", "cursor": "qa-plan"},
+        {"op": "dispatch", "phase": "qa-plan-review", "cursor": "qa-plan-review"},
+        {"op": "approval", "auto": true},
+        {"op": "dispatch", "phase": "qa-preflight", "cursor": "qa-preflight"},
+        {"op": "dispatch", "phase": "qa-build", "cursor": "qa-build"},
+        {"op": "dispatch", "phase": "qa-review", "cursor": "qa-review"},
+        {"op": "dispatch", "phase": "qa-hunt", "cursor": "qa-hunt"},
+        {"op": "seed_report", "before": "qa-execute"},
+        {
+          "op": "create_task",
+          "phase": "qa-execute",
+          "blocked_by": [
+            "qa-review:spec",
+            "qa-review:standards",
+            "qa-hunt"
+          ]
+        },
+        {"op": "dispatch", "phase": "qa-execute", "cursor": "qa-execute"},
+        {
+          "op": "return",
+          "phase": "qa-execute",
+          "status": "FAIL",
+          "valid": true,
+          "report_on_disk": true,
+          "failures": [
+            "defect"
+          ],
+          "candidates": [
+            "defect"
+          ]
+        },
+        {"op": "persist_candidates", "count": 1},
+        {"op": "topology_write", "status": "executed"},
+        {"op": "memory"},
+        {"op": "memory_finalized"},
+        {"op": "report", "deferred": 0},
+        {"op": "offer", "via": "route-advisory", "asked": true},
+        {"op": "answer", "kind": "non_interactive"},
+        {"op": "record", "kind": "decline", "reason": "non_interactive"}
+      ]
+    },
+    {
+      "name": "invalid-contract-is-the-failure-stop-and-a-retry-reruns-execute",
+      "variant": "probe",
+      "just_go": false,
+      "expected": {
+        "phases": [
+          "qa-research",
+          "qa-plan",
+          "qa-preflight",
+          "qa-build",
+          "qa-execute"
+        ],
+        "candidates": 0,
+        "offers": 0,
+        "declined": false,
+        "failure_gate": "qa_executor_failed",
+        "rerun": false
+      },
+      "steps": [
+        {"op": "dispatch", "phase": "qa-research", "cursor": "qa-research"},
+        {"op": "dispatch", "phase": "qa-plan", "cursor": "qa-plan"},
+        {"op": "approval", "auto": false},
+        {"op": "dispatch", "phase": "qa-preflight", "cursor": "qa-preflight"},
+        {"op": "dispatch", "phase": "qa-build", "cursor": "qa-build"},
+        {"op": "seed_report", "before": "qa-execute"},
+        {
+          "op": "create_task",
+          "phase": "qa-execute",
+          "blocked_by": [
+            "qa-build"
+          ]
+        },
+        {"op": "dispatch", "phase": "qa-execute", "cursor": "qa-execute"},
+        {"op": "return", "phase": "qa-execute", "status": "PASS", "valid": false, "report_on_disk": false, "failures": [], "candidates": []},
+        {"op": "failure_gate", "gate": "qa_executor_failed"},
+        {"op": "retry"},
+        {"op": "dispatch", "phase": "qa-execute", "cursor": "qa-execute"},
+        {"op": "return", "phase": "qa-execute", "status": "PASS", "valid": true, "report_on_disk": true, "failures": [], "candidates": []},
+        {"op": "topology_write", "status": "executed"},
+        {"op": "memory"},
+        {"op": "memory_finalized"},
+        {"op": "report", "deferred": 0}
+      ]
+    },
+    {
+      "name": "unverified-debug-fix-starts-no-rerun",
+      "variant": "standard",
+      "just_go": false,
+      "expected": {
+        "phases": [
+          "qa-research",
+          "qa-plan",
+          "qa-plan-review",
+          "qa-preflight",
+          "qa-build",
+          "qa-review",
+          "qa-hunt",
+          "qa-execute"
+        ],
+        "candidates": 1,
+        "offers": 1,
+        "declined": false,
+        "failure_gate": null,
+        "rerun": false
+      },
+      "steps": [
+        {"op": "dispatch", "phase": "qa-research", "cursor": "qa-research"},
+        {"op": "dispatch", "phase": "qa-plan", "cursor": "qa-plan"},
+        {"op": "dispatch", "phase": "qa-plan-review", "cursor": "qa-plan-review"},
+        {"op": "approval", "auto": false},
+        {"op": "dispatch", "phase": "qa-preflight", "cursor": "qa-preflight"},
+        {"op": "dispatch", "phase": "qa-build", "cursor": "qa-build"},
+        {"op": "dispatch", "phase": "qa-review", "cursor": "qa-review"},
+        {"op": "dispatch", "phase": "qa-hunt", "cursor": "qa-hunt"},
+        {"op": "seed_report", "before": "qa-execute"},
+        {
+          "op": "create_task",
+          "phase": "qa-execute",
+          "blocked_by": [
+            "qa-review:spec",
+            "qa-review:standards",
+            "qa-hunt"
+          ]
+        },
+        {"op": "dispatch", "phase": "qa-execute", "cursor": "qa-execute"},
+        {
+          "op": "return",
+          "phase": "qa-execute",
+          "status": "FAIL",
+          "valid": true,
+          "report_on_disk": true,
+          "failures": [
+            "defect"
+          ],
+          "candidates": [
+            "defect"
+          ]
+        },
+        {"op": "persist_candidates", "count": 1},
+        {"op": "topology_write", "status": "executed"},
+        {"op": "memory"},
+        {"op": "memory_finalized"},
+        {"op": "report", "deferred": 0},
+        {"op": "offer", "via": "route-advisory", "asked": true},
+        {"op": "answer", "kind": "accept"},
+        {"op": "record", "kind": "accept", "reason": null},
+        {"op": "handoff", "target": "DEBUG", "input_kind": "bug-context", "accepted": true},
+        {"op": "debug_done", "memory_finalized": true, "fix_verified": false}
+      ]
+    }
+  ]
+}
