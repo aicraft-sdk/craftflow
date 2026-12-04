@@ -170,6 +170,11 @@ def parse_block_yaml_checked(text: str) -> tuple:
             problems.append(f"block scalar indicator {value.strip()!r} as the value of {key!r}: write the value on one line, quoted")
         target[key] = value
 
+    def note_raw(label: str, raw: str) -> None:
+        raw = raw.strip()
+        if raw.startswith("{") and raw != "{}":
+            problems.append(f"inline flow mapping as the value of {label!r}: write block-style YAML (one `key: value` per line), not `{{ k: v }}`")
+
     def top_container(indent: int) -> Any:
         while len(stack) > 1 and stack[-1][0] >= indent:
             stack.pop()
@@ -179,19 +184,26 @@ def parse_block_yaml_checked(text: str) -> tuple:
     i = 0
     while i < n:
         indent, content = lines[i]
-        started = started or (indent == 0 and content in ("verdict:", "rationale:"))
+        started = started or content in ("verdict:", "rationale:")
         container = top_container(indent)
 
         m = _LIST_ITEM_RE.match(content)
         if m:
             if isinstance(container, list):
                 item_content = m.group(1)
-                if ":" in item_content:
+                if _BLOCK_SCALAR_RE.match(item_content.strip()):
+                    problems.append(f"block scalar indicator {item_content.strip()!r} as a list item: write the item on one line, quoted")
+                    container.append(item_content)
+                elif item_content.strip().startswith("{") and item_content.strip() != "{}":
+                    note_raw("a list item", item_content)
+                    container.append(item_content)
+                elif ":" in item_content:
                     key, _, value = item_content.partition(":")
                     key = key.strip()
                     value = value.strip()
                     item_dict: dict = {}
                     if value:
+                        note_raw(key, value)
                         put(item_dict, key, _coerce_scalar(value))
                     container.append(item_dict)
                     stack.append((indent, item_dict))
@@ -223,10 +235,15 @@ def parse_block_yaml_checked(text: str) -> tuple:
                 put(container, key, child)
                 stack.append((indent, child))
             else:
+                note_raw(key, value)
                 put(container, key, _coerce_scalar(value))
+        elif started:
+            problems.append(f"unparseable line {content[:60]!r}: a `key: value` line inside a list (the key would be dropped)")
         i += 1
 
-    return root, problems if started else []
+    if ("verdict" in root or "rationale" in root) and not started:
+        problems.append("a verdict/rationale key never opened a block (`verdict:` alone on its line): the contract was not read")
+    return root, problems if started or problems else []
 
 
 def _type_matches(value: Any, expected: str) -> bool:
@@ -298,6 +315,11 @@ def validate_contract(parsed: dict, schema: dict) -> dict:
                 "reason": f"expected type {spec['type']!r}, got {type(value).__name__}",
             })
             continue
+
+        if isinstance(value, int) and not isinstance(value, bool):
+            for bound, below in (("minimum", True), ("maximum", False)):
+                if bound in spec and (value < spec[bound] if below else value > spec[bound]):
+                    violations.append({"field": field_name, "reason": f"value {value} is outside the {bound} {spec[bound]}"})
 
         if "enum" in spec and value not in spec["enum"]:
             violations.append({
