@@ -265,6 +265,7 @@ Excluded tests. `tests/fixtures/router_test_enumerate.py` flags a test when its 
 - Not listed: fx::test_rule_inventory_sbc.py::test_case22_malformed_section_fails_loudly — drives the signed-behavior-change rows with synthetic corpora only (router-looking paths are dictionary keys); the live router is not read.
 - Not listed: fx::test_rule_inventory_sbc.py::test_case23_adr_status_is_read_from_the_front_matter_only — drives the signed-behavior-change rows with synthetic corpora only (router-looking paths are dictionary keys); the live router is not read.
 - Not listed: fx::test_craftflow_profile_context.py::test_skill_documents_subcommands_cursor_exclude_redaction_wiki — reads only the profile skill's own SKILL.md and references; no router file is read.
+- Not listed: fx::test_craftflow_install_fixes.py::test_install_cursor_copies_rules_from_local_checkout — compares the installed Cursor rule files byte for byte with rules/*.mdc; no router prose is asserted.
 - Not listed: fx::test_router_readset.py::test_harvest_workflows_follow_the_map — reads the read map and the measurer's CLI exit codes and variant lists; no router prose is asserted.
 
 
