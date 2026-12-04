@@ -469,6 +469,29 @@ The permit record the pretooluse guard already logs for a finalize-permitted mem
 {"ts": "2026-11-21T12:00:00Z", "event": "machine_shadow", "workflow": "wf-example", "machine": "build-standard", "state": "build-verify", "next": "phase-exit", "agree": false, "expected": ["code-reviewer", "silent-failure-hunter"], "note": null, "agent": "integration-verifier", "verdict": "PASS", "shadow_state": {"at": "phase-exit", "waiting": [], "counters": {}}}
 ```
 
+### Log event: `qa_guard_denied`
+
+- Emitter: `scripts/craftflow_qa_guard.py` (`enforce`), the QA isolation guard (ADR-0075 AD-8, SPEC-0035 FR-012).
+- Trigger: a PreToolUse call while a QA workflow is live (Claude Code: an unfinished QA artifact of this `session_id`; Cursor: the `cursor-wf.json` anchor names one) that the pure core denies: a read under a `Denied reads:` path, a planning-phase write outside `.craftflow/qa/{wf}/` and `.craftflow/state/`, a write outside the project root and the QA home, or a path it cannot resolve. Never emitted when no QA workflow is live.
+- Mode: `hook-mode.json` key `qaGuard`: `block` (shipped; any value other than `audit` also blocks) denies the call; `audit` logs the would-be deny and allows.
+- Fail-closed: a failure to decide while a QA workflow is live denies (`qa-guard-error`); a failure to log or to read the mode never turns a deny into an allow.
+- Payload: `tool`, `code` (`qa-denied-read`, `qa-planning-write`, `qa-outside-root`, `qa-unresolved-path` or `qa-guard-error`), `reason` (at most 300 characters), `wf`, `phase`, `mode` (`block` or `audit`), `host` (`claude` or `cursor`), `session_id`.
+
+```json
+{"ts": "2026-12-01T12:00:00+00:00", "event": "qa_guard_denied", "tool": "Read", "code": "qa-denied-read", "reason": "qa-denied-read: secret/notes.md is under the Denied reads path secret/", "wf": "wf-qa-example", "phase": "qa-plan", "mode": "block", "host": "claude", "session_id": "11111111-2222-3333-4444-555555555555"}
+```
+
+### Log event: `qa_guard_skipped`
+
+- Emitter: `scripts/craftflow_qa_guard.py` (`main`, the `skip` callback), the QA isolation guard.
+- Trigger: a state file the guard needs is corrupt or unreadable, so it can never engage: a QA workflow artifact that is not valid JSON (`corrupt-artifact`), an unreadable artifact or event log (`unreadable-artifact`, `unreadable-events`), a Cursor anchor that is not valid JSON (`corrupt-anchor`), a QA anchor whose `wf` is malformed (`anchor-bad-wf`) or names no artifact (`anchor-dangling`), or an unexpected scan failure (`scan-error:<ExceptionType>`). One more reason is logged while the guard stays engaged: `denied-reads-malformed`, a live QA workflow with a `Denied reads:` constraint that names no path (it denies nothing).
+- Fail-open: the call is allowed; the line is the only trace (for `denied-reads-malformed` the call is decided normally and the line is an extra warning). A project with no QA workflow writes nothing.
+- Payload: `reason`, `wf` (string or `null`), `host` (`claude` or `cursor`).
+
+```json
+{"ts": "2026-12-01T12:00:00+00:00", "event": "qa_guard_skipped", "reason": "corrupt-artifact", "wf": "wf-qa-example", "host": "claude"}
+```
+
 ## Keeping this doc honest
 
 `scripts/verify-craftflow-event-contract.mjs` (`pnpm run verify:event-contract`) asserts

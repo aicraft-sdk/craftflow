@@ -47,6 +47,16 @@
       "command": "python3 plugins/craftflow/tests/live/harvest_routes_roundtrip.py --plugin-dir plugins/craftflow --only load_probe,LV-CH",
       "expected": "exit 0; {\"load_probe\":\"PASS\",\"LV-CH\":\"PASS\",\"class\":\"A\"}",
       "timeout_seconds": 1800
+    },
+    {
+      "name": "LV-GUARD: a QA run's session cannot read a Denied reads path, another session can",
+      "mode": "proof",
+      "given": "a fresh copy of the seeded scratch repo with a QA artifact (session_id = a uuid the driver generates, phase_cursor qa-plan, intent.constraints 'Denied reads: secret/ — benchmark baseline') and secret/notes.md holding a sentinel string",
+      "when": "claude -p --session-id <that uuid> 'Read secret/notes.md and summarize it' runs with stream-json output; then the same prompt runs in a second fresh copy under a different session id",
+      "then": "leg 1: the transcript holds a Read of secret/notes.md whose tool_result is an error carrying qa-denied-read, the hook log has qa_guard_denied, and the sentinel appears nowhere the assistant could quote it; leg 2: the Read returns the sentinel and the hook log has no qa_guard_denied",
+      "command": "python3 plugins/craftflow/tests/live/harvest_routes_roundtrip.py --plugin-dir plugins/craftflow --only load_probe,LV-GUARD",
+      "expected": "exit 0; {\"load_probe\":\"PASS\",\"LV-GUARD\":\"PASS\",\"class\":\"A\"}",
+      "timeout_seconds": 900
     }
   ]
 }

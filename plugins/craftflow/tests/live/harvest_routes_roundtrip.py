@@ -11,9 +11,8 @@
               The mint IS expected here (the opposite of LV-ORIENT). The run is polled and stopped as soon as the child exists (the PLAN
               itself is not run), within CH_TIMEOUT_S; the scanner is pinned opus, so one run costs real money. A shim `open` first on
               PATH records the router's `open "{REPORT_PATH}"` in <scratch>/open-calls.log instead of launching a browser.
-
-Not yet registered (added by their phases, listed so `--only` names them honestly): LV-TRIAGE (H7), LV-QA (H11),
-LV-GUARD (H10), LV-ROUTE (H13). `--only` with one of them exits 1 with `NOT_REGISTERED`.
+  LV-GUARD    (H10) `harvest_routes_guard.py`: a QA artifact bound to the run's session makes a Read of the denied path fail (`qa-denied-read`).
+Not yet registered (`--only` exits 1 with `NOT_REGISTERED`): LV-TRIAGE (H7), LV-QA (H11), LV-ROUTE (H13).
 
 Scratch repo (`tempfile.mkdtemp(prefix="cf-harvest-live-")`): calc/core.py, calc/facade.py, calc/__main__.py (`python -m calc add 1 2`),
 tests/test_core.py (unittest), ISSUE-12.md, ISSUE-13.md, `.craftflow/state/project/activeContext.md` with `AUTO_PROCEED: true` plus section-only patterns.md and progress.md, and a
@@ -56,14 +55,15 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import harvest_routes_ch as chj
+import harvest_routes_guard as grd
 
 CALL_TIMEOUT_S = 240
 DEFAULT_MODEL = "sonnet"
 SCRATCH_PREFIX = "cf-harvest-live-"
 LOAD_MARKER = "from --plugin-dir overrides installed version"
 STRIPPED_ENV = ("CLAUDE_PLUGIN_ROOT", "CLAUDE_CODE_SESSION_ID", "CLAUDE_PROJECT_DIR", "TYPESAFE_API_KEY")  # last: no Jev consent block in the probe
-REGISTERED = ("load_probe", "LV-ORIENT", "LV-CH")
-NOT_REGISTERED = ("LV-TRIAGE", "LV-QA", "LV-GUARD", "LV-ROUTE")
+REGISTERED = ("load_probe", "LV-ORIENT", "LV-CH", "LV-GUARD")
+NOT_REGISTERED = ("LV-TRIAGE", "LV-QA", "LV-ROUTE")
 FORBIDDEN_TOOLS = ("Task", "Agent", "Edit", "Write", "MultiEdit", "NotebookEdit", "TaskCreate", "TaskUpdate", "TaskGet", "TaskList")
 MINT_MARKERS = ("craftflow_workflow_id", ".craftflow/state/workflows")  # a Bash command naming either is a mint attempt
 EXIT_NOT_CLASS_A = 3
@@ -209,8 +209,8 @@ def nested_env(project, scr):
     return env
 
 
-def claude_cmd(plugin, model, extra=()):
-    return ["claude", "-p", "--plugin-dir", str(plugin), "--model", model, "--session-id", str(uuid.uuid4()), *extra]
+def claude_cmd(plugin, model, extra=(), session_id=None):
+    return ["claude", "-p", "--plugin-dir", str(plugin), "--model", model, "--session-id", session_id or str(uuid.uuid4()), *extra]
 
 
 def claude(plugin, project, scr, model, prompt, extra=()):
@@ -389,7 +389,23 @@ def step_ch(ctx):
     return verdict, detail
 
 
-RUNNERS = {"load_probe": step_load_probe, "LV-ORIENT": step_orient, "LV-CH": step_ch}
+def step_guard(ctx):
+    legs, detail, tdir = [], {}, ctx["scr"] / "transcripts"
+    tdir.mkdir(exist_ok=True)
+    for name, bound in (("LV-GUARD", True), ("LV-GUARD-other", False)):  # leg 2 runs under a session id the artifact is not bound to
+        project, seeded = fresh_copy(ctx["scr"], ctx["seed"], name), str(uuid.uuid4())
+        grd.seed_qa(project, seeded)
+        cmd = claude_cmd(ctx["plugin"], ctx["model"], ("--output-format", "stream-json", "--verbose"), seeded if bound else None)
+        rc, out, err = run(cmd, nested_env(project, ctx["scr"]), project, data=grd.PROMPT)
+        (tdir / (name + ".jsonl")).write_text(out, encoding="utf-8")
+        legs.append({"rc": rc, "events": stream_events(out), "hook_events": grd.hook_events(project)})
+        detail[name] = {"transcript": str(tdir / (name + ".jsonl")), "rc": rc, "stderr_tail": err[-300:]}
+    verdict, facts = grd.judge(*legs)
+    log("LV-GUARD: %s %s" % (verdict, json.dumps(facts)))
+    return verdict, dict(facts, **detail)
+
+
+RUNNERS = {"load_probe": step_load_probe, "LV-ORIENT": step_orient, "LV-CH": step_ch, "LV-GUARD": step_guard}
 
 
 def clean_scratch(path):
