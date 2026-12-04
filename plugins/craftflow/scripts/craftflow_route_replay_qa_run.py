@@ -9,12 +9,15 @@ automatic QA re-run). The checks read the LIVE stage files `qa-execute.md` and `
   execute        the report template is copied right before the execute task (never at plan time); the task is blocked on every review
                  and hunt task (standard) or on the build (probe); an invalid contract or a PASS with no report on disk is the
                  `qa_executor_failed` gate (retry | end); a valid FAIL or BLOCKED return is a result, never a failure gate.
-  handoff        candidates are `defect` only and are persisted before the memory task; topology is written (or skipped) before memory;
-                 a defect gives exactly one offer, asked even under JUST_GO; a missing-input failure gives none; a decline (user or
-                 non-interactive) is never re-offered; an accepted offer mints a DEBUG child with the bug context.
+  handoff        candidates are `defect` only and are persisted before the memory task, only from a valid return, merged by
+                 (phase, scenario, repro_command) across the preflight and executor returns (a re-dispatch repeating a key adds nothing);
+                 topology is written (or skipped) before memory; a defect gives exactly one offer, asked even under JUST_GO; a
+                 missing-input failure gives none; a decline (user or non-interactive) is never re-offered; an accepted offer mints a
+                 DEBUG child with the bug context, once: the parent log must not already carry `handoff_started` for the target.
   re-run         a verified fix (`memory_finalized` and a passing proof) starts the QA re-run automatically with one announce line,
                  `--source-qa-wf`, the inherited `Denied reads:` and phase `re-qa-execute`; the child reads `qa-bug-handoff.md`
-                 and then `qa-execute.md`; an unverified fix starts none.
+                 and then `qa-execute.md`; an unverified fix starts none; the mint is skipped when the parent log already carries
+                 `handoff_started` for target QA with that source.
 """
 from __future__ import annotations
 
@@ -37,6 +40,9 @@ QA_PHASES = ("qa", "qa-research", "qa-plan", "qa-plan-review", "qa-re-plan", "qa
              "re-qa-build", "qa-review", "qa-hunt", "qa-execute", "re-qa-execute")
 NONINTERACTIVE = ("A non-interactive host", "sources question records no ticket", "repo-set confirmation takes the measured set",
                   "where the tests live is not asked", "still asks all three")
+HALT_RULE = "On a non-interactive host the halting gates end the run"
+HALTING_GATES = ("qa_preflight_human_prerequisites", "qa_source_contradiction", "qa_rebuild_cap", "qa_preflight_blocked_cap", "qa_executor_failed")
+RESEARCH_ASSUMES = ("ask nothing: state the assumption that no ticket is known", "ask nothing: state the assumption that nothing is quarantined")
 DORMANT = ("(pending", "; pending", "Not yet available", "not yet available")
 FILE_CAP = 18_500
 STUB_MARKS = ("(pending)", "Not yet used")
@@ -60,7 +66,9 @@ DOC_PINS = (
     (EXECUTE, "before the Memory Update"), (EXECUTE, "`deferred_findings`"), (EXECUTE, "`proof_status`"),
     (HANDOFF, "### QA bug candidates"), (HANDOFF, "### QA DEBUG offer"), (HANDOFF, "### QA Bug Context scaffold"),
     (HANDOFF, "### QA anti-anchoring"), (HANDOFF, "### QA re-run"), (HANDOFF, "`qa.bug_candidates`"), (HANDOFF, "`bug_candidates_recorded`"),
-    (HANDOFF, "Persist first"), (HANDOFF, "`defect`"), (HANDOFF, "asked once"), (HANDOFF, "still asked"),
+    (HANDOFF, "Persist after validation"), (HANDOFF, "Merge key"), (HANDOFF, "`handoff_started`"), (EXECUTE, "`handoff_started`"),
+    (EXECUTE, "status --porcelain"), (EXECUTE, "`LEAKED_RESOURCES`"), (EXECUTE, "`TEARDOWN_EVIDENCE`"), (EXECUTE, "human-bounded"),
+    (EXECUTE, "--workflow-uuid"), (HANDOFF, "`defect`"), (HANDOFF, "asked once"), (HANDOFF, "still asked"),
     (HANDOFF, "--record-decline --reason non_interactive"), (HANDOFF, "never re-offered"), (HANDOFF, "`## QA Bug Context`"),
     (HANDOFF, "Pre-built repro loop (VERIFY BEFORE TRUSTING)"), (HANDOFF, "Boundary observations"), (HANDOFF, "Variants exercised"),
     (HANDOFF, "Evidence (verbatim)"), (HANDOFF, "QA's suspicion (HINT ONLY"), (HANDOFF, "`suspicion_basis`"), (HANDOFF, "--input-kind bug-context"),
@@ -76,10 +84,12 @@ STEP_KEYS: Dict[str, Dict[str, Tuple[type, ...]]] = {
     "create_task": {"phase": STR, "blocked_by": LIST},
     "return": {"phase": STR, "status": STR, "valid": BOOL, "report_on_disk": BOOL, "failures": LIST, "candidates": LIST},
     "failure_gate": {"gate": STR}, "retry": {}, "end": {}, "persist_candidates": {"count": INT}, "topology_write": {"status": STR},
+    "preflight_return": {"valid": BOOL, "keys": LIST},
     "memory": {}, "memory_finalized": {}, "report": {"deferred": INT}, "offer": {"via": STR, "asked": BOOL},
-    "answer": {"kind": STR}, "record": {"kind": STR, "reason": NSTR}, "handoff": {"target": STR, "input_kind": STR, "accepted": BOOL},
+    "answer": {"kind": STR}, "record": {"kind": STR, "reason": NSTR}, "handoff": {"target": STR, "input_kind": STR, "accepted": BOOL, "parent_started": BOOL},
     "debug_done": {"memory_finalized": BOOL, "fix_verified": BOOL},
-    "rerun": {"target": STR, "source_qa_wf": BOOL, "auto": BOOL, "announce": INT, "denied_reads": BOOL, "phase": STR, "reads": LIST},
+    "rerun": {"target": STR, "source_qa_wf": BOOL, "auto": BOOL, "announce": INT, "denied_reads": BOOL, "phase": STR, "reads": LIST,
+              "parent_started": BOOL},
 }
 EXPECTED_KEYS = ("phases", "candidates", "offers", "declined", "failure_gate", "rerun")
 
@@ -103,6 +113,11 @@ def section(text: str, heading: str) -> str:
     return text[start:end if end > 0 else len(text)]
 
 
+def halt_rule_text(route: str) -> str:
+    """The halting-gate bullet of `### QA gates and JUST_GO` ('' when absent)."""
+    return next((line for line in section(route, "### QA gates and JUST_GO").splitlines() if HALT_RULE in line), "")
+
+
 def wiring_problems(read: Callable[[str], str]) -> List[str]:
     """The QA route is live: no dormant text, the route headings, the stage order, the dispatcher row and the two one-liners."""
     out: List[str] = []
@@ -118,6 +133,11 @@ def wiring_problems(read: Callable[[str], str]) -> List[str]:
             if f"`{c}`" not in section(route, "### QA failure vocabulary")]
     gates = section(route, "### QA gates and JUST_GO")
     out += [f"{ROUTE_QA} `### QA gates and JUST_GO` lacks the non-interactive rule text {t!r}" for t in NONINTERACTIVE if t not in gates]
+    rule = halt_rule_text(route)
+    if not rule or any(g not in rule for g in HALTING_GATES):
+        out.append(f"{ROUTE_QA} `### QA gates and JUST_GO` lacks the halting-gate rule ({HALT_RULE!r}) naming {list(HALTING_GATES)}")
+    research = read(REFS + "qa-research.md")
+    out += [f"{REFS}qa-research.md lacks the non-interactive disposition {t!r}" for t in RESEARCH_ASSUMES if t not in research]
     graph = section(flow, "### QA task graph")
     order =[n for n in STAGE_FILES if f"references/{n}" in graph]
     if order != list(STAGE_FILES):
@@ -188,6 +208,8 @@ class Run:
         self.gate_open = self.retry_ok = False
         self.persisted = self.topology = self.memory = self.finalized = self.reported = False
         self.candidates = 0
+        self.merged: set = set()  # merge keys (phase|scenario|repro_command) of the candidates from valid returns
+        self.returns = 0
         self.offers = 0
         self.asked = False
         self.answer: Optional[str] = None
@@ -250,7 +272,20 @@ class Run:
             self.bad(i, "a valid contract carries defect candidates only: missing-input and wrong-guess are counted, never candidates")
         if s["valid"] and s["candidates"] and "defect" not in s["failures"]:
             self.bad(i, "a defect candidate needs a failing scenario of class defect")
+        keys = s.get("keys", [f"{s['phase']}#{self.returns}#{n}" for n in range(len(s["candidates"]))])
+        if not isinstance(keys, list) or len(keys) != len(s["candidates"]) or not all(isinstance(k, str) for k in keys):
+            self.bad(i, "`keys` is one (phase|scenario|repro_command) merge key per candidate")
+            keys = []
+        self.returns += 1
+        if s["valid"]:
+            self.merged.update(keys)  # an invalid return persists nothing: its candidates are not trusted
         self.gate_open = not s["valid"]
+
+    def op_preflight_return(self, i: int, s: Dict[str, Any]) -> None:
+        if "qa-preflight" not in self.dispatched:
+            self.bad(i, "a qa-preflight return without its dispatch")
+        if s["valid"]:
+            self.merged.update(s["keys"])
 
     def op_failure_gate(self, i: int, s: Dict[str, Any]) -> None:
         if self.last is None or self.last["valid"]:
@@ -270,9 +305,9 @@ class Run:
         self.gate_open, self.ended = False, True
 
     def op_persist_candidates(self, i: int, s: Dict[str, Any]) -> None:
-        want = len(self.last["candidates"]) if self.last and self.last["valid"] else None
+        want = len(self.merged) if self.last and self.last["valid"] else None
         if want is None or s["count"] != want or self.memory:
-            self.bad(i, f"candidates are persisted verbatim ({want}) after a valid return and before the memory task")
+            self.bad(i, f"the merged candidates ({want}, one per (phase, scenario, repro_command)) are persisted after a valid return and before the memory task")
         self.persisted, self.candidates = True, s["count"]
 
     def op_topology_write(self, i: int, s: Dict[str, Any]) -> None:
@@ -285,7 +320,7 @@ class Run:
             self.bad(i, "no memory task while a failure stop is open or before a valid return")
         if not self.topology:
             self.bad(i, "the topology write precedes the memory task")
-        if self.last and self.last["candidates"] and not self.persisted:
+        if self.merged and not self.persisted:
             self.bad(i, "bug candidates are persisted before the memory task")
         self.memory = True
 
@@ -324,6 +359,8 @@ class Run:
     def op_handoff(self, i: int, s: Dict[str, Any]) -> None:
         if self.recorded != "accept" or not s["accepted"] or s["target"] != "DEBUG" or s["input_kind"] != "bug-context":
             self.bad(i, "a DEBUG child is minted only after a recorded accept, with the bug context as its input")
+        if s["parent_started"] or self.handed:
+            self.bad(i, "the mint is idempotent: the parent log already carries handoff_started for this target")
         self.handed = True
 
     def op_debug_done(self, i: int, s: Dict[str, Any]) -> None:
@@ -340,6 +377,8 @@ class Run:
             self.bad(i, "the re-run inherits the source workflow's Denied reads: entries")
         if s["reads"] != RERUN_READS:
             self.bad(i, f"the re-run child reads {RERUN_READS} in that order, got {s['reads']}")
+        if s["parent_started"]:
+            self.bad(i, "the re-run mint is idempotent: the parent log already carries handoff_started for target QA with this source")
         if self.rerun:
             self.bad(i, "one re-run per verified fix")
         self.rerun = True

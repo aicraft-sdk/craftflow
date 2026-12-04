@@ -48,6 +48,7 @@ Only `defect` is a bug candidate. `missing-input` and `wrong-guess` are classifi
 - `qa_test_plan_approval` is automatic under JUST_GO (`auto: just_go`); the plan is still shown on screen.
 - Never automatic, in normal or JUST_GO mode: `qa_grant_needed`, `qa_preflight_human_prerequisites`, `qa_source_contradiction`, `qa_rebuild_cap`, `qa_preflight_blocked_cap`, and the DEBUG offer.
 - Each gate sets `pending_gate`, raises one question and halts. No Memory Update runs while one is pending.
+- **On a non-interactive host the halting gates end the run:** at `qa_preflight_human_prerequisites`, `qa_source_contradiction`, `qa_rebuild_cap`, `qa_preflight_blocked_cap` and `qa_executor_failed` ask nothing: take the end answer (`route-advisory.md`), record it, run terminal memory and stop with the reason on screen.
 - **A non-interactive host** (the three triggers of `route-advisory.md` `### Asking about a write handoff`) asks nothing before the first gate that needs a person: the sources question records no ticket and falls to detection, the repo-set confirmation takes the measured set, and where the tests live is not asked (QA writes only under `.craftflow/qa/`; committed tests are a BUILD handoff). State each assumption on screen; a question typed as prose ends a `claude -p` run, so none is asked. An interactive host, JUST_GO included, still asks all three.
 
 ### QA phases

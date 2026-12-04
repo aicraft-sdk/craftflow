@@ -2,9 +2,11 @@
 
 QA is advisory about product defects: it offers DEBUG and never starts it. The only class that may be a candidate is `defect`; `missing-input` and `wrong-guess` failures are classified, counted and reported, and never emitted as `BUG_CANDIDATES`, so the offer below never asks to "debug" an environment variable. The vocabulary is declared in `_shared/route-qa.md`.
 
-**Persist first.** On every `qa-executor` return write `BUG_CANDIDATES` verbatim to the workflow artifact at `qa.bug_candidates` and append `bug_candidates_recorded`, before any offer: the user may decline now and want the bugs tomorrow, and a candidate that existed only in conversation is lost at compaction.
+**Persist after validation.** Only after a `qa-executor` return passes the validator of `qa-execute.md` write its `BUG_CANDIDATES` to the workflow artifact at `qa.bug_candidates` and append `bug_candidates_recorded`, before any offer: the user may decline now and want the bugs tomorrow, and a candidate that existed only in conversation is lost at compaction. An invalid return persists nothing: its candidates are not trusted, and the retry returns them again.
 
-**Merge preflight's candidates too.** On a `qa-preflight` return append its `BUG_CANDIDATES` to `qa.bug_candidates` with the same event and the same ordering. A preflight BLOCK is terminal for that run, so the executor is never dispatched, and the DEBUG offer is then the only path for a defect found at T1 to T4. Left unmerged, the cheapest phase's real finding is the one the route would drop.
+**Merge key.** A candidate is identified by (phase, `scenario`, `repro_command`), `phase` being the returning phase. Merge by that key: a new key appends, a repeated key (a retry or re-dispatch returning the same candidate) replaces the stored entry, so the list never doubles.
+
+**Merge preflight's candidates too.** On a valid `qa-preflight` return merge its `BUG_CANDIDATES` by the same key, with the same event and the same ordering. A preflight BLOCK is terminal for that run, so the executor is never dispatched, and the DEBUG offer is then the only path for a defect found at T1 to T4. Left unmerged, the cheapest phase's real finding is the one the route would drop.
 
 ### QA DEBUG offer
 
@@ -75,7 +77,7 @@ When the QA-seeded DEBUG child's log has `memory_finalized` and its artifact has
 python3 {plugin_root}/scripts/craftflow_workflow_handoff.py --project {PROJECT_ROOT} --parent {debug_wf} --target QA --source-qa-wf {qa_wf} --source-route DEBUG
 ```
 
-An unverified fix mints nothing, and one verified fix mints one re-run. Adopt the child as `route-advisory.md` says; it is a fresh QA workflow whose `source_wf` is the ORIGINAL QA workflow (the original ended with `memory_finalized` and is never reopened). The CLI copies the source's `Denied reads:` entries and `qa.negotiation` into it, so the executor runs under the same quarantine and grants.
+An unverified fix mints nothing, and one verified fix mints one re-run: read the parent's log first and mint nothing when it already carries `handoff_started` with target QA and this `source_qa_wf`. The same guard applies to the DEBUG mint above (`handoff_started` for target DEBUG). Adopt the child as `route-advisory.md` says; it is a fresh QA workflow whose `source_wf` is the ORIGINAL QA workflow (the original ended with `memory_finalized` and is never reopened). The CLI copies the source's `Denied reads:` entries and `qa.negotiation` into it, so the executor runs under the same quarantine and grants.
 
 The child reads `references/qa-bug-handoff.md` and then `references/qa-execute.md`, sets `phase_cursor` to `re-qa-execute`, seeds its own report from the template and dispatches:
 

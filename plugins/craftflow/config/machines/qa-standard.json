@@ -12,6 +12,18 @@
     "preflight": {
       "cap": "policy:qa_preflight_redispatch_max",
       "on_cap": "qa-preflight-blocked-cap"
+    },
+    "grant_research": {
+      "cap": "policy:qa_preflight_redispatch_max",
+      "on_cap": "qa-grant-cap-research"
+    },
+    "grant_build": {
+      "cap": "policy:qa_preflight_redispatch_max",
+      "on_cap": "qa-grant-cap-build"
+    },
+    "grant_execute": {
+      "cap": "policy:qa_preflight_redispatch_max",
+      "on_cap": "qa-grant-cap-execute"
     }
   },
   "states": {
@@ -20,7 +32,7 @@
       "agent": "qa-researcher",
       "on": {
         "DONE": "qa-plan",
-        "GRANT_NEEDED": "qa-grant-research",
+        "GRANT_NEEDED": {"target": "qa-grant-research", "inc": "grant_research"},
         "CONTRADICTION": "qa-source-contradiction"
       }
     },
@@ -87,7 +99,7 @@
       "agent": "qa-harness-builder",
       "on": {
         "BUILT": "qa-review",
-        "GRANT_NEEDED": "qa-grant-build",
+        "GRANT_NEEDED": {"target": "qa-grant-build", "inc": "grant_build"},
         "BLOCKED": "qa-human-checkpoint"
       }
     },
@@ -124,9 +136,34 @@
         "PASS": "memory-finalize",
         "FAIL": "memory-finalize",
         "BLOCKED": "memory-finalize",
-        "GRANT_NEEDED": "qa-grant-execute",
-        "HARNESS_ISSUES": {"target": "qa-build", "inc": "rebuild"}
+        "GRANT_NEEDED": {"target": "qa-grant-execute", "inc": "grant_execute"},
+        "HARNESS_ISSUES": {"target": "qa-build", "inc": "rebuild"},
+        "INVALID": "qa-executor-failed"
       }
+    },
+    "qa-executor-failed": {
+      "type": "gate",
+      "gate": "qa_executor_failed",
+      "actions": [],
+      "on": {"RETRY": "qa-execute", "END": "memory-finalize"}
+    },
+    "qa-grant-cap-research": {
+      "type": "gate",
+      "gate": "human_checkpoint",
+      "actions": [],
+      "on": {"USER_REPLY": "qa-research", "ABORT": "memory-finalize"}
+    },
+    "qa-grant-cap-build": {
+      "type": "gate",
+      "gate": "human_checkpoint",
+      "actions": [],
+      "on": {"USER_REPLY": "qa-build", "ABORT": "memory-finalize"}
+    },
+    "qa-grant-cap-execute": {
+      "type": "gate",
+      "gate": "human_checkpoint",
+      "actions": [],
+      "on": {"USER_REPLY": "qa-execute", "ABORT": "memory-finalize"}
     },
     "qa-grant-execute": {
       "type": "gate",

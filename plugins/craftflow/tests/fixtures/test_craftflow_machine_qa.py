@@ -12,6 +12,7 @@ from __future__ import annotations
 import copy
 import importlib
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -47,6 +48,11 @@ def load(name: str) -> Dict[str, Any]:
     return json.loads((PLUGIN / "config" / "machines" / f"{name}.json").read_text(encoding="utf-8"))
 
 
+def cap_numbers(text: str) -> List[int]:
+    """The integers written as a cap in prose: `Cap: 2 ...`, `Cap 2 rounds`, `cap of 2`."""
+    return [int(n) for n in re.findall(r"\b(?:[Cc]ap:? |cap of )(\d+)\b", text)]
+
+
 def states_of(machine: Dict[str, Any]) -> List[str]:
     return list(machine["states"])
 
@@ -64,6 +70,46 @@ def main() -> int:
               and counters["preflight"] == {"cap": "policy:qa_preflight_redispatch_max", "on_cap": "qa-preflight-blocked-cap"}, str(counters))
         check(f"{name} has no state shaped like a write agent",
               all(s.get("agent") not in ("component-builder", "bug-investigator") for s in machine["states"].values()), "")
+    # M6/M7: an invalid executor return and the grant re-dispatches are modelled; the first is human-bounded, the second capped
+    for name, machine in (("qa-standard", standard), ("qa-probe", probe)):
+        check(f"{name}: an invalid executor return goes to the qa_executor_failed gate, whose answers are retry and end",
+              machine["states"]["qa-execute"]["on"].get("INVALID") == "qa-executor-failed"
+              and machine["states"].get("qa-executor-failed") == {"type": "gate", "gate": "qa_executor_failed", "actions": [],
+                                                                  "on": {"RETRY": "qa-execute", "END": "memory-finalize"}},
+              str(machine["states"].get("qa-executor-failed")))
+        check(f"{name}: the executor-failed gate is a known gate", "qa_executor_failed" in m.KNOWN_GATES, "")
+        for phase in ("research", "build", "execute"):
+            counter = machine["counters"].get(f"grant_{phase}")
+            check(f"{name}: grant re-dispatches of {phase} are capped by the existing preflight cap, then a human_checkpoint",
+                  counter == {"cap": "policy:qa_preflight_redispatch_max", "on_cap": f"qa-grant-cap-{phase}"}
+                  and machine["states"].get(f"qa-grant-cap-{phase}", {}).get("gate") == "human_checkpoint", str(counter))
+        grants = m.simulate(machine, ["GRANT_NEEDED", "USER_REPLY"] * 2 + ["GRANT_NEEDED"], SHIPPED)
+        check(f"{name}: the third research grant request stops at qa-grant-cap-research",
+              grants[-1]["state"] == "qa-grant-cap-research" and grants[-1]["counters"] == {"grant_research": 2}, str(grants[-1]))
+        to_execute = ["DONE", "DONE", "APPROVE", "READY", "BUILT"] if name == "qa-probe" else ["DONE", "DONE", "PASS", "APPROVE", "READY", "BUILT", "CLEAN"]
+        failed = m.simulate(machine, to_execute + ["INVALID", "RETRY", "INVALID", "END"], SHIPPED)
+        check(f"{name}: invalid, retry, invalid, end walks execute -> gate -> execute -> gate -> memory with no counter",
+              [t["state"] for t in failed][-4:] == ["qa-executor-failed", "qa-execute", "qa-executor-failed", "memory-finalize"]
+              and failed[-1]["counters"] == {}, str([t["state"] for t in failed]))
+    # L1: a capped edge whose cap cannot be resolved is an error, never an uncapped loop
+    unresolved = copy.deepcopy(standard)
+    unresolved["counters"]["rebuild"]["cap"] = "policy:qa_no_such_key"
+    try:
+        m.next_state(unresolved, "qa-review", "FINDINGS", {}, SHIPPED)
+        raised = "no error"
+    except m.MachineError as exc:
+        raised = "MachineError" if "qa_no_such_key" in str(exc) else str(exc)
+    check("L1: next_state raises MachineError when a counter's policy cap resolves to None", raised == "MachineError", raised)
+    nonint = copy.deepcopy(standard)
+    try:
+        m.next_state(nonint, "qa-review", "FINDINGS", {}, dict(SHIPPED, qa_rebuild_rounds_max="2"))
+        raised = "no error"
+    except m.MachineError:
+        raised = "MachineError"
+    check("L1: a non-integer policy cap raises MachineError too", raised == "MachineError", raised)
+    build = load("build-standard")
+    check("L1: a plan:phases counter (resolved at run time) is still walkable",
+          m.next_state(build, "phase-exit", "MORE_PHASES", {}, SHIPPED)[2] == {"phases": 1}, "")
     check("the standard graph has the plan-review states and the review state", {"qa-plan-review", "qa-re-plan", "qa-plan-review-2", "qa-review"} <= set(states_of(standard)), "")
     check("the probe graph has none of the plan-review, review or hunt states",
           not ({"qa-plan-review", "qa-re-plan", "qa-plan-review-2", "qa-review"} & set(states_of(probe))), str(states_of(probe)))
@@ -151,6 +197,17 @@ def main() -> int:
     check("--validate exits 0", valid.returncode == 0, valid.stdout + valid.stderr)
     cli = subprocess.run([sys.executable, str(SCRIPTS / "craftflow_machine.py"), "validate"], capture_output=True, text=True)
     check("the machine CLI validates every shipped machine", cli.returncode == 0, cli.stdout + cli.stderr)
+
+    # L2: the cap numbers the prose states are the policy defaults (a raised or lowered key must move the prose with it)
+    refs = PLUGIN / "skills" / "craftflow-router" / "references"
+    prose = {"qa-preflight-and-grants.md": "qa_preflight_redispatch_max", "qa-build-and-review.md": "qa_rebuild_rounds_max",
+             "qa-execute.md": "qa_preflight_redispatch_max"}
+    for name, key in prose.items():
+        text = (refs / name).read_text(encoding="utf-8")
+        found = cap_numbers(text)
+        check(f"L2: every cap number in {name} equals the default of {key}", found != [] and set(found) == {pol.DEFAULTS[key]}, f"{found} vs {pol.DEFAULTS[key]}")
+        drifted = text.replace("Cap: 2", "Cap: 3").replace("Cap 2", "Cap 3").replace("cap of 2", "cap of 3")
+        check(f"L2 control: a prose cap of 3 in {name} is not the default", set(cap_numbers(drifted)) != {pol.DEFAULTS[key]}, "")
 
     print(f"\n{_passes} passed, {len(_errors)} failed")
     for err in _errors:

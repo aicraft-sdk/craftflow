@@ -43,7 +43,7 @@ Resolve the available input sources and record `qa_sources`, each `available` or
 
 **The order is fixed: ask, detect, show, confirm.**
 
-1. **Ask** the user which ticket, spec or epic this effort belongs to. One question beats an hour of wrong inference.
+1. **Ask** the user which ticket, spec or epic this effort belongs to. One question beats an hour of wrong inference. On a non-interactive host (`_shared/route-qa.md` `### QA gates and JUST_GO`) ask nothing: state the assumption that no ticket is known and go to detect.
 2. If they do not know or do not say, **detect**: branch name, recent commit subjects, `activeContext.md ## Current Focus`, open merge requests touching the feature's files.
 3. **Show** what was found on screen, in the conversation and not only in a file, and **confirm** explicitly before any researcher is dispatched.
 4. Only then mark sources `available`.
@@ -52,7 +52,7 @@ A test plan built from the wrong ticket tests the wrong system, and the failure 
 
 ### QA quarantine
 
-Before any researcher is dispatched, when the workflow implies quarantined material (a comparison baseline, out-of-scope repos, material that would bias the result), ask the user.
+Before any researcher is dispatched, when the workflow implies quarantined material (a comparison baseline, out-of-scope repos, material that would bias the result), ask the user. On a non-interactive host ask nothing: state the assumption that nothing is quarantined beyond what the request names, record no `Denied reads:` entry and continue.
 
 - **Grammar, stated once.** Record each answer as one string appended to the workflow artifact's `intent.constraints`: `Denied reads: <path>[, <path>...] — <reason>`. Paths are project-relative or absolute, separated by `, `; a trailing `/` means a directory; the separator before the reason is ` — ` (space, em dash, space); a string without that separator has an empty reason. `tests/fixtures/qa-denied-reads-cases.json` owns this grammar and the replay tests it; no other file restates it.
 - **Fill rule, at every dispatch.** Fill the `Denied reads:` line of every QA agent dispatch from the current artifact's `intent.constraints`, never from a stored task description or from memory, including pending tasks and tasks created after a compaction. Join the `Denied reads:` entries, taking from each only the text after `Denied reads: ` so the prefix is never doubled, with `; ` between entries. The line is `Denied reads: None` only when `intent.constraints` holds no valid entry. When it is not `None`, add once after the line: "Do not read these by any channel; if any of it reaches you anyway, say so in your report and tag the findings it affected."

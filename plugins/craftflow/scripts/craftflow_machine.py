@@ -46,7 +46,7 @@ TYPES = ("step", "choice", "gate", "final")
 KNOWN_GATES = ("clarification", "scope_selection", "checkpoint_decision", "human_checkpoint", "loop_cap_check_failed",
                "persistence_repair", "policy_invalid", "candidate_choice", "needs_info", "build_transition",
                "qa_test_plan_approval", "qa_grant_needed", "qa_preflight_human_prerequisites", "qa_source_contradiction",
-               "qa_rebuild_cap", "qa_preflight_blocked_cap")
+               "qa_rebuild_cap", "qa_preflight_blocked_cap", "qa_executor_failed")
 FINALIZE = "finalize_memory"
 
 
@@ -185,6 +185,8 @@ def next_state(machine: dict, state: str, event: str, counters: Dict[str, int], 
     counters = dict(counters)
     if inc:
         cap = _cap(machine, inc, policy)
+        if cap is None and machine["counters"][inc]["cap"].startswith("policy:"):
+            raise MachineError(f"counter {inc!r}: cap {machine['counters'][inc]['cap']!r} resolves to no integer in the policy")  # never an uncapped loop
         if cap is not None and counters.get(inc, 0) >= cap:
             tgt = machine["counters"][inc]["on_cap"]
         else:

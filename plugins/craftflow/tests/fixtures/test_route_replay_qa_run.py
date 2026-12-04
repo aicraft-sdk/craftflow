@@ -69,8 +69,8 @@ def broken(name: str, mutate: Callable[[dict], None], expectation: bool = False)
     return before == [] and any(("fixture expectation:" in p) == expectation for p in r.sequence_problems(sc))
 
 
-STD, PRB, DEF, MISS, DECL, NONI, INV, UNV = ("standard-clean", "probe-clean", "valid-fail-with-a-defect", "missing-input", "declined-offer",
-                                             "non-interactive", "invalid-contract", "unverified-debug-fix")
+STD, PRB, DEF, MISS, DECL, NONI, INV, UNV, MRG = ("standard-clean", "probe-clean", "valid-fail-with-a-defect", "missing-input", "declined-offer",
+                                                     "non-interactive", "invalid-contract", "unverified-debug-fix", "redispatch-merges")
 
 
 def shape_controls() -> None:
@@ -163,10 +163,36 @@ def handoff_controls() -> None:
     check("record: a non-interactive answer recorded as a user decline is caught", broken(NONI, lambda sc: step(sc, "record").update(reason="user_declined")), "")
     check("handoff: a DEBUG child without a recorded accept is caught", broken(DEF, lambda sc: drop(sc, "record")), "")
     check("handoff: a DEBUG child minted after a decline is caught", broken(DECL, lambda sc: sc["steps"].append(
-        {"op": "handoff", "target": "DEBUG", "input_kind": "bug-context", "accepted": True})), "")
+        {"op": "handoff", "target": "DEBUG", "input_kind": "bug-context", "accepted": True, "parent_started": False})), "")
     check("handoff: another target is caught", broken(DEF, lambda sc: step(sc, "handoff").update(target="BUILD")), "")
     check("handoff: a brief instead of the bug context is caught", broken(DEF, lambda sc: step(sc, "handoff").update(input_kind="brief")), "")
     check("handoff: a mint that the user did not accept is caught", broken(DEF, lambda sc: step(sc, "handoff").update(accepted=False)), "")
+    check("handoff: a mint when the parent log already has handoff_started is caught (idempotency guard)",
+          broken(DEF, lambda sc: step(sc, "handoff").update(parent_started=True)), "")
+    check("handoff: a second DEBUG mint in one workflow is caught", broken(DEF, lambda sc: sc["steps"].insert(
+        at(sc, "handoff") + 1, copy.deepcopy(step(sc, "handoff")))), "")
+    check("handoff: a step without the parent_started guard field is a shape error",
+          any("parent_started" in p for p in r.shape(dict(fixture(), scenarios=[dict(scenario(DEF), steps=[
+              {"op": "handoff", "target": "DEBUG", "input_kind": "bug-context", "accepted": True}])])) ), "")
+
+
+def merge_controls() -> None:
+    """H5: candidates persist only after a valid return, merged by (phase, scenario, repro_command) across preflight and executor returns."""
+    check("merge: the redispatch scenario is clean", r.sequence_problems(scenario(MRG)) == [], str(r.sequence_problems(scenario(MRG))))
+    check("merge: the invalid return's candidates are never persisted (counting them is caught)",
+          broken(MRG, lambda sc: step(sc, "persist_candidates").update(count=3)), "")
+    check("merge: dropping the preflight candidates from the merged count is caught", broken(MRG, lambda sc: step(sc, "persist_candidates").update(count=1)), "")
+    check("merge: a retried return repeating a key is one candidate, not two (a doubled count is caught)",
+          broken(MRG, lambda sc: step(sc, "persist_candidates").update(count=3)), "")
+    other = scenario(MRG)
+    step(other, "return", 1).update(keys=["qa-execute|S-003 other|curl -s localhost/y"])
+    check("merge: a retry returning a different candidate keeps the invalid return's out of the count (preflight + the valid one = 2)",
+          r.sequence_problems(other) == [], str(r.sequence_problems(other)))
+    check("merge: persisting right after the invalid return is caught", broken(MRG, lambda sc: sc["steps"].insert(
+        at(sc, "failure_gate") + 1, {"op": "persist_candidates", "count": 2})), "")
+    check("merge: keys that do not line up with the candidates are caught", broken(MRG, lambda sc: step(sc, "return", 1).update(keys=["a|b|c", "d|e|f"])), "")
+    check("merge: a preflight return that was never dispatched is caught", broken(MRG, lambda sc: drop(sc, "dispatch", 2)), "")
+    check("merge: an invalid preflight return merges nothing (counting it is caught)", broken(MRG, lambda sc: step(sc, "preflight_return").update(valid=False)), "")
 
 
 def rerun_controls() -> None:
@@ -182,6 +208,8 @@ def rerun_controls() -> None:
     check("rerun: a re-run to another target is caught", broken(DEF, lambda sc: step(sc, "rerun").update(target="DEBUG")), "")
     check("rerun: reading qa-execute before qa-bug-handoff is caught", broken(DEF, lambda sc: step(sc, "rerun").update(reads=["qa-execute.md", "qa-bug-handoff.md"])), "")
     check("rerun: reading only qa-execute is caught", broken(DEF, lambda sc: step(sc, "rerun").update(reads=["qa-execute.md"])), "")
+    check("rerun: a mint when the parent log already has handoff_started target QA with this source is caught (idempotency guard)",
+          broken(DEF, lambda sc: step(sc, "rerun").update(parent_started=True)), "")
     check("rerun: a second re-run is caught", broken(DEF, lambda sc: sc["steps"].append(copy.deepcopy(step(sc, "rerun")))), "")
 
 
@@ -230,6 +258,13 @@ def wiring_controls() -> None:
         check(f"wiring: dropping {heading!r} from qa-workflow.md is caught", caught(r.WORKFLOW, heading + "\n", "### x\n", heading), "")
     for text in r.NONINTERACTIVE:
         check(f"wiring: dropping {text!r} from the non-interactive rule is caught", caught(r.ROUTE_QA, text, "x", "non-interactive rule", every=True), "")
+    check("wiring: dropping the halting-gate rule from route-qa.md is caught", caught(r.ROUTE_QA, r.HALT_RULE, "x", "halting-gate rule"), "")
+    check("wiring: dropping the non-interactive disposition of the sources question is caught",
+          caught(r.REFS + "qa-research.md", "On a non-interactive host (`_shared/route-qa.md` `### QA gates and JUST_GO`) ask nothing", "x", "qa-research.md"), "")
+    check("wiring: dropping the non-interactive disposition of the quarantine question is caught",
+          caught(r.REFS + "qa-research.md", "On a non-interactive host ask nothing: state the assumption that nothing is quarantined", "x", "qa-research.md"), "")
+    for gate in r.HALTING_GATES:
+        check(f"wiring: the halting-gate rule names {gate}", gate in r.halt_rule_text(live[r.ROUTE_QA]), "")
     check("wiring: a dormant announce in route-qa.md is caught", caught(r.ROUTE_QA, "### QA preparation\n", "### QA preparation\n\nNot yet available; pending\n", "dormant"), "")
     check("wiring: a dormant stub in qa-workflow.md is caught", caught(r.WORKFLOW, "### QA start\n", "### QA start (pending\n", "dormant"), "")
     check("wiring: a missing phase token is caught", caught(r.ROUTE_QA, "`re-qa-execute`", "`re-qa-exec`", "re-qa-execute", every=True), "")
@@ -246,7 +281,7 @@ def wiring_controls() -> None:
 
 
 def main() -> int:
-    for fn in (shape_controls, graph_controls, execute_controls, handoff_controls, rerun_controls, live_controls, wiring_controls):
+    for fn in (shape_controls, graph_controls, execute_controls, handoff_controls, merge_controls, rerun_controls, live_controls, wiring_controls):
         print(f"[{fn.__name__}]")
         fn()
     print(f"\n{_passes} passed, {len(_errors)} failed")

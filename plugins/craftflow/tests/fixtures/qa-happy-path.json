@@ -155,10 +155,11 @@
         {"op": "offer", "via": "route-advisory", "asked": true},
         {"op": "answer", "kind": "accept"},
         {"op": "record", "kind": "accept", "reason": null},
-        {"op": "handoff", "target": "DEBUG", "input_kind": "bug-context", "accepted": true},
+        {"op": "handoff", "target": "DEBUG", "input_kind": "bug-context", "accepted": true, "parent_started": false},
         {"op": "debug_done", "memory_finalized": true, "fix_verified": true},
         {
           "op": "rerun",
+          "parent_started": false,
           "target": "QA",
           "source_qa_wf": true,
           "auto": true,
@@ -456,8 +457,45 @@
         {"op": "offer", "via": "route-advisory", "asked": true},
         {"op": "answer", "kind": "accept"},
         {"op": "record", "kind": "accept", "reason": null},
-        {"op": "handoff", "target": "DEBUG", "input_kind": "bug-context", "accepted": true},
+        {"op": "handoff", "target": "DEBUG", "input_kind": "bug-context", "accepted": true, "parent_started": false},
         {"op": "debug_done", "memory_finalized": true, "fix_verified": false}
+      ]
+    },
+    {
+      "name": "redispatch-merges-candidates-by-key",
+      "variant": "probe",
+      "just_go": false,
+      "expected": {
+        "phases": ["qa-research", "qa-plan", "qa-preflight", "qa-build", "qa-execute"],
+        "candidates": 2,
+        "offers": 1,
+        "declined": true,
+        "failure_gate": "qa_executor_failed",
+        "rerun": false
+      },
+      "steps": [
+        {"op": "dispatch", "phase": "qa-research", "cursor": "qa-research"},
+        {"op": "dispatch", "phase": "qa-plan", "cursor": "qa-plan"},
+        {"op": "approval", "auto": false},
+        {"op": "dispatch", "phase": "qa-preflight", "cursor": "qa-preflight"},
+        {"op": "preflight_return", "valid": true, "keys": ["qa-preflight|S-001 health|curl -s localhost:8080/health"]},
+        {"op": "dispatch", "phase": "qa-build", "cursor": "qa-build"},
+        {"op": "seed_report", "before": "qa-execute"},
+        {"op": "create_task", "phase": "qa-execute", "blocked_by": ["qa-build"]},
+        {"op": "dispatch", "phase": "qa-execute", "cursor": "qa-execute"},
+        {"op": "return", "phase": "qa-execute", "status": "FAIL", "valid": false, "report_on_disk": true, "failures": ["defect"], "candidates": ["defect"], "keys": ["qa-execute|S-002 empty cart|curl -X POST /orders -d '{}'"]},
+        {"op": "failure_gate", "gate": "qa_executor_failed"},
+        {"op": "retry"},
+        {"op": "dispatch", "phase": "qa-execute", "cursor": "qa-execute"},
+        {"op": "return", "phase": "qa-execute", "status": "FAIL", "valid": true, "report_on_disk": true, "failures": ["defect"], "candidates": ["defect"], "keys": ["qa-execute|S-002 empty cart|curl -X POST /orders -d '{}'"]},
+        {"op": "persist_candidates", "count": 2},
+        {"op": "topology_write", "status": "executed"},
+        {"op": "memory"},
+        {"op": "memory_finalized"},
+        {"op": "report", "deferred": 0},
+        {"op": "offer", "via": "route-advisory", "asked": true},
+        {"op": "answer", "kind": "decline"},
+        {"op": "record", "kind": "decline", "reason": "user_declined"}
       ]
     }
   ]
