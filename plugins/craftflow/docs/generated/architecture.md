@@ -34,6 +34,7 @@ flowchart LR
   script_craftflow_jev_risk_gate_py(["craftflow_jev_risk_gate.py"])
   script_craftflow_context_migration_py(["craftflow_context_migration.py"])
   script_craftflow_sessionstart_context_py(["craftflow_sessionstart_context.py"])
+  script_craftflow_profile_context_py(["craftflow_profile_context.py"])
   script_craftflow_hook_selfcheck_py(["craftflow_hook_selfcheck.py"])
   script_craftflow_jev_session_check_py(["craftflow_jev_session_check.py"])
   script_craftflow_context_nudge_py(["craftflow_context_nudge.py"])
@@ -62,6 +63,7 @@ flowchart LR
   event_PreToolUse -->|"Bash / Write / Edit"| script_craftflow_jev_risk_gate_py
   event_SessionStart -->|"startup"| script_craftflow_context_migration_py
   event_SessionStart -->|"startup / resume / compact"| script_craftflow_sessionstart_context_py
+  event_SessionStart -->|"startup / resume / compact"| script_craftflow_profile_context_py
   event_SessionStart -->|"startup / resume / compact"| script_craftflow_hook_selfcheck_py
   event_SessionStart -->|"startup / resume / compact"| script_craftflow_jev_session_check_py
   event_SessionStart -->|"compact"| script_craftflow_context_nudge_py
@@ -84,7 +86,7 @@ flowchart LR
   event_UserPromptSubmit --> script_craftflow_context_nudge_py
 ```
 
-31 hook registrations across 11 event types, 25 distinct scripts.
+32 hook registrations across 11 event types, 26 distinct scripts.
 
 ## Agent -> declared skills
 
@@ -166,5 +168,5 @@ flowchart LR
 ## Inventory
 
 - 17 agents (`agents/*.md`)
-- 37 skills (`skills/*/SKILL.md`)
-- 25 hook scripts wired in `hooks/hooks.json`
+- 38 skills (`skills/*/SKILL.md`)
+- 26 hook scripts wired in `hooks/hooks.json`
