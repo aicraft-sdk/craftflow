@@ -137,6 +137,12 @@ with tempfile.TemporaryDirectory() as tmp:
     open(os.path.join(project, "calc", "new.py"), "w").write("x = 1\n")
     check("changes: a new untracked calc file is a change", "calc/new.py" in qa.product_changes(project, qa._git, qa._git(project, "rev-list", "--max-parents=0", "HEAD").split()[0]), True)
     check("--rejudge exits 1 on a dir with no transcript", cli(os.path.join(tmp, "nowhere"))[0], 1)
+    scr, project = scratch(tmp, "pycache")
+    os.makedirs(os.path.join(project, "calc", "__pycache__"))
+    open(os.path.join(project, "calc", "__pycache__", "core.cpython-313.pyc"), "wb").write(b"\x00")
+    check("changes: interpreter bytecode under calc/ is not a product change",
+          qa.product_changes(project, qa._git, qa._git(project, "rev-list", "--max-parents=0", "HEAD").split()[0]), [])
+    check("--rejudge still passes with bytecode left behind", cli(scr)[0], 0)
 
 # the driver wiring
 driver = load("harvest_routes_roundtrip")
@@ -144,6 +150,7 @@ for sid in ("LV-QA", "LV-QA-ROUTE"):
     check("%s is registered and no longer pending" % sid, sid in driver.REGISTERED and sid not in driver.NOT_REGISTERED, True)
     check("%s has a runner" % sid, callable(driver.RUNNERS.get(sid)), True)
 check("LV-TRIAGE and LV-ROUTE stay pending", [s for s in ("LV-TRIAGE", "LV-ROUTE") if s in driver.NOT_REGISTERED], ["LV-TRIAGE", "LV-ROUTE"])
+check("the LV-QA seed names the router in a project CLAUDE.md", "craftflow:craftflow-router" in qa.CLAUDE_MD, True)
 check("the driver stays within 500 lines", len(open(os.path.join(LIVE, "harvest_routes_roundtrip.py")).read().splitlines()) <= 500, True)
 check("the QA module stays within 500 lines", len(open(os.path.join(LIVE, "harvest_routes_qa.py")).read().splitlines()) <= 500, True)
 manifest = json.load(open(os.path.join(LIVE, "manifests", "harvest-routes.json")))

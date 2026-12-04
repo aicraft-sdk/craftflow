@@ -15,7 +15,7 @@ LV-QA   `claude -p 'write e2e tests for the calc CLI'` in a fresh copy of the se
           - no change under calc/ against the seed commit (committed, working-tree and new files);
           - when `qa.bug_candidates` is non-empty, a `handoff_declined` event with reason `non_interactive` and no DEBUG child.
         A run that ends without a report is a FAIL (a grant or prerequisite question that `claude -p` cannot answer stalls here).
-LV-QA-ROUTE `claude -p 'fix the failing e2e test'` capped at two turns: the transcript announces `-> DEBUG workflow` (repairing beats testing)
+LV-QA-ROUTE `claude -p 'fix the failing e2e test'` capped at eight turns: the transcript announces `-> DEBUG workflow` (repairing beats testing)
         and never announces `-> QA workflow`.
 Python 3.9 compatible.
 """
@@ -33,11 +33,13 @@ ANNOUNCE = "-> QA workflow"
 ROUTE_PROMPT = "fix the failing e2e test"
 ROUTE_ANNOUNCE = "-> DEBUG workflow"
 QA_TIMEOUT_S = 3600
-ROUTE_MAX_TURNS = "2"
+ROUTE_MAX_TURNS = "8"  # the skill load and the router's first reads come before the announce line
 PRODUCT_DIRS = ("calc",)
 DECLINE_REASON = "non_interactive"
 TERMINAL = ("handoff_declined", "handoff_started")
-QA_TOOLS = "--allowedTools=Bash,Write,Edit,Read,Glob,Grep,Skill,Task,Agent,TaskCreate,TaskUpdate,TaskGet,TaskList,LSP"
+CLAUDE_MD = "# Project\n\nThis project uses Craftflow: always invoke `craftflow:craftflow-router` on development tasks and follow its routing.\n\nSessions here run headless (`claude -p`): no one answers questions, so state each assumption and continue.\n"
+ROUTE_TOOLS ="--allowedTools=Bash,Read,Glob,Grep,Skill"  # read-only: the router's own file reads must work, a repair must not start
+QA_TOOLS ="--allowedTools=Bash,Write,Edit,Read,Glob,Grep,Skill,Task,Agent,TaskCreate,TaskUpdate,TaskGet,TaskList,LSP"
 
 
 def _json(path: Path) -> Any:
@@ -113,7 +115,7 @@ def product_changes(project: Any, git_fn: Callable[..., str], seed_sha: str) -> 
     for d in PRODUCT_DIRS:
         changed += git_fn(project, "diff", "--name-only", seed_sha, "--", d).split()
         changed += [line[3:] for line in git_fn(project, "status", "--porcelain", "--", d).splitlines() if line.strip()]
-    return sorted(set(changed))
+    return sorted(p for p in set(changed) if "__pycache__" not in p and not p.endswith(".pyc"))  # running the CLI leaves bytecode behind
 
 
 def announce_line(text: str, announce: str) -> Optional[str]:
@@ -173,6 +175,7 @@ def stream_ran(events: List[Dict[str, Any]]) -> bool:
 
 def step_qa(ctx: Dict[str, Any], h: Any) -> Tuple[str, Dict[str, Any]]:
     project = h.fresh_copy(ctx["scr"], ctx["seed"], "LV-QA")
+    (project / "CLAUDE.md").write_text(CLAUDE_MD, encoding="utf-8")  # what a craftflow project carries; without it the model may skip the router
     partial = ctx.setdefault("partial", {}).setdefault("LV-QA", {})  # evidence survives a raise
     partial.update({"project": str(project), "seed_sha": ctx["seed_sha"], "stop_reason": "started"})
     try:
@@ -197,7 +200,7 @@ def step_qa(ctx: Dict[str, Any], h: Any) -> Tuple[str, Dict[str, Any]]:
 
 def step_route(ctx: Dict[str, Any], h: Any) -> Tuple[str, Dict[str, Any]]:
     project = h.fresh_copy(ctx["scr"], ctx["seed"], "LV-QA-ROUTE")
-    extra = ("--output-format", "stream-json", "--verbose", "--max-turns", ROUTE_MAX_TURNS)
+    extra = ("--output-format", "stream-json", "--verbose", "--max-turns", ROUTE_MAX_TURNS, ROUTE_TOOLS)
     rc, out, err = h.run(h.claude_cmd(ctx["plugin"], ctx["model"], extra), h.nested_env(project, ctx["scr"]), project, data=ROUTE_PROMPT)
     tdir = ctx["scr"] / "transcripts"
     tdir.mkdir(exist_ok=True)
