@@ -14,8 +14,8 @@ Every build, debug, review, and plan task routes through a single entry point th
 
 - **Routes all dev tasks** — one router (`craftflow-router`) classifies intent and dispatches to the right agent chain automatically
 - **Agent chain** — 17 specialized agents: planner, component-builder, bug-investigator, code-reviewer, silent-failure-hunter, integration-verifier, and more
-- **37 skills** — planning patterns, TDD, code generation, debugging, diff-driven docs, workflow status, workflow retrospectives, and others; the large ones keep a small core and load detail from `references/` on demand
-- **Hook system** — 29 hook bindings across 11 lifecycle events (Python) for memory protection, write guards, URL caching, and session continuity
+- **38 skills** — planning patterns, TDD, code generation, debugging, diff-driven docs, workflow status, workflow retrospectives, and others; the large ones keep a small core and load detail from `references/` on demand
+- **Hook system** — 32 hook bindings across 11 lifecycle events (Python) for memory protection, write guards, URL caching, and session continuity
 - **Shared state** — `.craftflow/state/` is readable by both Claude Code and Cursor
 - **Feature-named workflows** — workflow folders, files, and worktrees are named after the feature (`wf-auth-refactor-20260706-d4e5f6a7`) so you can identify them at a glance
 - **Live statusline progress** — a `⚡ feature-name 60% · 🟢 phase_2` segment appended to claude-hud, updates every ~300ms without interrupting the running agent

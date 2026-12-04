@@ -1147,7 +1147,7 @@ def test_hooks_json_wiring():
     assert h["type"] == "command" and h["timeout"] == 5
     assert h["command"] == 'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/craftflow_context_nudge.py"'
     ss = hooks["SessionStart"]
-    assert len(ss) == 5, len(ss)
+    assert len(ss) == 6, len(ss)
     assert [e.get("matcher") for e in ss[:4]] == ["startup", "startup|resume|compact",
                                                   "startup|resume|compact", "startup|resume|compact"]
     order = ["craftflow_context_migration.py", "craftflow_sessionstart_context.py",

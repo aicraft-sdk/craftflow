@@ -84,7 +84,7 @@ SUITES = [
     ("test_craftflow_arch_lint", "root"), ("test_craftflow_arch_rule_selftest", ""),
     ("test_craftflow_baseline_integrity", ""), ("test_craftflow_bite_check", ""), ("test_repro_first_debug", ""), ("test_craftflow_ui_tells", ""), ("test_two_axis_review", ""), ("test_plan_check_levels", ""), ("test_prose_budget", ""), ("test_craftflow_machine", ""),
     ("test_craftflow_clean_state_check", "slow"), ("test_craftflow_conductor_inspection", ""),
-    ("test_craftflow_feature_backlog", ""), ("test_craftflow_file_size_ratchet", ""), ("test_craftflow_guardrail_refs", ""),
+    ("test_craftflow_feature_backlog", ""), ("test_craftflow_file_size_ratchet", ""), ("test_craftflow_guardrail_refs", ""), ("test_craftflow_profile_context", ""),
     ("test_craftflow_harness_capabilities_impact", ""), ("test_craftflow_jev_ab_report", ""),
     ("test_craftflow_jev_client", ""), ("test_craftflow_jev_config", ""), ("test_craftflow_jev_corpus_build", ""),
     ("test_craftflow_jev_heuristic", ""), ("test_craftflow_jev_remfix_scope", ""), ("test_craftflow_jev_replay", ""),

@@ -146,6 +146,17 @@
             "statusMessage": "CRAFTFLOW context-nudge reset after compaction"
           }
         ]
+      },
+      {
+        "matcher": "startup|resume|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/craftflow_profile_context.py\"",
+            "timeout": 10,
+            "statusMessage": "CRAFTFLOW role profile context"
+          }
+        ]
       }
     ],
     "PostToolUse": [
