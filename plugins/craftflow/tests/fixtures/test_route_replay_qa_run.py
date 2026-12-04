@@ -195,6 +195,37 @@ def merge_controls() -> None:
     check("merge: an invalid preflight return merges nothing (counting it is caught)", broken(MRG, lambda sc: step(sc, "preflight_return").update(valid=False)), "")
 
 
+def replace_controls() -> None:
+    """H11 R2/R14: a valid return REPLACES its phase's stored candidates; a return is persisted once; a BLOCKED return's candidates are offered."""
+    def preflight_twice(keys: list, count: int) -> dict:
+        sc = scenario(MRG)
+        sc["steps"].insert(at(sc, "preflight_return") + 1, {"op": "preflight_return", "valid": True, "keys": keys})
+        step(sc, "persist_candidates").update(count=count)
+        sc["expected"]["candidates"] = count
+        return sc
+    clean = preflight_twice([], 1)
+    check("replace: a later clean valid return retires that phase's stale candidates", r.sequence_problems(clean) == [], str(r.sequence_problems(clean)))
+    check("replace: counting the retired candidate is caught", broken(MRG, lambda sc: (sc["steps"].insert(
+        at(sc, "preflight_return") + 1, {"op": "preflight_return", "valid": True, "keys": []}), sc["expected"].update(candidates=2))), "")
+    reworded = preflight_twice(["qa-preflight|S-001 health|curl -s localhost:8080/healthz"], 2)
+    check("replace: a reworded repro replaces the earlier candidate of its phase instead of doubling", r.sequence_problems(reworded) == [], str(r.sequence_problems(reworded)))
+    check("replace: counting the reworded repro twice is caught", broken(MRG, lambda sc: (sc["steps"].insert(
+        at(sc, "preflight_return") + 1, {"op": "preflight_return", "valid": True, "keys": ["qa-preflight|S-001 health|curl -s localhost:8080/healthz"]}),
+        step(sc, "persist_candidates").update(count=3), sc["expected"].update(candidates=3))), "")
+    run, seen = r.Run(scenario(MRG)), []
+    for keys in (["qa-execute|S-002 a|cmd one"], ["qa-execute|S-002 a|cmd reworded"], []):
+        run.awaiting = "qa-execute"
+        run.op_return(0, {"op": "return", "phase": "qa-execute", "status": "FAIL", "valid": True, "report_on_disk": True,
+                          "failures": ["defect"] if keys else [], "candidates": ["defect"] * len(keys), "keys": keys})
+        seen.append(sorted(run.merged))
+    check("replace: successive valid executor returns replace the executor's set (reworded repro, then a clean return)",
+          seen == [["qa-execute|S-002 a|cmd one"], ["qa-execute|S-002 a|cmd reworded"], []], str(seen))
+    check("persist: a second persist of the same return is caught", broken(DEF, lambda sc: sc["steps"].insert(
+        at(sc, "persist_candidates") + 1, copy.deepcopy(step(sc, "persist_candidates")))), "")
+    check("offer: candidates persisted from a BLOCKED return and never offered are caught", broken(DECL, lambda sc: (
+        step(sc, "return").update(status="BLOCKED"), [drop(sc, "offer"), drop(sc, "answer"), drop(sc, "record")], sc["expected"].update(offers=0, declined=False))), "")
+
+
 def rerun_controls() -> None:
     check("rerun: no automatic re-run after a verified fix is caught", broken(DEF, lambda sc: drop(sc, "rerun")), "")
     check("rerun: a re-run after an unverified fix is caught", broken(UNV, lambda sc: sc["steps"].append(copy.deepcopy(step(scenario(DEF), "rerun")))), "")
@@ -265,8 +296,14 @@ def wiring_controls() -> None:
           caught(r.REFS + "qa-research.md", "On a non-interactive host ask nothing: state the assumption that nothing is quarantined", "x", "qa-research.md"), "")
     check("wiring: dropping the non-interactive disposition of the repo-set confirmation is caught",
           caught(r.REFS + "qa-research.md", "On a non-interactive host the confirmation takes the measured set", "x", "qa-research.md"), "")
+    check("wiring: dropping the test-target clause (a request the code lacks is no contradiction) is caught",
+          caught(r.REFS + "qa-research.md", "is a test target, expected to fail as a defect", "x", "qa-research.md"), "")
     for gate in r.HALTING_GATES:
         check(f"wiring: the halting-gate rule names {gate}", gate in r.halt_rule_text(live[r.ROUTE_QA]), "")
+    for gate in ("qa_grant_needed", "qa_test_plan_approval", "qa-human-checkpoint", "qa-grant-cap-*"):
+        check(f"wiring: the halting-gate rule covers {gate}", gate in r.HALTING_GATES, "")
+    check("wiring: dropping the early end-the-run rule from QA preparation is caught", caught(r.ROUTE_QA, r.EARLY_RULE, "x", "early rule"), "")
+    check("wiring: the early rule sits in QA preparation, before the gates", live[r.ROUTE_QA].find(r.EARLY_RULE) < live[r.ROUTE_QA].find("### QA scope"), "")
     check("wiring: a dormant announce in route-qa.md is caught", caught(r.ROUTE_QA, "### QA preparation\n", "### QA preparation\n\nNot yet available; pending\n", "dormant"), "")
     check("wiring: a dormant stub in qa-workflow.md is caught", caught(r.WORKFLOW, "### QA start\n", "### QA start (pending\n", "dormant"), "")
     check("wiring: a missing phase token is caught", caught(r.ROUTE_QA, "`re-qa-execute`", "`re-qa-exec`", "re-qa-execute", every=True), "")
@@ -283,7 +320,7 @@ def wiring_controls() -> None:
 
 
 def main() -> int:
-    for fn in (shape_controls, graph_controls, execute_controls, handoff_controls, merge_controls, rerun_controls, live_controls, wiring_controls):
+    for fn in (shape_controls, graph_controls, execute_controls, handoff_controls, merge_controls, replace_controls, rerun_controls, live_controls, wiring_controls):
         print(f"[{fn.__name__}]")
         fn()
     print(f"\n{_passes} passed, {len(_errors)} failed")

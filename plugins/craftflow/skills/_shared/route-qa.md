@@ -6,7 +6,7 @@ QA builds and runs a test system over code that already exists and reports what 
 2. Scripts run from `{plugin_root}/scripts`, never from an installed copy. QA runs in the tree it was pointed at and offers no worktree: the harness it builds lives under `.craftflow/qa/{workflow_uuid}/`.
 3. A QA workflow needs a session id; minting without one exits 2 and leaves nothing behind. Tell the user, and do not mint.
 4. `proof_status` starts at `gaps_found` and becomes `passed` only on a valid executor PASS.
-5. Read `references/qa-workflow.md` for the start and the task graph. Each later stage file is read when its stage is reached, not before. On a non-interactive host (`### QA gates and JUST_GO`) no stage ends a turn on a question: assume, say so on screen and go on.
+5. Read `references/qa-workflow.md` for the start and the task graph. Each later stage file is read when its stage is reached, not before. On a non-interactive host (`### QA gates and JUST_GO`) no stage ends a turn on a question: assume, say so on screen and go on. There a halting gate is the end: record the end answer and run terminal memory, then stop. Stopping at the gate without both is a defect.
 
 ### QA scope
 
@@ -48,7 +48,7 @@ Only `defect` is a bug candidate. `missing-input` and `wrong-guess` are classifi
 - `qa_test_plan_approval` is automatic under JUST_GO (`auto: just_go`); the plan is still shown on screen.
 - Never automatic, in normal or JUST_GO mode: `qa_grant_needed`, `qa_preflight_human_prerequisites`, `qa_source_contradiction`, `qa_rebuild_cap`, `qa_preflight_blocked_cap`, and the DEBUG offer.
 - Each gate sets `pending_gate`, raises one question and halts. No Memory Update runs while one is pending.
-- **On a non-interactive host the halting gates end the run:** at `qa_preflight_human_prerequisites`, `qa_source_contradiction`, `qa_rebuild_cap`, `qa_preflight_blocked_cap` and `qa_executor_failed` ask nothing: take the end answer (`route-advisory.md`), record it, run terminal memory and stop with the reason on screen.
+- **On a non-interactive host the halting gates end the run:** at `qa_preflight_human_prerequisites`, `qa_source_contradiction`, `qa_rebuild_cap`, `qa_preflight_blocked_cap`, `qa_executor_failed`, `qa_grant_needed`, `qa_test_plan_approval` (wait mode) and the `human_action` checkpoints (`qa-human-checkpoint`, `qa-grant-cap-*`) ask nothing: take the end answer (`route-advisory.md`), record it, run terminal memory and stop with the reason on screen.
 - **A non-interactive host** (the three triggers of `route-advisory.md` `### Asking about a write handoff`; check your tool list first, before drafting any question: `AskUserQuestion` absent, as in `claude -p`, is the first trigger) asks nothing before the first gate that needs a person: the sources question records no ticket and falls to detection, the repo-set confirmation takes the measured set, and where the tests live is not asked (QA writes only under `.craftflow/qa/`; committed tests are a BUILD handoff). State each assumption on screen; a question typed as prose ends a `claude -p` run, so none is asked. An interactive host, JUST_GO included, still asks all three.
 
 ### QA phases

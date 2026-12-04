@@ -4,9 +4,9 @@ QA is advisory about product defects: it offers DEBUG and never starts it. The o
 
 **Persist after validation.** Only after a `qa-executor` return passes the validator of `qa-execute.md` write its `BUG_CANDIDATES` to the workflow artifact at `qa.bug_candidates` and append `bug_candidates_recorded`, before any offer: the user may decline now and want the bugs tomorrow, and a candidate that existed only in conversation is lost at compaction. An invalid return persists nothing: its candidates are not trusted, and the retry returns them again.
 
-**Merge key.** A candidate is identified by (phase, `scenario`, `repro_command`), `phase` being the returning phase. Merge by that key: a new key appends, a repeated key (a retry or re-dispatch returning the same candidate) replaces the stored entry, so the list never doubles.
+**Merge key.** A candidate is identified by (phase, `scenario`, `repro_command`), `phase` being the returning phase. A valid return from a phase replaces that phase's stored candidate set: a retry that rewords a repro does not double it, and a later clean return retires the stale ones. Other phases' candidates stay. Persist each return once.
 
-**Merge preflight's candidates too.** On a valid `qa-preflight` return merge its `BUG_CANDIDATES` by the same key, with the same event and the same ordering. A preflight BLOCK is terminal for that run, so the executor is never dispatched, and the DEBUG offer is then the only path for a defect found at T1 to T4. Left unmerged, the cheapest phase's real finding is the one the route would drop.
+**Merge preflight's candidates too.** On a valid `qa-preflight` return store its `BUG_CANDIDATES` under the phase `qa-preflight` the same way, with the same event and the same ordering. A preflight BLOCK is terminal for that run, so the executor is never dispatched, and the DEBUG offer is then the only path for a defect found at T1 to T4. Left unmerged, the cheapest phase's real finding is the one the route would drop.
 
 ### QA DEBUG offer
 

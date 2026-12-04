@@ -41,9 +41,12 @@ QA_PHASES = ("qa", "qa-research", "qa-plan", "qa-plan-review", "qa-re-plan", "qa
 NONINTERACTIVE = ("A non-interactive host", "check your tool list first", "sources question records no ticket", "repo-set confirmation takes the measured set",
                   "where the tests live is not asked", "still asks all three")
 HALT_RULE = "On a non-interactive host the halting gates end the run"
-HALTING_GATES = ("qa_preflight_human_prerequisites", "qa_source_contradiction", "qa_rebuild_cap", "qa_preflight_blocked_cap", "qa_executor_failed")
+HALTING_GATES = ("qa_preflight_human_prerequisites", "qa_source_contradiction", "qa_rebuild_cap", "qa_preflight_blocked_cap", "qa_executor_failed",
+                 "qa_grant_needed", "qa_test_plan_approval", "qa-human-checkpoint", "qa-grant-cap-*")
+EARLY_RULE = "a halting gate is the end"  # in `### QA preparation`, before the gates section: the first thing a headless run reads
 RESEARCH_ASSUMES = ("ask nothing: state the assumption that no ticket is known", "ask nothing: state the assumption that nothing is quarantined",
-                    "On a non-interactive host the confirmation takes the measured set and a `tie` takes the first candidate")
+                    "On a non-interactive host the confirmation takes the measured set and a `tie` takes the first candidate",
+                    "is a test target, expected to fail as a defect")
 DORMANT = ("(pending", "; pending", "Not yet available", "not yet available")
 FILE_CAP = 18_500
 STUB_MARKS = ("(pending)", "Not yet used")
@@ -67,8 +70,8 @@ DOC_PINS = (
     (EXECUTE, "before the Memory Update"), (EXECUTE, "`deferred_findings`"), (EXECUTE, "`proof_status`"),
     (HANDOFF, "### QA bug candidates"), (HANDOFF, "### QA DEBUG offer"), (HANDOFF, "### QA Bug Context scaffold"),
     (HANDOFF, "### QA anti-anchoring"), (HANDOFF, "### QA re-run"), (HANDOFF, "`qa.bug_candidates`"), (HANDOFF, "`bug_candidates_recorded`"),
-    (HANDOFF, "Persist after validation"), (HANDOFF, "Merge key"), (HANDOFF, "`handoff_started`"), (EXECUTE, "`handoff_started`"),
-    (EXECUTE, "status --porcelain"), (EXECUTE, "`LEAKED_RESOURCES`"), (EXECUTE, "`TEARDOWN_EVIDENCE`"), (EXECUTE, "human-bounded"),
+    (HANDOFF, "Persist after validation"), (HANDOFF, "Merge key"), (HANDOFF, "replaces that phase's stored candidate set"), (HANDOFF, "`handoff_started`"), (EXECUTE, "`handoff_started`"),
+    (EXECUTE, "status --porcelain"), (EXECUTE, "## Report (verbatim)"), (EXECUTE, "`LEAKED_RESOURCES`"), (EXECUTE, "`TEARDOWN_EVIDENCE`"), (EXECUTE, "human-bounded"),
     (EXECUTE, "--workflow-uuid"), (HANDOFF, "`defect`"), (HANDOFF, "asked once"), (HANDOFF, "still asked"),
     (HANDOFF, "--record-decline --reason non_interactive"), (HANDOFF, "never re-offered"), (HANDOFF, "`## QA Bug Context`"),
     (HANDOFF, "Pre-built repro loop (VERIFY BEFORE TRUSTING)"), (HANDOFF, "Boundary observations"), (HANDOFF, "Variants exercised"),
@@ -134,6 +137,8 @@ def wiring_problems(read: Callable[[str], str]) -> List[str]:
             if f"`{c}`" not in section(route, "### QA failure vocabulary")]
     gates = section(route, "### QA gates and JUST_GO")
     out += [f"{ROUTE_QA} `### QA gates and JUST_GO` lacks the non-interactive rule text {t!r}" for t in NONINTERACTIVE if t not in gates]
+    if EARLY_RULE not in section(route, "### QA preparation"):
+        out.append(f"{ROUTE_QA} `### QA preparation` lacks the early rule {EARLY_RULE!r} (a halting gate on a non-interactive host ends the run, it is not a place to stop)")
     rule = halt_rule_text(route)
     if not rule or any(g not in rule for g in HALTING_GATES):
         out.append(f"{ROUTE_QA} `### QA gates and JUST_GO` lacks the halting-gate rule ({HALT_RULE!r}) naming {list(HALTING_GATES)}")
@@ -209,7 +214,8 @@ class Run:
         self.gate_open = self.retry_ok = False
         self.persisted = self.topology = self.memory = self.finalized = self.reported = False
         self.candidates = 0
-        self.merged: set = set()  # merge keys (phase|scenario|repro_command) of the candidates from valid returns
+        self.stored: Dict[str, set] = {}  # per returning phase: the merge keys (phase|scenario|repro_command) of its last VALID return
+        self.version = self.persisted_version = 0  # a valid return bumps `version`; each is persisted once
         self.returns = 0
         self.offers = 0
         self.asked = False
@@ -220,6 +226,10 @@ class Run:
         self.rerun = False
         self.failure_gate: Optional[str] = None
         self.ended = False
+
+    @property
+    def merged(self) -> set:
+        return set().union(*self.stored.values())
 
     def bad(self, i: int, message: str) -> None:
         self.out.append(f"step {i}: {message}")
@@ -279,14 +289,16 @@ class Run:
             keys = []
         self.returns += 1
         if s["valid"]:
-            self.merged.update(keys)  # an invalid return persists nothing: its candidates are not trusted
+            self.stored[s["phase"]] = set(keys)  # a valid return REPLACES its phase's set; an invalid one persists nothing
         self.gate_open = not s["valid"]
+        self.version += s["valid"]
 
     def op_preflight_return(self, i: int, s: Dict[str, Any]) -> None:
         if "qa-preflight" not in self.dispatched:
             self.bad(i, "a qa-preflight return without its dispatch")
         if s["valid"]:
-            self.merged.update(s["keys"])
+            self.stored["qa-preflight"] = set(s["keys"])
+            self.version += 1
 
     def op_failure_gate(self, i: int, s: Dict[str, Any]) -> None:
         if self.last is None or self.last["valid"]:
@@ -309,7 +321,9 @@ class Run:
         want = len(self.merged) if self.last and self.last["valid"] else None
         if want is None or s["count"] != want or self.memory:
             self.bad(i, f"the merged candidates ({want}, one per (phase, scenario, repro_command)) are persisted after a valid return and before the memory task")
-        self.persisted, self.candidates = True, s["count"]
+        if self.persisted_version == self.version:
+            self.bad(i, "a return is persisted once: the second persist of the same return is a duplicate write")
+        self.persisted, self.candidates, self.persisted_version = True, s["count"], self.version
 
     def op_topology_write(self, i: int, s: Dict[str, Any]) -> None:
         if self.memory or s["status"] not in ("executed", "skipped"):
@@ -396,7 +410,7 @@ class Run:
         first = [p for n, p in enumerate(self.dispatched) if p not in self.dispatched[:n]]
         if first != GRAPHS[self.variant] and not self.ended:
             self.out.append(f"the {self.variant} graph runs {GRAPHS[self.variant]}, the transcript dispatched {first}")
-        if self.last and self.last["valid"] and self.last["status"] == "FAIL" and "defect" in self.last["failures"] and self.candidates and not self.offers:
+        if self.last and self.last["valid"] and self.candidates and not self.offers:
             self.out.append("a defect candidate was persisted and never offered")
         if self.debug_verified and not self.rerun:
             self.out.append("a verified DEBUG fix starts the QA re-run automatically")

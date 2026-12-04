@@ -85,7 +85,7 @@ TaskCreate({
 
 After all researchers return, the router merges them inline, with no agent, into `.craftflow/qa/{workflow_uuid}/feature-map.md`, copied from `{plugin_root}/templates/qa-feature-map.template.md`. The router has seen every lane, raises the gates only a user can answer, and needs the result for every later decision; an agent would relocate the same context and force a re-read.
 
-- Contradictions between sources are recorded, never resolved by the router: resolving one is a user decision or a QA finding.
+- Contradictions between sources are recorded, never resolved by the router: resolving one is a user decision or a QA finding. A contradiction is two sources disagreeing with each other about what the product should do; a source asking for behaviour the code does not have is a test target, expected to fail as a defect, and raises no gate.
 - The `Changes what we test?` column is the filter. A contradiction with no test-design consequence is documentation debt and belongs in section 8. Keep only the two or three that decide whether the run measures anything in section 3, marked `blocking`, and settle each by a probe scenario or by the user before the plan is trusted.
 - Section 8 must leave the workflow. Live defects, stale artifacts and product disagreements found here outlive the test effort: show them with the feature map instead of letting them die in an artifact nobody re-opens.
 - When consolidation surfaces a contradiction that changes what should be tested, halt on `pending_gate="qa_source_contradiction"` and ask the user which source is authoritative. Never plan against an unresolved contradiction.

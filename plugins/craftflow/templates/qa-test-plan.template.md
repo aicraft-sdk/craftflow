@@ -206,7 +206,7 @@ Rules that make the waves real:
 
 ## 4. Scenarios
 
-<!-- Repeat this block per scenario. Observation points are the point: a scenario
+<!-- A scenario heading leads with its id (`### S3 - name`, `### H1 - name`); the executor's EVIDENCE `scenario` leads with the same id and a PASS is checked id by id. Repeat this block per scenario. Observation points are the point: a scenario
      that asserts only the final response tests the response, not the pipeline. -->
 
 ### S0 — environment-truth probe (include whenever the feature map records a contradiction the environment can settle)

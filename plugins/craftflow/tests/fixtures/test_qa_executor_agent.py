@@ -58,6 +58,7 @@ NEEDLES = (
     "first_failing_boundary", "baseline", "repro_command", "env_setup_command", "Re-run a failing scenario once", "flaky: true",
     "`SCENARIOS_BLOCKED > 0` forces `STATUS: BLOCKED`", "denied grant: <name>", ".craftflow/qa/env/{env_key}/setup.md",
     "regression runner", "CONTRACT {", "### Router Contract (MACHINE-READABLE)", "verdict:", "rationale:", "scripts/schemas/qa-executor.json",
+    "Block-style YAML only", "no flow mappings", "## Report (verbatim)", "Subagents should return findings as text",
     "Completion is router-owned", "Do NOT call `TaskUpdate`", "do NOT attempt to write directly to the workflow artifact JSON",
 )
 
