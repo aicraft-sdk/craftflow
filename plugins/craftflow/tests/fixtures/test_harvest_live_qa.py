@@ -38,7 +38,55 @@ qa = load("harvest_routes_qa")
 ANNOUNCE_TEXT = "-> QA workflow (signals: e2e, tests)\nWriting the plan."
 EVENTS = [{"event": "workflow_started"}, {"event": "test_plan_approved", "auto": "just_go"}, {"event": "memory_finalized"}]
 COUNTS = {"missing_input": 0, "wrong_guess": 0, "defect": 0, "unconfirmed": 0}
-EXEC = {"STATUS": "PASS", "SCENARIOS_TOTAL": 3, "TEARDOWN_STATUS": "clean", "failure_class_counts": dict(COUNTS)}
+EXEC = {"STATUS": "PASS", "SCENARIOS_TOTAL": 1, "SCENARIOS_PASSED": 1, "SCENARIOS_FAILED": 0, "TEARDOWN_STATUS": "clean", "failure_class_counts": dict(COUNTS)}
+FENCE = chr(96) * 3
+WF = "wf-qa-1"
+REPORT = ".craftflow/qa/%s/report.md" % WF
+
+
+def _emit(key, val, ind):
+    pad = " " * ind
+    if isinstance(val, dict) and val:
+        return [pad + key + ":"] + [ln for k, v in val.items() for ln in _emit(k, v, ind + 2)]
+    if isinstance(val, list) and val and all(isinstance(x, dict) for x in val):
+        out = [pad + key + ":"]
+        for item in val:
+            first = True
+            for k, v in item.items():
+                if isinstance(v, (dict, list)) and v and (isinstance(v, dict) or all(isinstance(x, dict) for x in v)):
+                    out += _emit(k, v, ind + 4)
+                else:
+                    out.append("%s  %s%s: %s" % (pad, "- " if first else "  ", k, json.dumps(v)))
+                first = False
+        return out
+    return ["%s%s: %s" % (pad, key, json.dumps(val))]
+
+
+OBS = {"kind": "api", "expected": "0", "actual": "0", "result": "PASS"}
+EV = {"scenario": "S-001 add", "tier": "integration", "class": "happy-path", "command": "python -m calc add 1 2", "expected": "3", "actual": "3", "exit_code": 0,
+      "status": "PASS", "failure_class": None, "flaky": False, "stub_reach": [], "observation_points": [OBS]}
+CAND = {"title": "mod missing", "severity": "high", "measured_on": [{"repo": "calc", "branch": "main", "sha": "abc1234", "commits_behind": 0}], "failure_class": "defect",
+        "scenario": "S-001 add", "tier": "integration", "expected": "1", "actual": "exit 1", "repro": "run mod", "repro_command": "python -m calc mod 7 3",
+        "env_setup_command": "none", "evidence": "ValueError: unknown op: mod",
+        "siblings_swept": {"set_name": "ops", "members": ["mod"], "findings": [{"member": "mod", "affected": True, "basis": "no branch"}]}}
+
+
+def contract_text(status="PASS", **rationale):
+    """A full valid qa-executor contract as the executor would return it (what the judge re-validates from the transcript)."""
+    v = {"STATUS": status, "CONFIDENCE": 90, "PHASE_STATUS": "completed", "PHASE_EXIT_READY": True, "PROOF_STATUS": "passed", "CRITICAL_ISSUES": 0, "BLOCKING": False,
+         "NEXT_ACTION": "complete", "GRANT_NEEDED": [], "REMEDIATION_NEEDED": False}
+    r = {"SUMMARY": "ran", "REPORT_FILE": REPORT, "ENV_MODE": "local", "ENV_READY": True, "SCENARIOS_TOTAL": 1, "SCENARIOS_PASSED": 1, "SCENARIOS_FAILED": 0,
+         "SCENARIOS_BLOCKED": 0, "SCENARIOS_FLAKY": 0, "EVIDENCE": [EV], "TEARDOWN_STATUS": "clean", "TEARDOWN_EVIDENCE": "nothing left", "LEAKED_RESOURCES": [],
+         "COVERAGE_GAPS": [], "BUG_CANDIDATES": [], "FAILURE_CLASS_COUNTS": dict(COUNTS), "HARNESS_ISSUES": [], "TEST_CODE_TOUCHED": False,
+         "PRODUCT_CODE_TOUCHED": False, "ASSUMPTIONS": [], "BLOCKED_ITEMS": [], "SKIPPED_ITEMS": [], "SCOPE_INCREASES": [], "REMEDIATION_REASON": None,
+         "MEMORY_NOTES": {"learnings": [], "patterns": [], "verification": [], "deferred": []}}
+    if status == "FAIL":
+        v.update(BLOCKING=True, PHASE_STATUS="partial", PHASE_EXIT_READY=False, PROOF_STATUS="gaps_found", NEXT_ACTION="debug_offer")
+        r.update(SCENARIOS_PASSED=0, SCENARIOS_FAILED=1, EVIDENCE=[dict(EV, status="FAIL", exit_code=1, failure_class="defect")], BUG_CANDIDATES=[CAND],
+                 FAILURE_CLASS_COUNTS=dict(COUNTS, defect=1))
+    r.update(rationale)
+    body = "\n".join(ln for name, sec in (("verdict", v), ("rationale", r)) for ln in _emit(name, sec, 0))
+    return "%syaml\n%s\n%s\n" % (FENCE, body, FENCE)
 
 
 def report_text(status="PASS", counts=COUNTS, extra=""):
@@ -50,8 +98,20 @@ STATE = {"types": ["QA"], "qa_workflows": ["wf-qa-1"], "wf": "wf-qa-1", "events"
          "candidates": [], "debug_children": [], "executor": dict(EXEC), "report_text": report_text(), "corrupt_events": 0}
 
 
-def verdict(text=ANNOUNCE_TEXT, ran=True, changes=(), **state):
-    return qa.judge_qa(text, ran, dict(STATE, **state), list(changes))[0]
+def verdict(text=None, ran=True, changes=(), contract=None, **state):
+    """The judge on `STATE` + overrides. The project dir carries the report the state describes and a plan naming S-001; the transcript text
+    carries the announce line and the executor contract (a PASS one unless the recorded executor says FAIL, or `contract` is given)."""
+    merged = dict(STATE, **state)
+    project = tempfile.mkdtemp(prefix="lvqa-judge-")
+    qdir = os.path.join(project, ".craftflow", "qa", WF)
+    os.makedirs(qdir)
+    open(os.path.join(qdir, "report.md"), "w").write(merged["report_text"])
+    open(os.path.join(qdir, "test-plan.md"), "w").write("# Test plan\n\n### S-001 add\n")
+    merged["project"] = project
+    if text is None:
+        failed = merged["executor"] and merged["executor"].get("STATUS") == "FAIL"
+        text = ANNOUNCE_TEXT + "\n" + (contract if contract is not None else contract_text("FAIL" if failed else "PASS"))
+    return qa.judge_qa(text, ran, merged, list(changes))[0]
 
 
 # the judge
@@ -88,7 +148,7 @@ check("SCENARIOS_TOTAL 0 fails", verdict(executor=dict(EXEC, SCENARIOS_TOTAL=0))
 check("a non-integer SCENARIOS_TOTAL fails", verdict(executor=dict(EXEC, SCENARIOS_TOTAL="3")), "FAIL:qa_executor_scenarios_total('3')")
 check("a leaked teardown fails", verdict(executor=dict(EXEC, TEARDOWN_STATUS="leaked")), "FAIL:qa_executor_teardown(leaked)")
 check("a contract nested under rationale is read too",
-      verdict(executor={"verdict": {"STATUS": "PASS"}, "rationale": {"SCENARIOS_TOTAL": 2, "TEARDOWN_STATUS": "clean", "FAILURE_CLASS_COUNTS": dict(COUNTS)}}), "PASS")
+      verdict(executor={"verdict": {"STATUS": "PASS"}, "rationale": {"SCENARIOS_TOTAL": 1, "SCENARIOS_PASSED": 1, "SCENARIOS_FAILED": 0, "TEARDOWN_STATUS": "clean", "FAILURE_CLASS_COUNTS": dict(COUNTS)}}), "PASS")
 check("a report that is still the template fails", verdict(report_text="# QA Report: {feature}\n\n**Verdict:** PASS | FAIL | BLOCKED\n").startswith("FAIL:report_invalid"), True)
 check("a report with a placeholder left over fails", verdict(report_text=report_text(extra="Run: {iso_ts}")).startswith("FAIL:report_invalid"), True)
 check("a report whose verdict line disagrees with STATUS fails", verdict(report_text=report_text("FAIL")).startswith("FAIL:report_invalid"), True)
@@ -100,6 +160,18 @@ check("a candidate with defect 0 fails",
       verdict(candidates=BUG, events=EVENTS + [{"event": "handoff_declined", "reason": "non_interactive"}]), "FAIL:defect_candidates_mismatch(defect=0,candidates=1)")
 check("a missing qa.bug_candidates is not an empty list", verdict(candidates=None), "FAIL:bug_candidates_missing")
 check("a corrupt event line is a judge failure", verdict(corrupt_events=2), "FAIL:corrupt_event_lines(2)")
+
+# H11 R9/R10: a run of nothing, a BLOCKED run, and a contract the validator rejects
+check("PASSED + FAILED of 0 fails (nothing ran)", verdict(executor=dict(EXEC, SCENARIOS_PASSED=0, SCENARIOS_FAILED=0)), "FAIL:qa_executor_no_scenario_ran")
+check("a BLOCKED executor status fails", verdict(executor=dict(EXEC, STATUS="BLOCKED", SCENARIOS_PASSED=0, SCENARIOS_FAILED=1), report_text=report_text("BLOCKED")),
+      "FAIL:qa_executor_blocked")
+check("no executor contract in the transcript fails", verdict(text=ANNOUNCE_TEXT), "FAIL:no_executor_contract_in_transcript")
+check("a contract that carries a flow mapping fails with a clear violation",
+      verdict(contract=contract_text().replace('exit_code: 0', 'exit_code: { a: 1 }', 1)).startswith("FAIL:qa_executor_contract_invalid(<contract>: inline flow mapping"), True)
+check("a contract the validator rejects fails (PASS with a HARNESS_ISSUES entry)",
+      verdict(contract=contract_text(HARNESS_ISSUES=["assertion vacuous"])).startswith("FAIL:qa_executor_contract_invalid("), True)
+check("a contract whose evidence ids are not the plan ids fails (the plan names S-001)",
+      verdict(contract=contract_text(EVIDENCE=[dict(EV, scenario="S-009 other")])).startswith("FAIL:qa_executor_contract_invalid(SCENARIOS_TOTAL"), True)
 
 # the terminal poll
 check("terminal: memory_finalized with no candidates", qa.is_terminal(dict(STATE)), True)
@@ -124,7 +196,7 @@ def git(project, *args):
 def scratch(tmp, name, edit_calc=False, with_report=True, corrupt_event=False, candidates_key=True, claude_md=True):
     scr = os.path.join(tmp, name)
     project = os.path.join(scr, "LV-QA")
-    wf = "wf-qa-live-1"
+    wf = WF
     os.makedirs(os.path.join(project, "calc"))
     open(os.path.join(project, "calc", "core.py"), "w").write("def add(a, b):\n    return a + b\n")
     git(project, "init", "-q")
@@ -140,13 +212,13 @@ def scratch(tmp, name, edit_calc=False, with_report=True, corrupt_event=False, c
         open(os.path.join(project, "CLAUDE.md"), "w").write(qa.CLAUDE_MD)
     qdir = os.path.join(project, ".craftflow", "qa", wf)
     os.makedirs(qdir)
-    open(os.path.join(qdir, "test-plan.md"), "w").write("# Test plan\n")
+    open(os.path.join(qdir, "test-plan.md"), "w").write("# Test plan\n\n### S-001 add\n")
     if with_report:
         open(os.path.join(qdir, "report.md"), "w").write(report_text())
     if edit_calc:
         open(os.path.join(project, "calc", "core.py"), "a").write("# edited\n")
     os.makedirs(os.path.join(scr, "transcripts"))
-    lines = [{"type": "assistant", "message": {"content": [{"type": "text", "text": ANNOUNCE_TEXT}]}}, {"type": "result", "result": "done"}]
+    lines = [{"type": "assistant", "message": {"content": [{"type": "text", "text": ANNOUNCE_TEXT + "\n" + contract_text()}]}}, {"type": "result", "result": "done"}]
     open(os.path.join(scr, "transcripts", "LV-QA.jsonl"), "w").write("".join(json.dumps(x) + "\n" for x in lines))
     return scr, project
 
@@ -221,7 +293,7 @@ check("the manifest has LV-QA and LV-QA-ROUTE", sorted(n for n in by_name if n.s
 check("the LV-QA command runs load_probe then LV-QA", "--only load_probe,LV-QA" in by_name.get("LV-QA", {}).get("command", ""), True)
 check("the LV-QA timeout covers the 3,600 s run", by_name.get("LV-QA", {}).get("timeout_seconds", 0) >= 3600 + 600, True)
 check("the LV-QA-ROUTE command is --only LV-QA-ROUTE", by_name.get("LV-QA-ROUTE", {}).get("command", "").endswith("--only load_probe,LV-QA-ROUTE"), True)
-check("control: a deep copy of the state does not change the verdict", qa.judge_qa(ANNOUNCE_TEXT, True, copy.deepcopy(STATE), [])[0], "PASS")
+check("control: a deep copy of the state does not change the verdict", verdict(**copy.deepcopy(STATE)), "PASS")
 
 if FAILS:
     print("FAILED: %d" % len(FAILS))

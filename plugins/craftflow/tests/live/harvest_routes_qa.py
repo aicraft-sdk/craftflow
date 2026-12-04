@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -125,6 +126,7 @@ def qa_state(project: Any) -> Dict[str, Any]:
         "types": sorted(a.get("workflow_type", "?") for a in arts.values()),
         "qa_workflows": qa_wfs,
         "wf": wf,
+        "project": str(project),
         "events": events,
         "corrupt_events": corrupt,
         "test_plan": sized("test-plan.md"),
@@ -154,11 +156,29 @@ def product_changes(project: Any, git_fn: Callable[..., str], seed_sha: str) -> 
     return sorted(keep)
 
 
+def extract_contract(text: str) -> Optional[str]:
+    """The last executor Router Contract body (`verdict:` ... through the end of its fence) in the assistant text, or None."""
+    blocks = re.findall(r"^verdict:[ \t]*\n.*?(?=^`{3}|^#{1,6} |\Z)", text, re.S | re.M)
+    return next((b for b in reversed(blocks) if "SCENARIOS_TOTAL" in b), None)
+
+
+def contract_problem(contract: str, project: Any, wf: Optional[str]) -> Optional[str]:
+    """The first reason the executor's own contract is invalid (the validator the router runs: parse problems, schema, cross-field rules and the
+    report and plan on disk, phase qa-execute), or None."""
+    from craftflow_contract_validate_pilot import SCHEMAS_DIR, parse_block_yaml_checked, validate_contract
+    from craftflow_contract_validate_qa_executor import qa_executor_violations
+    parsed, parse_problems = parse_block_yaml_checked(contract)
+    schema = json.loads((SCHEMAS_DIR / "qa-executor.json").read_text(encoding="utf-8"))
+    found = [{"field": "<contract>", "reason": r} for r in parse_problems] + validate_contract(parsed, schema)["violations"]
+    found += qa_executor_violations(parsed, str(project) if project else None, wf, "qa-execute")
+    return "%s: %s" % (found[0]["field"], found[0]["reason"][:160]) if found else None
+
+
 def announce_line(text: str, announce: str) -> Optional[str]:
     return next((line for line in text.splitlines() if announce in line), None)
 
 
-def _content_problem(state: Dict[str, Any], names: List[Any]) -> Optional[str]:
+def _content_problem(state: Dict[str, Any], names: List[Any], text: str = "") -> Optional[str]:
     """The first reason the run's own records do not hold up (a log with failure events, a result that is not a real run, a report that is
     still the template or disagrees with the counts), or None."""
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / "scripts"))  # the validator's own report rules: one owner
@@ -180,6 +200,17 @@ def _content_problem(state: Dict[str, Any], names: List[Any]) -> Optional[str]:
     problems = text_violations(state["report_text"], status, counts)
     if problems:
         return "FAIL:report_invalid(%s)" % problems[0][:120]
+    ran = [_executor_value(executor, k) for k in ("SCENARIOS_PASSED", "SCENARIOS_FAILED")]
+    if sum(n for n in ran if isinstance(n, int) and not isinstance(n, bool)) < 1:
+        return "FAIL:qa_executor_no_scenario_ran"
+    if status == "BLOCKED":
+        return "FAIL:qa_executor_blocked"
+    contract = extract_contract(text)
+    if contract is None:
+        return "FAIL:no_executor_contract_in_transcript"
+    invalid = contract_problem(contract, state.get("project"), state["wf"])
+    if invalid:
+        return "FAIL:qa_executor_contract_invalid(%s)" % invalid
     if state["candidates"] is None:
         return "FAIL:bug_candidates_missing"
     defects = counts.get("defect") if isinstance(counts, dict) else None
@@ -215,7 +246,7 @@ def judge_qa(text: str, ran: bool, state: Dict[str, Any], changes: List[str]) ->
         return "FAIL:no_memory_finalized", detail
     if changes:
         return "FAIL:product_code_changed(%s)" % ",".join(changes[:5]), detail
-    problem = _content_problem(state, names)
+    problem = _content_problem(state, names, text)
     if problem:
         return problem, detail
     if state["candidates"]:
