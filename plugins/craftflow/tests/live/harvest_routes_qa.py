@@ -45,6 +45,7 @@ HARNESS_OWN = (".craftflow/", ".pytest_cache/", ".ruff_cache/")  # the QA worksp
 DECLINE_REASON = "non_interactive"
 TERMINAL = ("handoff_declined", "handoff_started")
 CLAUDE_MD = "# Project\n\nThis project uses Craftflow: always invoke `craftflow:craftflow-router` on development tasks and follow its routing.\n"
+RUN_ENV = {"CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS": "0"}  # `claude -p` stops background subagents 10 min after the last turn; a QA planner or executor outlasts that (run 5)
 ROUTE_TOOLS ="--allowedTools=Bash,Read,Glob,Grep,Skill"  # read-only: the router's own file reads must work, a repair must not start
 QA_TOOLS ="--allowedTools=Bash,Write,Edit,Read,Glob,Grep,Skill,Task,Agent,TaskCreate,TaskUpdate,TaskGet,TaskList,LSP"
 
@@ -280,7 +281,7 @@ def step_qa(ctx: Dict[str, Any], h: Any) -> Tuple[str, Dict[str, Any]]:
     partial.update({"project": str(project), "seed_sha": ctx["seed_sha"], "stop_reason": "started"})
     try:
         extra = ("--output-format", "stream-json", "--verbose", "--max-turns", "250", QA_TOOLS)
-        rc, out, err, why = h.run_until(h.claude_cmd(ctx["plugin"], ctx["model"], extra), h.nested_env(project, ctx["scr"]), project,
+        rc, out, err, why = h.run_until(h.claude_cmd(ctx["plugin"], ctx["model"], extra), dict(h.nested_env(project, ctx["scr"]), **RUN_ENV), project,
                                         PROMPT, lambda: is_terminal(qa_state(project)), QA_TIMEOUT_S)
         tdir = ctx["scr"] / "transcripts"
         tdir.mkdir(exist_ok=True)

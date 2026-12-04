@@ -7,6 +7,7 @@ No claude, no network: every verdict input is a parameter of the judges; the `--
 """
 import copy
 import importlib.util
+import inspect
 import json
 import os
 import subprocess
@@ -285,6 +286,8 @@ for sid in ("LV-QA", "LV-QA-ROUTE"):
 check("LV-TRIAGE and LV-ROUTE stay pending", [s for s in ("LV-TRIAGE", "LV-ROUTE") if s in driver.NOT_REGISTERED], ["LV-TRIAGE", "LV-ROUTE"])
 check("the LV-QA seed names the router in a project CLAUDE.md", "craftflow:craftflow-router" in qa.CLAUDE_MD, True)
 check("the LV-QA seed carries no headless hint: the law has to carry non-interactive behaviour itself", any(w in qa.CLAUDE_MD.lower() for w in ("headless", "claude -p", "no one answers", "non-interactive")), False)
+check("the LV-QA session waits for its background subagents instead of stopping them 10 minutes after the last turn", qa.RUN_ENV, {"CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS": "0"})
+check("step_qa passes RUN_ENV to the claude process", "**RUN_ENV" in inspect.getsource(qa.step_qa), True)
 check("the driver stays within 500 lines", len(open(os.path.join(LIVE, "harvest_routes_roundtrip.py")).read().splitlines()) <= 500, True)
 check("the QA module stays within 500 lines", len(open(os.path.join(LIVE, "harvest_routes_qa.py")).read().splitlines()) <= 500, True)
 manifest = json.load(open(os.path.join(LIVE, "manifests", "harvest-routes.json")))
