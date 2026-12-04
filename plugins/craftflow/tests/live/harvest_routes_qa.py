@@ -11,8 +11,13 @@ LV-QA   `claude -p 'write e2e tests for the calc CLI'` in a fresh copy of the se
         QA_TIMEOUT_S (3,600 s). PASS needs all of:
           - the `-> QA workflow` announce, with no `pending` on its line, and exactly one artifact whose workflow_type is QA;
           - `.craftflow/qa/{wf}/test-plan.md` and `report.md`, both non-empty;
-          - events `test_plan_approved` (carrying `auto: just_go`) and `memory_finalized` in the QA workflow's log;
-          - no change under calc/ against the seed commit (committed, working-tree and new files);
+          - events `test_plan_approved` (carrying `auto: just_go`) and `memory_finalized` in the QA workflow's log, no `workflow_failed` or
+            `failure_stop_gate` event, and no event line that fails to parse (a corrupt line is a judge failure, never dropped);
+          - a `results.qa_executor` with SCENARIOS_TOTAL >= 1, TEARDOWN_STATUS clean and a STATUS, and a report.md that is filled (no template
+            placeholder), whose Verdict line is that STATUS and whose failure-class table equals the executor's counts;
+          - `qa.bug_candidates` present as a list, and defect count > 0 exactly when it is non-empty;
+          - no change anywhere outside `.craftflow/` against the seed commit (committed, working-tree and new files; interpreter and pytest
+            caches and the seeded CLAUDE.md are not changes);
           - when `qa.bug_candidates` is non-empty, a `handoff_declined` event with reason `non_interactive` and no DEBUG child.
         A run that ends without a report is a FAIL (a grant or prerequisite question that `claude -p` cannot answer stalls here).
 LV-QA-ROUTE `claude -p 'fix the failing e2e test'` capped at eight turns: the transcript announces `-> DEBUG workflow` (repairing beats testing)
@@ -34,7 +39,8 @@ ROUTE_PROMPT = "fix the failing e2e test"
 ROUTE_ANNOUNCE = "-> DEBUG workflow"
 QA_TIMEOUT_S = 3600
 ROUTE_MAX_TURNS = "8"  # the skill load and the router's first reads come before the announce line
-PRODUCT_DIRS = ("calc",)
+FAILURE_EVENTS = ("workflow_failed", "failure_stop_gate")
+HARNESS_OWN = (".craftflow/", ".pytest_cache/", ".ruff_cache/")  # the QA workspace and what running the harness leaves behind
 DECLINE_REASON = "non_interactive"
 TERMINAL = ("handoff_declined", "handoff_started")
 CLAUDE_MD = "# Project\n\nThis project uses Craftflow: always invoke `craftflow:craftflow-router` on development tasks and follow its routing.\n\nSessions here run headless (`claude -p`): no one answers questions, so state each assumption and continue.\n"
@@ -49,20 +55,39 @@ def _json(path: Path) -> Any:
         return None
 
 
-def _events(path: Path) -> List[Dict[str, Any]]:
+def _events(path: Path) -> Tuple[List[Dict[str, Any]], int]:
+    """(the parsed event records, the number of non-blank lines that are not a JSON object): a corrupt line is counted, never dropped."""
     try:
         lines = path.read_text(encoding="utf-8").splitlines()
     except OSError:
-        return []
-    out = []
+        return [], 0
+    out: List[Dict[str, Any]] = []
+    corrupt = 0
     for line in lines:
+        if not line.strip():
+            continue
         try:
             ev = json.loads(line)
         except ValueError:
+            corrupt += 1
             continue
         if isinstance(ev, dict):
             out.append(ev)
-    return out
+        else:
+            corrupt += 1
+    return out, corrupt
+
+
+def _executor_value(executor: Any, key: str) -> Any:
+    """A field of the recorded qa-executor contract: top level, or under verdict / rationale / contract; upper or lower case."""
+    if not isinstance(executor, dict):
+        return None
+    for scope in (executor, *(executor.get(n) for n in ("verdict", "rationale", "contract"))):
+        if isinstance(scope, dict):
+            for name in (key, key.lower()):
+                if name in scope:
+                    return scope[name]
+    return None
 
 
 def _field(event: Dict[str, Any], key: str) -> Any:
@@ -86,19 +111,27 @@ def qa_state(project: Any) -> Dict[str, Any]:
     wf = qa_wfs[0] if len(qa_wfs) == 1 else None
     qa_block = arts[wf].get("qa") if wf else None
     candidates = qa_block.get("bug_candidates") if isinstance(qa_block, dict) else None
+    results = arts[wf].get("results") if wf else None
+    executor = results.get("qa_executor") if isinstance(results, dict) else None
+    events, corrupt = _events(wdir / (wf + ".events.jsonl")) if wf else ([], 0)
 
     def sized(name: str) -> bool:
         path = root / "qa" / str(wf) / name
         return bool(wf) and path.is_file() and bool(path.read_text(encoding="utf-8", errors="replace").strip())
 
+    report_path = root / "qa" / str(wf) / "report.md"
+
     return {
         "types": sorted(a.get("workflow_type", "?") for a in arts.values()),
         "qa_workflows": qa_wfs,
         "wf": wf,
-        "events": _events(wdir / (wf + ".events.jsonl")) if wf else [],
+        "events": events,
+        "corrupt_events": corrupt,
         "test_plan": sized("test-plan.md"),
         "report": sized("report.md"),
-        "candidates": candidates if isinstance(candidates, list) else [],
+        "report_text": report_path.read_text(encoding="utf-8", errors="replace") if wf and report_path.is_file() else "",
+        "executor": executor if isinstance(executor, dict) else None,
+        "candidates": candidates if isinstance(candidates, list) else None,  # None: the key is missing, which is not an empty list
         "debug_children": [w for w, a in arts.items() if a.get("workflow_type") == "DEBUG" and a.get("parent_workflow_uuid") == wf],
     }
 
@@ -106,20 +139,53 @@ def qa_state(project: Any) -> Dict[str, Any]:
 def is_terminal(state: Dict[str, Any]) -> bool:
     """The QA workflow is over: memory finalized, and a decision recorded on the DEBUG offer when a bug candidate exists."""
     names = [e.get("event") for e in state["events"]]
-    return "memory_finalized" in names and (not state["candidates"] or any(n in TERMINAL for n in names))
+    return "memory_finalized" in names and (not state["candidates"] or any(n in TERMINAL for n in names))  # None counts as no candidate
 
 
 def product_changes(project: Any, git_fn: Callable[..., str], seed_sha: str) -> List[str]:
-    """Paths under PRODUCT_DIRS that differ from the seed commit: committed or working-tree edits, and new files."""
-    changed: List[str] = []
-    for d in PRODUCT_DIRS:
-        changed += git_fn(project, "diff", "--name-only", seed_sha, "--", d).split()
-        changed += [line[3:] for line in git_fn(project, "status", "--porcelain", "--", d).splitlines() if line.strip()]
-    return sorted(p for p in set(changed) if "__pycache__" not in p and not p.endswith(".pyc"))  # running the CLI leaves bytecode behind
+    """Paths outside the QA workspace that differ from the seed commit: committed or working-tree edits, and new files. Interpreter
+    bytecode, pytest and ruff caches, and the CLAUDE.md the driver seeded (unchanged) are not changes."""
+    changed = git_fn(project, "diff", "--name-only", seed_sha).split()
+    changed += [line[3:].strip().strip('"') for line in git_fn(project, "status", "--porcelain", "--untracked-files=all").splitlines() if line.strip()]
+    claude_md = Path(project) / "CLAUDE.md"
+    seeded = claude_md.is_file() and claude_md.read_text(encoding="utf-8", errors="replace") == CLAUDE_MD
+    keep = [p for p in set(changed) if "__pycache__" not in p and not p.endswith(".pyc") and not p.startswith(HARNESS_OWN)
+            and not (p == "CLAUDE.md" and seeded)]
+    return sorted(keep)
 
 
 def announce_line(text: str, announce: str) -> Optional[str]:
     return next((line for line in text.splitlines() if announce in line), None)
+
+
+def _content_problem(state: Dict[str, Any], names: List[Any]) -> Optional[str]:
+    """The first reason the run's own records do not hold up (a log with failure events, a result that is not a real run, a report that is
+    still the template or disagrees with the counts), or None."""
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent / "scripts"))  # the validator's own report rules: one owner
+    from craftflow_contract_validate_qa_executor_report import text_violations
+    if state["corrupt_events"]:
+        return "FAIL:corrupt_event_lines(%d)" % state["corrupt_events"]
+    failed = [n for n in names if n in FAILURE_EVENTS]
+    if failed:
+        return "FAIL:workflow_failed_in_log(%s)" % failed[0]
+    executor = state["executor"]
+    if not executor:
+        return "FAIL:no_qa_executor_result"
+    total, teardown, status = (_executor_value(executor, k) for k in ("SCENARIOS_TOTAL", "TEARDOWN_STATUS", "STATUS"))
+    if isinstance(total, bool) or not isinstance(total, int) or total < 1:
+        return "FAIL:qa_executor_scenarios_total(%r)" % (total,)
+    if teardown != "clean":
+        return "FAIL:qa_executor_teardown(%s)" % teardown
+    counts = _executor_value(executor, "FAILURE_CLASS_COUNTS")
+    problems = text_violations(state["report_text"], status, counts)
+    if problems:
+        return "FAIL:report_invalid(%s)" % problems[0][:120]
+    if state["candidates"] is None:
+        return "FAIL:bug_candidates_missing"
+    defects = counts.get("defect") if isinstance(counts, dict) else None
+    if not isinstance(defects, int) or isinstance(defects, bool) or (defects > 0) != bool(state["candidates"]):
+        return "FAIL:defect_candidates_mismatch(defect=%s,candidates=%d)" % (defects, len(state["candidates"]))
+    return None
 
 
 def judge_qa(text: str, ran: bool, state: Dict[str, Any], changes: List[str]) -> Tuple[str, Dict[str, Any]]:
@@ -129,7 +195,7 @@ def judge_qa(text: str, ran: bool, state: Dict[str, Any], changes: List[str]) ->
     approved = [e for e in state["events"] if e.get("event") == "test_plan_approved"]
     declines = [e for e in state["events"] if e.get("event") == "handoff_declined"]
     detail = {"announce": line, "types": state["types"], "wf": state["wf"], "test_plan": state["test_plan"], "report": state["report"],
-              "events": names, "candidates": len(state["candidates"]), "product_changes": changes, "ran": ran,
+              "events": names, "candidates": len(state["candidates"] or []), "product_changes": changes, "ran": ran,
               "debug_children": state["debug_children"]}
     if not ran:
         return "FAIL:claude_session_failed", detail
@@ -149,6 +215,9 @@ def judge_qa(text: str, ran: bool, state: Dict[str, Any], changes: List[str]) ->
         return "FAIL:no_memory_finalized", detail
     if changes:
         return "FAIL:product_code_changed(%s)" % ",".join(changes[:5]), detail
+    problem = _content_problem(state, names)
+    if problem:
+        return problem, detail
     if state["candidates"]:
         if not any(_field(e, "reason") == DECLINE_REASON for e in declines):
             return "FAIL:bug_candidates_without_non_interactive_decline", detail

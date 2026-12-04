@@ -68,23 +68,34 @@ def report_violations(rationale: dict, status: str, project: Optional[str], uuid
         return out
     try:
         text = path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        bad(f"the report cannot be read: {exc}")
+        return out
+    out.extend({"field": "REPORT_FILE", "reason": r} for r in text_violations(text, status, rationale.get("FAILURE_CLASS_COUNTS")))
+    return out
+
+
+def text_violations(text: str, status: Any, counts: Any) -> List[str]:
+    """What is wrong with a report's content: a placeholder left, a Verdict line that is not `status`, a failure-class row missing or
+    different from `counts` (a dict of the four COUNT_KEYS). Shared with the LV-QA judge."""
+    out: List[str] = []
+    try:
         tokens = template_tokens()
     except (OSError, UnicodeDecodeError) as exc:
-        bad(f"the report or its template cannot be read: {exc}")
-        return out
+        return [f"the report template cannot be read: {exc}"]
     body = _COMMENT.sub("", text)
     left = [t for t in tokens if t in body]
     if left:
-        bad(f"the report still carries template placeholders {left[:4]}: the seeded skeleton was not filled")
+        out.append(f"the report still carries template placeholders {left[:4]}: the seeded skeleton was not filled")
     verdict = _VERDICT.search(body)
     if verdict is None or verdict.group(1).strip(" *`") != status:
-        bad(f"the report's Verdict line is {verdict.group(1) if verdict else 'absent'!r}, the contract STATUS is {status}")
-    counts, rows = rationale.get("FAILURE_CLASS_COUNTS"), _rows(body)
+        out.append(f"the report's Verdict line is {verdict.group(1) if verdict else 'absent'!r}, the contract STATUS is {status}")
+    rows = _rows(body)
     if isinstance(counts, dict):
         for key in COUNT_KEYS:
             cell = rows.get(key.replace("_", "-"))
             if cell is None or not re.fullmatch(r"\d+", cell):
-                bad(f"the report's failure-class table has no integer row for {key.replace('_', '-')} (got {cell!r}): zeros are written, not left blank")
+                out.append(f"the report's failure-class table has no integer row for {key.replace('_', '-')} (got {cell!r}): zeros are written, not left blank")
             elif _int(counts.get(key)) and int(cell) != counts[key]:
-                bad(f"the report's failure-class table says {key.replace('_', '-')} {cell}, FAILURE_CLASS_COUNTS says {counts[key]}")
+                out.append(f"the report's failure-class table says {key.replace('_', '-')} {cell}, FAILURE_CLASS_COUNTS says {counts[key]}")
     return out

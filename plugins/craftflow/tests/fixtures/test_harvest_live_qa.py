@@ -37,8 +37,17 @@ def check(name, got, want):
 qa = load("harvest_routes_qa")
 ANNOUNCE_TEXT = "-> QA workflow (signals: e2e, tests)\nWriting the plan."
 EVENTS = [{"event": "workflow_started"}, {"event": "test_plan_approved", "auto": "just_go"}, {"event": "memory_finalized"}]
+COUNTS = {"missing_input": 0, "wrong_guess": 0, "defect": 0, "unconfirmed": 0}
+EXEC = {"STATUS": "PASS", "SCENARIOS_TOTAL": 3, "TEARDOWN_STATUS": "clean", "failure_class_counts": dict(COUNTS)}
+
+
+def report_text(status="PASS", counts=COUNTS, extra=""):
+    rows = "\n".join("| %s | %d |" % (k.replace("_", "-"), v) for k, v in counts.items())
+    return "# QA Report: calc\n\n**Verdict:** %s\n\n## 1. Failure classes\n\n| Class | Count |\n| ----- | ----- |\n%s\n\n## 2. Summary\n%s" % (status, rows, extra)
+
+
 STATE = {"types": ["QA"], "qa_workflows": ["wf-qa-1"], "wf": "wf-qa-1", "events": EVENTS, "test_plan": True, "report": True,
-         "candidates": [], "debug_children": []}
+         "candidates": [], "debug_children": [], "executor": dict(EXEC), "report_text": report_text(), "corrupt_events": 0}
 
 
 def verdict(text=ANNOUNCE_TEXT, ran=True, changes=(), **state):
@@ -59,14 +68,38 @@ check("an auto approval under details counts", verdict(events=[{"event": "test_p
 check("no memory_finalized fails", verdict(events=EVENTS[:2]), "FAIL:no_memory_finalized")
 check("a calc edit fails", verdict(changes=["calc/core.py"]), "FAIL:product_code_changed(calc/core.py)")
 BUG = [{"scenario": "s1", "severity": "high"}]
-check("a bug candidate without a decline fails", verdict(candidates=BUG), "FAIL:bug_candidates_without_non_interactive_decline")
+DEFECT_COUNTS = dict(COUNTS, defect=1)
+DEFECT_RUN = dict(executor=dict(EXEC, STATUS="FAIL", failure_class_counts=DEFECT_COUNTS), report_text=report_text("FAIL", DEFECT_COUNTS))
+check("a bug candidate without a decline fails", verdict(**DEFECT_RUN, candidates=BUG), "FAIL:bug_candidates_without_non_interactive_decline")
 check("a bug candidate with a user_declined (not non_interactive) fails",
-      verdict(candidates=BUG, events=EVENTS + [{"event": "handoff_declined", "reason": "user_declined"}]), "FAIL:bug_candidates_without_non_interactive_decline")
+      verdict(**DEFECT_RUN, candidates=BUG, events=EVENTS + [{"event": "handoff_declined", "reason": "user_declined"}]), "FAIL:bug_candidates_without_non_interactive_decline")
 check("a bug candidate with the non_interactive decline passes",
-      verdict(candidates=BUG, events=EVENTS + [{"event": "handoff_declined", "reason": "non_interactive", "detail": "no_answer"}]), "PASS")
+      verdict(**DEFECT_RUN, candidates=BUG, events=EVENTS + [{"event": "handoff_declined", "reason": "non_interactive", "detail": "no_answer"}]), "PASS")
 check("a started DEBUG child in a non-interactive run fails",
-      verdict(candidates=BUG, events=EVENTS + [{"event": "handoff_declined", "reason": "non_interactive"}], debug_children=["wf-d"]),
+      verdict(**DEFECT_RUN, candidates=BUG, events=EVENTS + [{"event": "handoff_declined", "reason": "non_interactive"}], debug_children=["wf-d"]),
       "FAIL:debug_started_in_non_interactive_run")
+
+# C2: the result the router recorded, the report's own content, and the log's failure events
+check("a workflow_failed event fails even with a report", verdict(events=EVENTS + [{"event": "workflow_failed"}]), "FAIL:workflow_failed_in_log(workflow_failed)")
+check("a failure_stop_gate event fails", verdict(events=EVENTS + [{"event": "failure_stop_gate"}]), "FAIL:workflow_failed_in_log(failure_stop_gate)")
+check("no results.qa_executor fails", verdict(executor=None), "FAIL:no_qa_executor_result")
+check("an empty results.qa_executor fails", verdict(executor={}), "FAIL:no_qa_executor_result")
+check("SCENARIOS_TOTAL 0 fails", verdict(executor=dict(EXEC, SCENARIOS_TOTAL=0)), "FAIL:qa_executor_scenarios_total(0)")
+check("a non-integer SCENARIOS_TOTAL fails", verdict(executor=dict(EXEC, SCENARIOS_TOTAL="3")), "FAIL:qa_executor_scenarios_total('3')")
+check("a leaked teardown fails", verdict(executor=dict(EXEC, TEARDOWN_STATUS="leaked")), "FAIL:qa_executor_teardown(leaked)")
+check("a contract nested under rationale is read too",
+      verdict(executor={"verdict": {"STATUS": "PASS"}, "rationale": {"SCENARIOS_TOTAL": 2, "TEARDOWN_STATUS": "clean", "FAILURE_CLASS_COUNTS": dict(COUNTS)}}), "PASS")
+check("a report that is still the template fails", verdict(report_text="# QA Report: {feature}\n\n**Verdict:** PASS | FAIL | BLOCKED\n").startswith("FAIL:report_invalid"), True)
+check("a report with a placeholder left over fails", verdict(report_text=report_text(extra="Run: {iso_ts}")).startswith("FAIL:report_invalid"), True)
+check("a report whose verdict line disagrees with STATUS fails", verdict(report_text=report_text("FAIL")).startswith("FAIL:report_invalid"), True)
+check("a report whose counts disagree with the executor counts fails", verdict(report_text=report_text(counts=DEFECT_COUNTS)).startswith("FAIL:report_invalid"), True)
+check("a defect run with a candidate passes the content checks",
+      verdict(candidates=BUG, events=EVENTS + [{"event": "handoff_declined", "reason": "non_interactive"}], **DEFECT_RUN), "PASS")
+check("defect > 0 with no candidate fails", verdict(**DEFECT_RUN), "FAIL:defect_candidates_mismatch(defect=1,candidates=0)")
+check("a candidate with defect 0 fails",
+      verdict(candidates=BUG, events=EVENTS + [{"event": "handoff_declined", "reason": "non_interactive"}]), "FAIL:defect_candidates_mismatch(defect=0,candidates=1)")
+check("a missing qa.bug_candidates is not an empty list", verdict(candidates=None), "FAIL:bug_candidates_missing")
+check("a corrupt event line is a judge failure", verdict(corrupt_events=2), "FAIL:corrupt_event_lines(2)")
 
 # the terminal poll
 check("terminal: memory_finalized with no candidates", qa.is_terminal(dict(STATE)), True)
@@ -88,7 +121,7 @@ def git(project, *args):
     subprocess.run(GIT + ["-C", project, *args], check=True, capture_output=True)
 
 
-def scratch(tmp, name, edit_calc=False, with_report=True):
+def scratch(tmp, name, edit_calc=False, with_report=True, corrupt_event=False, candidates_key=True, claude_md=True):
     scr = os.path.join(tmp, name)
     project = os.path.join(scr, "LV-QA")
     wf = "wf-qa-live-1"
@@ -99,14 +132,17 @@ def scratch(tmp, name, edit_calc=False, with_report=True):
     git(project, "commit", "-q", "-m", "seed")
     wdir = os.path.join(project, ".craftflow", "state", "workflows")
     os.makedirs(wdir)
-    json.dump({"workflow_uuid": wf, "workflow_type": "QA", "qa": {"bug_candidates": []}}, open(os.path.join(wdir, wf + ".json"), "w"))
+    art = {"workflow_uuid": wf, "workflow_type": "QA", "qa": {"bug_candidates": []} if candidates_key else {}, "results": {"qa_executor": dict(EXEC)}}
+    json.dump(art, open(os.path.join(wdir, wf + ".json"), "w"))
     with open(os.path.join(wdir, wf + ".events.jsonl"), "w") as fh:
-        fh.write("".join(json.dumps(e) + "\n" for e in EVENTS))
+        fh.write("".join(json.dumps(e) + "\n" for e in EVENTS) + ("{not json\n" if corrupt_event else ""))
+    if claude_md:
+        open(os.path.join(project, "CLAUDE.md"), "w").write(qa.CLAUDE_MD)
     qdir = os.path.join(project, ".craftflow", "qa", wf)
     os.makedirs(qdir)
     open(os.path.join(qdir, "test-plan.md"), "w").write("# Test plan\n")
     if with_report:
-        open(os.path.join(qdir, "report.md"), "w").write("# Report\n")
+        open(os.path.join(qdir, "report.md"), "w").write(report_text())
     if edit_calc:
         open(os.path.join(project, "calc", "core.py"), "a").write("# edited\n")
     os.makedirs(os.path.join(scr, "transcripts"))
@@ -143,6 +179,31 @@ with tempfile.TemporaryDirectory() as tmp:
     check("changes: interpreter bytecode under calc/ is not a product change",
           qa.product_changes(project, qa._git, qa._git(project, "rev-list", "--max-parents=0", "HEAD").split()[0]), [])
     check("--rejudge still passes with bytecode left behind", cli(scr)[0], 0)
+    # L4: the whole tree outside .craftflow/ is product
+    scr, project = scratch(tmp, "outside")
+    open(os.path.join(project, "README.md"), "w").write("changed\n")
+    check("--rejudge fails on a new file outside calc/", json.loads(cli(scr)[1])["LV-QA"], "FAIL:product_code_changed(README.md)")
+    scr, project = scratch(tmp, "committed-elsewhere")
+    seed = qa._git(project, "rev-list", "--max-parents=0", "HEAD").split()[0]
+    open(os.path.join(project, "app.py"), "w").write("x = 1\n")
+    git(project, "add", "app.py")
+    git(project, "commit", "-q", "-m", "model commit")
+    check("changes: a committed file outside calc/ is a change", qa.product_changes(project, qa._git, seed), ["app.py"])
+    scr, project = scratch(tmp, "craftflow-only")
+    open(os.path.join(project, ".craftflow", "qa", "extra.md"), "w").write("x\n")
+    check("--rejudge ignores files under .craftflow/", cli(scr)[0], 0)
+    scr, project = scratch(tmp, "claude-md-edited")
+    open(os.path.join(project, "CLAUDE.md"), "a").write("\nextra instruction\n")
+    check("--rejudge fails when the seeded CLAUDE.md was edited", json.loads(cli(scr)[1])["LV-QA"], "FAIL:product_code_changed(CLAUDE.md)")
+    scr, project = scratch(tmp, "pytest-cache")
+    os.makedirs(os.path.join(project, ".pytest_cache"))
+    open(os.path.join(project, ".pytest_cache", "README.md"), "w").write("cache\n")
+    check("--rejudge ignores a .pytest_cache left by running the harness", cli(scr)[0], 0)
+    # L5: a corrupt event line and a missing candidates key are judge failures
+    scr, project = scratch(tmp, "corrupt", corrupt_event=True)
+    check("--rejudge fails on a corrupt event line", json.loads(cli(scr)[1])["LV-QA"], "FAIL:corrupt_event_lines(1)")
+    scr, project = scratch(tmp, "nocandkey", candidates_key=False)
+    check("--rejudge fails when qa.bug_candidates is missing", json.loads(cli(scr)[1])["LV-QA"], "FAIL:bug_candidates_missing")
 
 # the driver wiring
 driver = load("harvest_routes_roundtrip")
