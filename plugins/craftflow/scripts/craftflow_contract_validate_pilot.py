@@ -3,7 +3,7 @@
 craftflow_contract_validate_pilot.py
 
 Schema-validates the nested `verdict:`/`rationale:` Router Contract YAML body
-emitted by the pilot write-agents (component-builder, planner, architecture-scanner, qa-researcher, qa-harness-builder) against a
+emitted by the pilot write-agents (component-builder, planner, architecture-scanner, qa-researcher, qa-harness-builder, qa-executor) against a
 per-agent JSON schema table under scripts/schemas/.
 
 Distinct from, and NOT a replacement for, craftflow_contract_validate.py --
@@ -295,7 +295,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         description="Schema-validate a pilot write-agent's nested verdict/rationale "
                      "Router Contract YAML body."
     )
-    parser.add_argument("--agent", required=True, choices=["component-builder", "planner", "architecture-scanner", "qa-researcher", "qa-harness-builder"])
+    parser.add_argument("--agent", required=True, choices=["component-builder", "planner", "architecture-scanner", "qa-researcher", "qa-harness-builder", "qa-executor"])
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--stdin", action="store_true")
     group.add_argument("--file")
@@ -304,7 +304,8 @@ def main(argv: Optional[List[str]] = None) -> int:
                              ".craftflow/codebase-health/<uuid>/report.html and enforce the cross-field rules "
                              "of craftflow_contract_validate_scanner.py")
     parser.add_argument("--project", default=None,
-                        help="architecture-scanner only: project root; CANDIDATES_FOUND then also needs the report file on disk")
+                        help="architecture-scanner and qa-executor: project root; CANDIDATES_FOUND (scanner) or REPORT_FILE (executor, required for a PASS) "
+                             "then also needs the report file on disk")
     args = parser.parse_args(argv)
 
     schema_path = SCHEMAS_DIR / f"{args.agent}.json"
@@ -338,6 +339,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     elif args.agent == "qa-harness-builder" and args.workflow_uuid is None:
         from craftflow_contract_validate_qa_harness import qa_harness_violations
         extra = qa_harness_violations(parsed)
+        result = {"valid": result["valid"] and not extra, "violations": result["violations"] + extra}
+    elif args.agent == "qa-executor" and args.workflow_uuid is None:
+        from craftflow_contract_validate_qa_executor import qa_executor_violations
+        extra = qa_executor_violations(parsed, args.project)
         result = {"valid": result["valid"] and not extra, "violations": result["violations"] + extra}
     elif args.workflow_uuid is not None:
         if args.agent != "architecture-scanner":
