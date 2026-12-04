@@ -71,11 +71,13 @@ You may create and edit test files, fixtures, factories and seed data; environme
 | 7 | Harness manifest | consumed by `scripts/craftflow_live_harness_runner.py --manifest` |
 | 8 | Teardown | destroys what was created and verifies the destruction |
 
-The report shape is not a deliverable: the router seeds `report.md` before the executor runs.
+The report shape is not a deliverable: the router seeds `report.md`.
 
 **Manifest.** Start from `templates/live-harness.template.json`, the canonical skeleton the runner parses; extend it, never fork it. It maps onto the env plan: `required_env` and `environment` from section 7, `setup[]` and `healthcheck` from section 4, `reset[]` and `seed[]` from section 5, `scenarios[]` (`given`, `when`, `then`, `command`, `expected`, `mode`) from the test plan, `cleanup[]` from section 9. One additive extension: `observations: []` per scenario for the DB, queue and log assertions the base schema cannot express. If the runner cannot read it yet, list that in `BLOCKED_ITEMS` and keep the assertions in the test code.
 
-**Readiness gating, not sleeping.** `sleep 30` is a race condition with a comment. Gate every service the harness starts on a real readiness signal (health endpoint, accepting port, completed migration, created topic) with a bounded timeout and a loud failure when it is hit.
+**Shell.** Harness scripts use POSIX `sh` or `bash` unless the repo already uses another; never `zsh`.
+
+**Readiness gating, not sleeping.** `sleep 30` is a race with a comment. Gate every service the harness starts on a real readiness signal (health endpoint, accepting port, completed migration, created topic) with a bounded timeout and a loud failure when it is hit.
 
 **Assertions must be able to fail.** Before you finish, check your own suite adversarially: no empty catches in setup, teardown or probes; teardown checks its own exit code; no unconditional skips; assert on specifics (the value, the shape, the log fields), never `toBeTruthy()`.
 

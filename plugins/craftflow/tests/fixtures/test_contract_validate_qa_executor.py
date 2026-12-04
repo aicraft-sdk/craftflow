@@ -381,12 +381,17 @@ check("BLOCKED with NEXT_ACTION complete is rejected",
 check("PASS with a COVERAGE_GAPS entry is rejected", fields(edit(passing(), r_COVERAGE_GAPS=["half the plan untested"])), (1, ["COVERAGE_GAPS"]))
 for value, ok in ((0, True), (100, True), (101, False), (-1, False)):
     check(f"CONFIDENCE {value} is {'valid' if ok else 'rejected'}", fields(edit(passing(), v_CONFIDENCE=value)), OK if ok else (1, ["CONFIDENCE"]))
-check("PASS evidence with exit_code 1 is rejected", fields(edit(passing(), r_EVIDENCE=[dict(EV, exit_code=1)])), (1, ["EVIDENCE"]))
+check("negative-test PASS row expecting exit 1 and exiting 1 is accepted", fields(edit(passing(), r_EVIDENCE=[dict(EV, expected="4301-digit operand rejected, exit 1", exit_code=1)])), OK)
+check("PASS row that states exit 1 but records exit_code 0 is rejected", fields(edit(passing(), r_EVIDENCE=[dict(EV, expected="operand rejected, exit 1", exit_code=0)])), (1, ["EVIDENCE"]))
+check("PASS row that states exit 0 but records exit_code 3 is rejected", fields(edit(passing(), r_EVIDENCE=[dict(EV, expected="exits 0 with one row", exit_code=3)])), (1, ["EVIDENCE"]))
+check("PASS row with no stated exit is not held to 0", fields(edit(passing(), r_EVIDENCE=[dict(EV, exit_code=1)])), OK)
 check("PASS evidence with no exit_code is not held to one", fields(edit(passing(), r_EVIDENCE=[dict(EV, exit_code=None)])), OK)
 
 print("[H11 R5 a COVERAGE_GAPS waiver names the whole id]")
 two_defects = edit(with_defect(), r_BUG_CANDIDATES=[], r_EVIDENCE=[dict(DEFECT_EV, scenario="S-2 empty cart")])
 check("a gap naming S-20 does not waive S-2", fields(edit(two_defects, r_COVERAGE_GAPS=["S-20 not reached"])), (1, ["BUG_CANDIDATES"]))
+check("a gap naming XS-2 does not waive S-2", fields(edit(two_defects, r_COVERAGE_GAPS=["XS-2 not reached"])), (1, ["BUG_CANDIDATES"]))
+check("a gap naming -S-2 does not waive S-2", fields(edit(two_defects, r_COVERAGE_GAPS=["x-S-2 not reached"])), (1, ["BUG_CANDIDATES"]))
 check("a gap naming S-2 waives S-2", fields(edit(two_defects, r_COVERAGE_GAPS=["S-2: repro not minimised"])), OK)
 
 print("[H11 R4 the PASS ids equal the plan ids]")

@@ -181,6 +181,15 @@ def _verdict_rules(verdict: dict, rationale: dict, status: str, action: Any, gra
         bad("NEXT_ACTION", "NEXT_ACTION gate needs STATUS BLOCKED and a non-empty GRANT_NEEDED")
 
 
+_STATED_EXIT = re.compile(r"\bexit(?:s|ed)?(?:\s+code)?\s*(?:of\s+|with\s+|=|:)?\s*(\d+)\b", re.IGNORECASE)
+
+
+def _stated_exit(expected: Any) -> Optional[int]:
+    """The exit code an `expected` string names (`exit 1`, `exits 0`), or None when it names none."""
+    found = _STATED_EXIT.search(expected) if isinstance(expected, str) else None
+    return int(found.group(1)) if found else None
+
+
 def _evidence_rules(rationale: dict, status: str, bad: Any) -> List[dict]:
     raw = rationale.get("EVIDENCE")
     entries = _entries(raw)
@@ -201,8 +210,9 @@ def _evidence_rules(rationale: dict, status: str, bad: Any) -> List[dict]:
     if len(set(names)) != len(names):
         bad("EVIDENCE", "two EVIDENCE entries name one scenario id: one entry per scenario")
     for index, entry in enumerate(good, start=1):
-        if status == "PASS" and entry.get("status") == "PASS" and entry.get("exit_code") is not None and entry.get("exit_code") != 0:
-            bad("EVIDENCE", f"entry {index} is PASS with exit_code {entry.get('exit_code')!r}: a passing command exits 0")
+        stated = _stated_exit(entry.get("expected"))
+        if entry.get("status") == "PASS" and stated is not None and _int(entry.get("exit_code")) and entry["exit_code"] != stated:
+            bad("EVIDENCE", f"entry {index} is PASS and expects exit {stated} but records exit_code {entry['exit_code']}: the command under test did not behave as expected")
         for key in ("scenario", "command", "expected", "actual"):
             if not _nonempty_str(entry.get(key)):
                 bad("EVIDENCE", f"entry {index} has no {key} string: `ran successfully` is not evidence")
