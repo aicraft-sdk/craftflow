@@ -1,0 +1,147 @@
+{
+  "id": "qa-standard",
+  "route": "QA",
+  "version": 1,
+  "initial": "qa-research",
+  "$comment": "Stage A model of references/qa-workflow.md (standard variant); no shadow wiring (ADR-0086). Pass-2 FINDINGS reach the approval gate with the findings on screen, and review and hunt are one state: both to confirm",
+  "counters": {
+    "rebuild": {
+      "cap": "policy:qa_rebuild_rounds_max",
+      "on_cap": "qa-rebuild-cap"
+    },
+    "preflight": {
+      "cap": "policy:qa_preflight_redispatch_max",
+      "on_cap": "qa-preflight-blocked-cap"
+    }
+  },
+  "states": {
+    "qa-research": {
+      "phases": ["qa-research"],
+      "agent": "qa-researcher",
+      "on": {
+        "DONE": "qa-plan",
+        "GRANT_NEEDED": "qa-grant-research",
+        "CONTRADICTION": "qa-source-contradiction"
+      }
+    },
+    "qa-grant-research": {
+      "type": "gate",
+      "gate": "qa_grant_needed",
+      "actions": [],
+      "on": {"USER_REPLY": "qa-research", "ABORT": "memory-finalize"}
+    },
+    "qa-source-contradiction": {
+      "type": "gate",
+      "gate": "qa_source_contradiction",
+      "actions": [],
+      "on": {"USER_REPLY": "qa-plan", "ABORT": "memory-finalize"}
+    },
+    "qa-plan": {
+      "phases": ["qa-plan"],
+      "agent": "planner",
+      "on": {"DONE": "qa-plan-review"}
+    },
+    "qa-plan-review": {
+      "phases": ["qa-plan-review"],
+      "agent": "plan-gap-reviewer",
+      "on": {"PASS": "qa-test-plan-approval", "FINDINGS": "qa-re-plan"}
+    },
+    "qa-re-plan": {
+      "phases": ["qa-re-plan"],
+      "agent": "planner",
+      "on": {"DONE": "qa-plan-review-2"}
+    },
+    "qa-plan-review-2": {
+      "phases": ["qa-plan-review-2"],
+      "agent": "plan-gap-reviewer",
+      "on": {"PASS": "qa-test-plan-approval", "FINDINGS": "qa-test-plan-approval"}
+    },
+    "qa-test-plan-approval": {
+      "type": "gate",
+      "gate": "qa_test_plan_approval",
+      "actions": [],
+      "on": {"APPROVE": "qa-preflight", "CHANGE": "qa-re-plan", "ABORT": "memory-finalize"}
+    },
+    "qa-preflight": {
+      "phases": ["qa-preflight"],
+      "agent": "qa-harness-builder",
+      "on": {
+        "READY": "qa-build",
+        "BLOCKED": {"target": "qa-preflight-prerequisites", "inc": "preflight"}
+      }
+    },
+    "qa-preflight-prerequisites": {
+      "type": "gate",
+      "gate": "qa_preflight_human_prerequisites",
+      "actions": [],
+      "on": {"USER_REPLY": "qa-preflight", "ABORT": "memory-finalize"}
+    },
+    "qa-preflight-blocked-cap": {
+      "type": "gate",
+      "gate": "qa_preflight_blocked_cap",
+      "actions": [],
+      "on": {"USER_REPLY": "qa-preflight", "ABORT": "memory-finalize"}
+    },
+    "qa-build": {
+      "phases": ["qa-build", "re-qa-build"],
+      "agent": "qa-harness-builder",
+      "on": {
+        "BUILT": "qa-review",
+        "GRANT_NEEDED": "qa-grant-build",
+        "BLOCKED": "qa-human-checkpoint"
+      }
+    },
+    "qa-grant-build": {
+      "type": "gate",
+      "gate": "qa_grant_needed",
+      "actions": [],
+      "on": {"USER_REPLY": "qa-build", "ABORT": "memory-finalize"}
+    },
+    "qa-human-checkpoint": {
+      "type": "gate",
+      "gate": "human_checkpoint",
+      "actions": [],
+      "on": {"USER_REPLY": "qa-build", "ABORT": "memory-finalize"}
+    },
+    "qa-review": {
+      "phases": ["qa-review", "qa-hunt"],
+      "agent": "code-reviewer",
+      "on": {
+        "CLEAN": "qa-execute",
+        "FINDINGS": {"target": "qa-build", "inc": "rebuild"}
+      }
+    },
+    "qa-rebuild-cap": {
+      "type": "gate",
+      "gate": "qa_rebuild_cap",
+      "actions": [],
+      "on": {"USER_REPLY": "qa-build", "ABORT": "memory-finalize"}
+    },
+    "qa-execute": {
+      "phases": ["qa-execute", "re-qa-execute"],
+      "agent": "qa-executor",
+      "on": {
+        "PASS": "memory-finalize",
+        "FAIL": "memory-finalize",
+        "BLOCKED": "memory-finalize",
+        "GRANT_NEEDED": "qa-grant-execute",
+        "HARNESS_ISSUES": {"target": "qa-build", "inc": "rebuild"}
+      }
+    },
+    "qa-grant-execute": {
+      "type": "gate",
+      "gate": "qa_grant_needed",
+      "actions": [],
+      "on": {"USER_REPLY": "qa-execute", "ABORT": "memory-finalize"}
+    },
+    "memory-finalize": {
+      "phases": ["memory-finalize"],
+      "effects": ["finalize_memory"],
+      "actions": ["memory_finalize", "stop_after_memory_sync"],
+      "on": {"DONE": "done"}
+    },
+    "done": {
+      "type": "final"
+    }
+  }
+}

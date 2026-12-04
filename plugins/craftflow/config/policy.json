@@ -6,6 +6,8 @@
   "doubt_cycles_max": 3,
   "fix_verify_cycles_max": 3,
   "plan_review_passes_max": 2,
+  "qa_rebuild_rounds_max": 2,
+  "qa_preflight_redispatch_max": 2,
   "worktree_merge": {
     "require_clean_tree": true,
     "lock_max_attempts": 9,

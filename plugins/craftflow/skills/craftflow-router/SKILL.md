@@ -478,6 +478,8 @@ Printed by `craftflow_policy.py --print-table`; each value is enforced by the na
 | `doubt_cycles_max` | `3` | `craftflow_gate_check.py` | verify-dispatch.md Doubt-Verify |
 | `fix_verify_cycles_max` | `3` | `craftflow_gate_check.py` | verify-dispatch.md Fix-Verify |
 | `plan_review_passes_max` | `2` | `craftflow_gate_check.py` | `references/plan-workflow.md` |
+| `qa_rebuild_rounds_max` | `2` | `craftflow_machine.py` | `references/qa-build-and-review.md` |
+| `qa_preflight_redispatch_max` | `2` | `craftflow_machine.py` | `references/qa-preflight-and-grants.md` |
 
 ### Loop caps
 

@@ -1129,3 +1129,12 @@ After signing: the 7 `PENDING (David)` cells become `David Gracia (YYYY-MM-DD)` 
 Signed 2026-11-19: David asked Claude in the AI Craft project chat (10:04 UTC) to sign and merge these rows for him, so
 Claude filled the 7 cells as `David Gracia (2026-11-19)` and set ADR-0077 to `status: accepted` in one commit; each
 row's Evidence cell records that. The three superseded Rewrites rows were not touched.
+
+H11 (OD-11 Option A, the QA workflow machines; ADR-0086 proposed). Signature: `PENDING (David)`. Two policy keys, `qa_rebuild_rounds_max` and
+`qa_preflight_redispatch_max` (integer 1 to 2, default 2), are added to `config/policy.json`, `scripts/schemas/policy.json`, the `craftflow_policy.py` defaults
+and `TABLE_ROWS`, and as two rows of the kernel `### Policy table` in `skills/craftflow-router/SKILL.md` (+204 B; the kernel ceiling in
+`tests/fixtures/prose-budget-baseline.json` goes from 36348 to 36552, a human decision). The literal `policy_value` reader the key-coverage test requires is `QA_CAPS` in
+`craftflow_machine.py`, which resolves the `policy:<key>` caps of `config/machines/qa-standard.json` and `qa-probe.json`. No baseline unit is rewritten: the table rows
+are new text and no baseline unit mentions the table, so there is no Signed behavior change row to generate (`--sbc-row` needs a baseline unit id) and
+`--diff` stays at `rows_missing_review: 0` with `row_errors` empty. The signer confirms the caps (2 and 2 mirror `qa-build-and-review.md` and `qa-preflight-and-grants.md`),
+the +204 B kernel draw and the raised ceiling, and signs by accepting ADR-0086.

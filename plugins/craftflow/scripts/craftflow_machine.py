@@ -36,13 +36,17 @@ import sys
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+from craftflow_policy import policy_value
+
 PLUGIN_ROOT = Path(__file__).resolve().parents[1]
 MACHINES_DIR = PLUGIN_ROOT / "config" / "machines"
 POLICY_PATH = PLUGIN_ROOT / "config" / "policy.json"
 FIXTURES_DIR = PLUGIN_ROOT / "tests" / "fixtures"
 TYPES = ("step", "choice", "gate", "final")
 KNOWN_GATES = ("clarification", "scope_selection", "checkpoint_decision", "human_checkpoint", "loop_cap_check_failed",
-               "persistence_repair", "policy_invalid", "candidate_choice", "needs_info", "build_transition")
+               "persistence_repair", "policy_invalid", "candidate_choice", "needs_info", "build_transition",
+               "qa_test_plan_approval", "qa_grant_needed", "qa_preflight_human_prerequisites", "qa_source_contradiction",
+               "qa_rebuild_cap", "qa_preflight_blocked_cap")
 FINALIZE = "finalize_memory"
 
 
@@ -59,10 +63,21 @@ def _edges(machine: dict) -> List[Tuple[str, str, str, Optional[str]]]:
     return out
 
 
+# PP-3: one literal policy_value call per QA cap; a counter whose cap is `policy:<key>` resolves these keys through it.
+QA_CAPS = {
+    "qa_rebuild_rounds_max": lambda policy: policy_value(policy, "qa_rebuild_rounds_max"),
+    "qa_preflight_redispatch_max": lambda policy: policy_value(policy, "qa_preflight_redispatch_max"),
+}
+
+
 def _cap(machine: dict, counter: str, policy: dict) -> Optional[int]:
     source = machine.get("counters", {}).get(counter, {}).get("cap", "")
     if source.startswith("policy:"):
-        value = policy.get(source[len("policy:"):])
+        key = source[len("policy:"):]
+        try:
+            value = QA_CAPS[key](policy) if key in QA_CAPS else policy.get(key)
+        except KeyError:  # the key is absent from the policy: no cap value, reported by validate
+            return None
         return value if isinstance(value, int) and not isinstance(value, bool) else None
     return None  # plan:phases is known only at run time
 

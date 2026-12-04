@@ -39,6 +39,8 @@ DEFAULTS: Dict[str, Any] = {
     "doubt_cycles_max": 3,
     "fix_verify_cycles_max": 3,
     "plan_review_passes_max": 2,
+    "qa_rebuild_rounds_max": 2,
+    "qa_preflight_redispatch_max": 2,
 }
 SCHEMA_PATH = Path(__file__).resolve().parent / "schemas" / "policy.json"
 MAX_POLICY_BYTES = 64 * 1024
@@ -226,6 +228,8 @@ TABLE_ROWS = (
     ("doubt_cycles_max", "`craftflow_gate_check.py`", "verify-dispatch.md Doubt-Verify"),
     ("fix_verify_cycles_max", "`craftflow_gate_check.py`", "verify-dispatch.md Fix-Verify"),
     ("plan_review_passes_max", "`craftflow_gate_check.py`", "`references/plan-workflow.md`"),
+    ("qa_rebuild_rounds_max", "`craftflow_machine.py`", "`references/qa-build-and-review.md`"),
+    ("qa_preflight_redispatch_max", "`craftflow_machine.py`", "`references/qa-preflight-and-grants.md`"),
 )
 
 

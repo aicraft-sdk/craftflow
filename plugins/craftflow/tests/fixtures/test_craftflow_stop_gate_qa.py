@@ -7,6 +7,7 @@ unresolved. This pins existing behaviour: it guards the day the QA route goes li
 """
 from __future__ import annotations
 
+import importlib
 import sys
 from pathlib import Path
 from typing import Any, Dict, List
@@ -14,7 +15,7 @@ from typing import Any, Dict, List
 PLUGIN_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PLUGIN_ROOT / "scripts"))
 
-import craftflow_stop_gate_core as core  # noqa: E402
+core = importlib.import_module("craftflow_stop_gate_core")
 
 QA_TOKENS = ("qa", "qa-research", "qa-plan", "qa-plan-review", "qa-re-plan", "qa-plan-review-2", "qa-preflight", "qa-build",
              "re-qa-build", "qa-review", "qa-hunt", "qa-execute", "re-qa-execute")

@@ -440,7 +440,7 @@ def test_shipped_policy_keys():
     check("shipped_policy_has_native_plan_mode_never", shipped.get("native_plan_mode") == "never", f"{shipped}")
     check("shipped_policy_has_plan_commit_never", shipped.get("plan_commit") == "never", f"{shipped}")
     # P6 ships the four loop-cap keys with their gate_check reader (B6); P7 ships worktree_merge with craftflow_worktree_finalize.py's four-key reader.
-    caps = {"remediation_cycles_max", "doubt_cycles_max", "fix_verify_cycles_max", "plan_review_passes_max"}
+    caps = {"remediation_cycles_max", "doubt_cycles_max", "fix_verify_cycles_max", "plan_review_passes_max", "qa_rebuild_rounds_max", "qa_preflight_redispatch_max"}
     check("shipped_policy_has_no_other_gate_keys", set(shipped) <= {"memory_write", "native_plan_mode", "plan_commit", "worktree_merge", "$comment"} | caps,
           f"{sorted(shipped)}")
 
