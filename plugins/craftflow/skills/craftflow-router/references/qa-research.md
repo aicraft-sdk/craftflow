@@ -27,7 +27,7 @@ Read-only, runs once, before the research fan-out. Enumerate every repository th
   - `superset`: say the record will be extended with the new members on write, never forked into a second record.
   - Print every entry of a non-empty `warnings` list on this screen, and name a renamed file when a later `write` returns a non-null `corrupt_renamed`.
 - The record lives at `topology/{slug}/topology.md` under `$CRAFTFLOW_QA_HOME` (default `~/.craftflow/qa`). It is machine-local memory, not a workflow artifact.
-- **Show the set on screen**: every candidate, its measured presence, its path. Get explicit confirmation of which repos are in scope for the code lane split. Dispatch the fan-out only after that confirmation.
+- **Show the set on screen**: every candidate, its measured presence, its path. Get explicit confirmation of which repos are in scope for the code lane split. Dispatch the fan-out only after that confirmation. On a non-interactive host the confirmation takes the measured set and a `tie` takes the first candidate (`_shared/route-qa.md`): state both and dispatch.
 - **Re-measure and re-present when the sources step surfaces a repo this set does not contain.** A ticket most often names the adjacent service nothing in the code points at. Fold the re-presentation into that step's own on-screen confirmation; do not raise a second gate.
 
 This gate cannot be deferred to the topology gate in `qa-plan`: that runs after the fan-out has returned, when every lane is spent and an offer can be honoured only by re-running research. A repo excluded here is excluded from the feature map, the test plan and the harness, silently.

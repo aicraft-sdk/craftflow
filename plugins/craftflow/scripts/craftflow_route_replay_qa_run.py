@@ -38,11 +38,12 @@ ROUTE_HEADINGS = ("### QA preparation", "### QA scope", "### QA isolation", "###
 WORKFLOW_HEADINGS = ("### QA start", "### QA task graph", "### QA probe graph", "### QA task-tool fallback")
 QA_PHASES = ("qa", "qa-research", "qa-plan", "qa-plan-review", "qa-re-plan", "qa-plan-review-2", "qa-preflight", "qa-build",
              "re-qa-build", "qa-review", "qa-hunt", "qa-execute", "re-qa-execute")
-NONINTERACTIVE = ("A non-interactive host", "sources question records no ticket", "repo-set confirmation takes the measured set",
+NONINTERACTIVE = ("A non-interactive host", "check your tool list first", "sources question records no ticket", "repo-set confirmation takes the measured set",
                   "where the tests live is not asked", "still asks all three")
 HALT_RULE = "On a non-interactive host the halting gates end the run"
 HALTING_GATES = ("qa_preflight_human_prerequisites", "qa_source_contradiction", "qa_rebuild_cap", "qa_preflight_blocked_cap", "qa_executor_failed")
-RESEARCH_ASSUMES = ("ask nothing: state the assumption that no ticket is known", "ask nothing: state the assumption that nothing is quarantined")
+RESEARCH_ASSUMES = ("ask nothing: state the assumption that no ticket is known", "ask nothing: state the assumption that nothing is quarantined",
+                    "On a non-interactive host the confirmation takes the measured set and a `tie` takes the first candidate")
 DORMANT = ("(pending", "; pending", "Not yet available", "not yet available")
 FILE_CAP = 18_500
 STUB_MARKS = ("(pending)", "Not yet used")

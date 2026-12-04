@@ -263,6 +263,8 @@ def wiring_controls() -> None:
           caught(r.REFS + "qa-research.md", "On a non-interactive host (`_shared/route-qa.md` `### QA gates and JUST_GO`) ask nothing", "x", "qa-research.md"), "")
     check("wiring: dropping the non-interactive disposition of the quarantine question is caught",
           caught(r.REFS + "qa-research.md", "On a non-interactive host ask nothing: state the assumption that nothing is quarantined", "x", "qa-research.md"), "")
+    check("wiring: dropping the non-interactive disposition of the repo-set confirmation is caught",
+          caught(r.REFS + "qa-research.md", "On a non-interactive host the confirmation takes the measured set", "x", "qa-research.md"), "")
     for gate in r.HALTING_GATES:
         check(f"wiring: the halting-gate rule names {gate}", gate in r.halt_rule_text(live[r.ROUTE_QA]), "")
     check("wiring: a dormant announce in route-qa.md is caught", caught(r.ROUTE_QA, "### QA preparation\n", "### QA preparation\n\nNot yet available; pending\n", "dormant"), "")
