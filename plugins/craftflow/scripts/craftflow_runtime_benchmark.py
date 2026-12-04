@@ -16,7 +16,8 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[3]
 REF_ROOT = ROOT / "ref-(dont-read-unless-specificly-mentioned)"
-STATE_ROOT = ROOT.parents[1] / ".craftflow" / "state"  # project root
+# project root; short installs (e.g. /opt/craftflow) fall back to the filesystem root, never IndexError at import
+STATE_ROOT = (ROOT.parents[1] if len(ROOT.parents) > 1 else Path(ROOT.anchor)) / ".craftflow" / "state"
 OUT_DIR = ROOT / "docs" / "benchmarks"
 TODAY = date.today().isoformat()
 

@@ -240,6 +240,8 @@ npx skills add aicraft-sdk/craftflow --skill cursor-router
 curl -fsSL https://raw.githubusercontent.com/aicraft-sdk/craftflow/main/plugins/craftflow/install-cursor.sh | bash
 ```
 
+Run from a local checkout, the script copies the rules from the plugin folder and downloads nothing; `CRAFTFLOW_OFFLINE=1` makes it fail instead of downloading when there is no checkout. Curl-piped, it downloads the rules from `main`; pin a release with `CRAFTFLOW_REF`, for example `curl -fsSL ... | CRAFTFLOW_REF=v1.48.0 bash`.
+
 `craftflow:retro`, `craftflow:status` and `craftflow:failure-digest` run a script that ships next to the skill, so they need a local checkout linked by `install-cursor.sh`; `npx skills add` copies only the skill folder and does not work for them.
 
 Craftflow will activate automatically on every dev request via `alwaysApply: true`.

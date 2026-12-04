@@ -1,24 +1,51 @@
 #!/usr/bin/env bash
 # install-cursor.sh — install Craftflow MDC rules into Cursor AI
 #
-# Safe to re-run (idempotent). Downloads rules directly; no git clone needed.
+# Safe to re-run (idempotent).
+# From a local checkout it copies the rules from this plugin folder (no network). Curl-piped, it downloads them.
 # Run via:  curl -fsSL https://raw.githubusercontent.com/aicraft-sdk/craftflow/main/plugins/craftflow/install-cursor.sh | bash
+#
+# Options (environment variables):
+#   CRAFTFLOW_REF=v1.48.0   download the rules from this tag or commit instead of main (curl-piped installs)
+#   CRAFTFLOW_OFFLINE=1     never download: fail if there is no local plugin folder to copy from
 
 set -euo pipefail
 
-CRAFTFLOW_REPO="https://raw.githubusercontent.com/aicraft-sdk/craftflow/main/plugins/craftflow"
-CURSOR_RULES_DIR="$HOME/.cursor/rules/core"
-# Override target for testing only — production (no override set) is unaffected.
+CRAFTFLOW_REF="${CRAFTFLOW_REF:-main}"
+CRAFTFLOW_OFFLINE="${CRAFTFLOW_OFFLINE:-0}"
+CRAFTFLOW_REPO="https://raw.githubusercontent.com/aicraft-sdk/craftflow/${CRAFTFLOW_REF}/plugins/craftflow"
+# Override targets for testing only — production (no override set) is unaffected.
+CURSOR_RULES_DIR="${CURSOR_RULES_DIR:-$HOME/.cursor/rules/core}"
 CURSOR_SKILLS_DIR="${CURSOR_SKILLS_DIR:-$HOME/.cursor/skills}"
+
+# A local checkout (the script run from a file next to rules/) is the source; nothing is downloaded.
+LOCAL_RULES_DIR=""
+if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
+  _here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+  if [ -f "$_here/rules/craftflow-router.mdc" ] && [ -f "$_here/rules/craftflow-state.mdc" ]; then
+    LOCAL_RULES_DIR="$_here/rules"
+  fi
+fi
+if [ -z "$LOCAL_RULES_DIR" ] && [ "$CRAFTFLOW_OFFLINE" = "1" ]; then
+  echo "  ✗ CRAFTFLOW_OFFLINE=1 but no local plugin folder to copy rules from: run this script from a craftflow checkout" >&2
+  exit 1
+fi
+
+install_rule() {
+  local name="$1"
+  if [ -n "$LOCAL_RULES_DIR" ]; then
+    cp "$LOCAL_RULES_DIR/$name" "$CURSOR_RULES_DIR/$name"
+    echo "  ✓ $name (copied from $LOCAL_RULES_DIR)"
+  else
+    curl -fsSL "$CRAFTFLOW_REPO/rules/$name" -o "$CURSOR_RULES_DIR/$name"
+    echo "  ✓ $name (downloaded from $CRAFTFLOW_REF)"
+  fi
+}
 
 echo "→ Craftflow MDC rules..."
 mkdir -p "$CURSOR_RULES_DIR"
-
-curl -fsSL "$CRAFTFLOW_REPO/rules/craftflow-router.mdc" -o "$CURSOR_RULES_DIR/craftflow-router.mdc"
-echo "  ✓ craftflow-router.mdc"
-
-curl -fsSL "$CRAFTFLOW_REPO/rules/craftflow-state.mdc" -o "$CURSOR_RULES_DIR/craftflow-state.mdc"
-echo "  ✓ craftflow-state.mdc"
+install_rule craftflow-router.mdc
+install_rule craftflow-state.mdc
 
 # Retire AIDLC if present
 AIDLC_RULE="$HOME/.cursor/rules/core/aidlc-routing.mdc"
