@@ -1,0 +1,90 @@
+#!/usr/bin/env python3
+"""
+craftflow_contract_validate_qa_executor_report.py
+
+The report-on-disk rules of the qa-executor contract, split from craftflow_contract_validate_qa_executor.py. The router seeds
+`.craftflow/qa/<uuid>/report.md` from templates/qa-report.template.md before the dispatch, so a file that merely exists proves nothing.
+The report must be:
+  - the workflow's own `.craftflow/qa/<uuid>/report.md` when the uuid is known (any `wf-...` path otherwise);
+  - filled: none of the template's own `{placeholder}` tokens left (read from the template, so a token added there is covered, and a route
+    path such as `/orders/{id}` quoted in a filled report is not one);
+  - in agreement with the contract: the `**Verdict:**` line is STATUS, and the failure-class table carries one integer row per
+    FAILURE_CLASS_COUNTS key equal to the contract's count.
+
+`report_violations(...)` returns [{"field", "reason"}, ...]; it never raises.
+"""
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from typing import Any, List, Optional
+
+TEMPLATE = Path(__file__).resolve().parent.parent / "templates" / "qa-report.template.md"
+REPORT_RE = re.compile(r"^\.craftflow/qa/wf-[A-Za-z0-9-]+/report\.md$")
+COUNT_KEYS = ("missing_input", "wrong_guess", "defect", "unconfirmed")
+_COMMENT = re.compile(r"<!--.*?-->", re.S)
+_TOKEN = re.compile(r"(?<!\$)\{[^{}\n]*[A-Za-z][^{}\n]*\}")
+_VERDICT = re.compile(r"^\*\*Verdict:\*\*[ \t]*(.*?)[ \t]*$", re.M)
+
+
+def _int(value: Any) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool)
+
+
+def template_tokens() -> List[str]:
+    """The `{placeholder}` tokens the seeded template carries outside its HTML comments."""
+    return sorted(set(_TOKEN.findall(_COMMENT.sub("", TEMPLATE.read_text(encoding="utf-8")))))
+
+
+def _rows(text: str) -> dict:
+    found = {}
+    for line in text.splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if line.strip().startswith("|") and len(cells) == 2 and cells[0] in {k.replace("_", "-") for k in COUNT_KEYS}:
+            found.setdefault(cells[0], cells[1])
+    return found
+
+
+def report_violations(rationale: dict, status: str, project: Optional[str], uuid: Optional[str], report_required: bool) -> List[dict]:
+    out: List[dict] = []
+
+    def bad(reason: str) -> None:
+        out.append({"field": "REPORT_FILE", "reason": reason})
+
+    report = rationale.get("REPORT_FILE")
+    if not isinstance(report, str) or not REPORT_RE.fullmatch(report):
+        bad("REPORT_FILE is `.craftflow/qa/<workflow_uuid>/report.md`, project-relative")
+        return out
+    if uuid is not None and report != f".craftflow/qa/{uuid}/report.md":
+        bad(f"REPORT_FILE is {report}, not this workflow's own .craftflow/qa/{uuid}/report.md")
+        return out
+    if project is None:
+        if report_required:
+            bad("a PASS needs the report on disk: validate with --project so the file can be checked")
+        return out
+    path = Path(project) / report
+    if not path.is_file():
+        bad(f"{report} is not a file under the project: prose is not a report")
+        return out
+    try:
+        text = path.read_text(encoding="utf-8")
+        tokens = template_tokens()
+    except (OSError, UnicodeDecodeError) as exc:
+        bad(f"the report or its template cannot be read: {exc}")
+        return out
+    body = _COMMENT.sub("", text)
+    left = [t for t in tokens if t in body]
+    if left:
+        bad(f"the report still carries template placeholders {left[:4]}: the seeded skeleton was not filled")
+    verdict = _VERDICT.search(body)
+    if verdict is None or verdict.group(1).strip(" *`") != status:
+        bad(f"the report's Verdict line is {verdict.group(1) if verdict else 'absent'!r}, the contract STATUS is {status}")
+    counts, rows = rationale.get("FAILURE_CLASS_COUNTS"), _rows(body)
+    if isinstance(counts, dict):
+        for key in COUNT_KEYS:
+            cell = rows.get(key.replace("_", "-"))
+            if cell is None or not re.fullmatch(r"\d+", cell):
+                bad(f"the report's failure-class table has no integer row for {key.replace('_', '-')} (got {cell!r}): zeros are written, not left blank")
+            elif _int(counts.get(key)) and int(cell) != counts[key]:
+                bad(f"the report's failure-class table says {key.replace('_', '-')} {cell}, FAILURE_CLASS_COUNTS says {counts[key]}")
+    return out

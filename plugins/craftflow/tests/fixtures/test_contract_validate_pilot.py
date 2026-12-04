@@ -470,6 +470,33 @@ rc, result = run_cli("architecture-scanner", VALID_SCANNER_YAML.replace('  REPOR
 check("CLI rejects a scanner contract with no REPORT_PATH (exit 1)", (rc, result["valid"]), (1, False))
 
 # ---------------------------------------------------------------------------
+# M4: the parser rejects what it cannot read instead of dropping or overwriting it
+# ---------------------------------------------------------------------------
+print("[parser: block scalars, duplicate keys and unparseable lines are violations]")
+rc, result = run_cli("component-builder", VALID_BUILDER_YAML)
+check("the valid builder body raises no parse violation", (rc, result["violations"]), (0, []))
+check("leading prose before verdict: is not inside the contract and is ignored",
+      run_cli("component-builder", "Here is my contract:\n" + VALID_BUILDER_YAML)[0], 0)
+for indicator in ("|", ">", "|-", ">-", "|+", ">+"):
+    body = VALID_BUILDER_YAML.replace('  SUMMARY: "built the contract validator fixture"', f"  SUMMARY: {indicator}\n    built the fixture", 1)
+    rc, result = run_cli("component-builder", body)
+    check(f"a block scalar indicator {indicator!r} as a value is rejected",
+          (rc, result["valid"], any("block scalar" in v["reason"] for v in result["violations"])), (1, False, True))
+body = VALID_BUILDER_YAML.replace("  STATUS: PASS\n", "  STATUS: FAIL\n  STATUS: PASS\n", 1)
+rc, result = run_cli("component-builder", body)
+check("a duplicate key inside verdict is rejected (the later value does not silently win)",
+      (rc, result["valid"], any("duplicate key" in v["reason"] for v in result["violations"])), (1, False, True))
+body = VALID_BUILDER_YAML.replace("      status: PASS\n", "      status: FAIL\n      status: PASS\n", 1)
+rc, result = run_cli("component-builder", body)
+check("a duplicate key inside a list-item mapping is rejected",
+      (rc, result["valid"], any("duplicate key" in v["reason"] for v in result["violations"])), (1, False, True))
+body = VALID_BUILDER_YAML.replace('  SUMMARY: "built the contract validator fixture"\n', '  SUMMARY: "built the contract validator fixture"\n  this line is not yaml at all\n', 1)
+rc, result = run_cli("component-builder", body)
+check("an unparseable line inside the contract is rejected",
+      (rc, result["valid"], any("unparseable" in v["reason"] for v in result["violations"])), (1, False, True))
+check("parse_block_yaml still returns only the dict (library callers are unchanged)", isinstance(parse_block_yaml(VALID_BUILDER_YAML), dict), True)
+
+# ---------------------------------------------------------------------------
 # Summary
 # ---------------------------------------------------------------------------
 print(f"\n{PASS} PASS, {FAIL} FAIL")

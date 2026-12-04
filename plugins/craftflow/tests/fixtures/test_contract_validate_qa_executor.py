@@ -27,8 +27,16 @@ WF = "wf-qa-20261204-120000-abcd1234"
 REPORT = f".craftflow/qa/{WF}/report.md"
 ROOT = tempfile.mkdtemp(prefix="qa-executor-contract-")
 os.makedirs(os.path.join(ROOT, ".craftflow", "qa", WF))
-with open(os.path.join(ROOT, REPORT), "w", encoding="utf-8") as handle:
-    handle.write("# QA Report\n")
+PLAN = os.path.join(ROOT, ".craftflow", "qa", WF, "test-plan.md")
+TEMPLATE = os.path.join(HERE, "../../templates/qa-report.template.md")
+
+
+def render_report(c, verdict=None, counts=None, extra=""):
+    """A filled report: the verdict line and the failure-class table carry what the contract says, no template placeholder is left."""
+    counts = counts if counts is not None else c["rationale"]["FAILURE_CLASS_COUNTS"]
+    rows = "\n".join(f"| {k.replace('_', '-')} | {counts[k]} |" for k in ("missing_input", "wrong_guess", "defect", "unconfirmed"))
+    return (f"# QA Report: orders\n\n**Verdict:** {verdict or c['verdict']['STATUS']}\n**Run:** 2026-12-04T12:00:00Z\n\n"
+            f"## 1. Failure classes\n\n| Class | Count |\n| ----- | ----- |\n{rows}\n\n## 2. Summary\n\nGET /orders/{{id}} answered.\n{extra}")
 
 NOTES = {"learnings": [], "patterns": [], "verification": [], "deferred": []}
 OBS = {"kind": "api", "expected": "201", "actual": "201", "result": "PASS"}
@@ -79,8 +87,9 @@ def yaml(contract):
     return "\n".join(ln for section in ("verdict", "rationale") for ln in emit(section, contract[section], 0)) + "\n"
 
 
-def run(body, project=ROOT):
+def run(body, project=ROOT, uuid=WF, phase=None):
     cmd = [sys.executable, SCRIPT_PATH, "--agent", "qa-executor", "--stdin"] + (["--project", project] if project else [])
+    cmd += (["--workflow-uuid", uuid] if uuid else []) + (["--phase", phase] if phase else [])
     p = subprocess.run(cmd, input=body, capture_output=True, text=True)
     try:
         return p.returncode, json.loads(p.stdout)
@@ -88,8 +97,12 @@ def run(body, project=ROOT):
         return p.returncode, None
 
 
-def fields(contract, project=ROOT):
-    code, result = run(yaml(contract), project)
+def fields(contract, project=ROOT, uuid=WF, phase=None, report=None):
+    """Write the report the contract describes (or `report` verbatim) to the project, then validate through the CLI."""
+    if project == ROOT:
+        with open(os.path.join(ROOT, REPORT), "w", encoding="utf-8") as handle:
+            handle.write(render_report(contract) if report is None else report)
+    code, result = run(yaml(contract), project, uuid, phase)
     return code, sorted({v["field"] for v in (result or {}).get("violations", [])})
 
 
@@ -268,6 +281,85 @@ check("a gate with no grant is rejected", fields(edit(passing(), **dict(BLOCKED,
 check("a grant named on a PASS is rejected", fields(edit(passing(), v_GRANT_NEEDED=["db_access"])), (1, ["GRANT_NEEDED"]))
 check("BLOCKED on a grant without NEXT_ACTION gate is rejected",
       fields(edit(passing(), **BLOCKED, v_GRANT_NEEDED=["db_access"], r_SCENARIOS_PASSED=0, r_SCENARIOS_BLOCKED=1, r_EVIDENCE=[dict(BLOCKED_EV)])), (1, ["NEXT_ACTION"]))
+
+print("[the report is this workflow's own, filled, and agrees with the contract]")
+seeded = open(TEMPLATE, encoding="utf-8").read()
+check("a report that is still the seeded template is rejected", fields(passing(), report=seeded), (1, ["REPORT_FILE"]))
+check("a filled report with one placeholder left over is rejected",
+      fields(passing(), report=render_report(passing(), extra="Run: {iso_ts}\n")), (1, ["REPORT_FILE"]))
+check("a report quoting a route path with braces (not a template token) is valid", fields(passing()), OK)
+check("a report naming another workflow's file while the uuid is known is rejected",
+      fields(edit(passing(), r_REPORT_FILE=".craftflow/qa/wf-qa-other/report.md")), (1, ["REPORT_FILE"]))
+check("a report whose verdict line disagrees with STATUS is rejected", fields(passing(), report=render_report(passing(), verdict="FAIL")), (1, ["REPORT_FILE"]))
+check("a report whose failure-class table disagrees with FAILURE_CLASS_COUNTS is rejected",
+      fields(with_defect(), report=render_report(with_defect(), counts={"missing_input": 0, "wrong_guess": 0, "defect": 0, "unconfirmed": 0})),
+      (1, ["REPORT_FILE"]))
+check("a report with an empty failure-class count cell is rejected",
+      fields(passing(), report=render_report(passing()).replace("| defect | 0 |", "| defect | |")), (1, ["REPORT_FILE"]))
+check("a report with no failure-class row for a count is rejected",
+      fields(passing(), report=render_report(passing()).replace("| unconfirmed | 0 |\n", "")), (1, ["REPORT_FILE"]))
+check("a FAIL with a seeded-template report is rejected too (the report is the record on every status)",
+      fields(with_defect(), report=seeded), (1, ["REPORT_FILE"]))
+check("without --workflow-uuid any well-formed wf path is still accepted", fields(passing(), uuid=None), OK)
+
+print("[M2 the PASS covers every scenario of the plan]")
+with open(PLAN, "w", encoding="utf-8") as handle:
+    handle.write("# Test Plan\n\n## 4. Scenarios\n\n### S-001 create order\n\ntext\n\n### S-002 empty cart\n\ntext\n")
+check("a PASS that ran 1 of 2 planned scenarios is rejected", fields(passing(), phase="qa-execute"), (1, ["SCENARIOS_TOTAL"]))
+check("the same PASS on the re-run phase is not measured against the plan", fields(passing(), phase="re-qa-execute"), OK)
+check("no --phase means the plan is not consulted", fields(passing()), OK)
+two = edit(passing(), r_SCENARIOS_TOTAL=2, r_SCENARIOS_PASSED=2, r_EVIDENCE=[dict(EV), dict(EV, scenario="S-002 empty cart")])
+check("a PASS that ran both planned scenarios is valid", fields(two, phase="qa-execute"), OK)
+check("a FAIL is not held to the plan count", fields(with_defect(), phase="qa-execute"), OK)
+os.remove(PLAN)
+check("a PASS under --phase whose test-plan.md is missing is rejected", fields(passing(), phase="qa-execute"), (1, ["SCENARIOS_TOTAL"]))
+
+print("[H3 every defect failure has a candidate or a named gap]")
+check("a defect FAIL with no candidate and no gap is rejected", fields(edit(with_defect(), r_BUG_CANDIDATES=[])), (1, ["BUG_CANDIDATES"]))
+check("a defect FAIL with no candidate but a COVERAGE_GAPS entry naming it is valid",
+      fields(edit(with_defect(), r_BUG_CANDIDATES=[], r_COVERAGE_GAPS=["S-002 empty cart: repro not minimised"])), OK)
+check("a COVERAGE_GAPS entry naming another scenario does not excuse it",
+      fields(edit(with_defect(), r_BUG_CANDIDATES=[], r_COVERAGE_GAPS=["S-009 something else"])), (1, ["BUG_CANDIDATES"]))
+
+print("[H4 scenario names are strings and candidates are unique]")
+for bogus in (["S-001"], {"a": 1}, 7, "", None):
+    check(f"an evidence scenario of {bogus!r} is rejected without raising", fields(edit(passing(), r_EVIDENCE=[dict(EV, scenario=bogus)])), (1, ["EVIDENCE"]))
+    check(f"a candidate scenario of {bogus!r} is rejected without raising",
+          fields(edit(with_defect(), r_BUG_CANDIDATES=[dict(CAND, scenario=bogus)]))[0], 1)
+check("two candidates for one scenario are rejected",
+      fields(edit(with_defect(), r_BUG_CANDIDATES=[dict(CAND), dict(CAND, title="same again")])), (1, ["BUG_CANDIDATES"]))
+check("a severity outside the vocabulary is rejected", fields(edit(with_defect(), r_BUG_CANDIDATES=[dict(CAND, severity="banana")])), (1, ["BUG_CANDIDATES"]))
+check("the library never raises on list-valued scenario names",
+      isinstance(qa_executor_violations(edit(with_defect(), r_EVIDENCE=[dict(DEFECT_EV, scenario=["x"])], r_BUG_CANDIDATES=[dict(CAND, scenario={"k": 1})]), None), list), True)
+
+print("[standards 2: a blocker justifies BLOCKED beside a failed scenario]")
+check("BLOCKED on a grant with a failed scenario and none blocked is valid",
+      fields(edit(with_defect(), **dict(BLOCKED, v_NEXT_ACTION="gate"), v_GRANT_NEEDED=["service_start"]), report=None), OK)
+check("BLOCKED on ENV_READY false with a failed scenario and none blocked is valid",
+      fields(edit(with_defect(), **BLOCKED, r_ENV_READY=False)), OK)
+
+print("[M1 a PASS is clean all the way down]")
+check("PASS with SKIPPED_ITEMS is rejected", fields(edit(passing(), r_SKIPPED_ITEMS=["S-002..S-020 skipped"])), (1, ["SKIPPED_ITEMS"]))
+check("PASS with BLOCKED_ITEMS is rejected", fields(edit(passing(), r_BLOCKED_ITEMS=["x"])), (1, ["BLOCKED_ITEMS"]))
+check("PASS with NEXT_ACTION abort is rejected", fields(edit(passing(), v_NEXT_ACTION="abort")), (1, ["NEXT_ACTION"]))
+check("PASS with SCENARIOS_FLAKY that disagrees with the evidence is rejected", fields(edit(passing(), r_SCENARIOS_FLAKY=3)), (1, ["SCENARIOS_FLAKY"]))
+check("a flaky evidence entry with SCENARIOS_FLAKY 1 is valid", fields(edit(passing(), r_SCENARIOS_FLAKY=1, r_EVIDENCE=[dict(EV, flaky=True)])), OK)
+check("PASS with ENV_MODE manual_instructions is rejected", fields(edit(passing(), r_ENV_MODE="manual_instructions")), (1, ["ENV_MODE"]))
+check("PASS with a HARNESS_ISSUES entry is rejected", fields(edit(passing(), r_HARNESS_ISSUES=["assertion is vacuous"])), (1, ["HARNESS_ISSUES"]))
+
+print("[M3 a PASS entry proves its observation points]")
+check("PASS evidence with no observation_points is rejected", fields(edit(passing(), r_EVIDENCE=[{k: v for k, v in EV.items() if k != "observation_points"}])), (1, ["EVIDENCE"]))
+check("PASS evidence with an empty observation_points list is rejected", fields(edit(passing(), r_EVIDENCE=[dict(EV, observation_points=[])])), (1, ["EVIDENCE"]))
+check("a lowercase not_checked point is still NOT_CHECKED and rejected",
+      fields(edit(passing(), r_EVIDENCE=[dict(EV, observation_points=[dict(OBS, result="not_checked")])])), (1, ["EVIDENCE"]))
+check("a padded ` pass ` point result normalises to PASS and is valid",
+      fields(edit(passing(), r_EVIDENCE=[dict(EV, observation_points=[dict(OBS, result=" pass ")])])), OK)
+check("a point result outside PASS|FAIL|NOT_CHECKED is rejected",
+      fields(edit(passing(), r_EVIDENCE=[dict(EV, observation_points=[dict(OBS, result="MAYBE")])])), (1, ["EVIDENCE"]))
+check("a FAIL point inside a PASS scenario is rejected",
+      fields(edit(passing(), r_EVIDENCE=[dict(EV, observation_points=[dict(OBS, result="FAIL")])])), (1, ["EVIDENCE"]))
+check("a stub_reach holding only null still blocks PASS (any non-empty list)",
+      fields(edit(passing(), r_EVIDENCE=[dict(EV, stub_reach=[None])])), (1, ["EVIDENCE"]))
 
 print("[fail closed]")
 code, result = run("not yaml at all")

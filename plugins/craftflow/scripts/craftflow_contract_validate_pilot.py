@@ -127,7 +127,15 @@ def _coerce_scalar(raw: str) -> Any:
     return raw
 
 
+_BLOCK_SCALAR_RE = re.compile(r"^[|>][+-]?\d*$")
+
+
 def parse_block_yaml(text: str) -> dict:
+    """The parsed contract only; see parse_block_yaml_checked for what the parser could not read."""
+    return parse_block_yaml_checked(text)[0]
+
+
+def parse_block_yaml_checked(text: str) -> tuple:
     """Minimal indentation-stack parser for the two-level `verdict:`/
     `rationale:` block-YAML subset this contract shape uses. Not a general
     YAML parser: no anchors/aliases, no non-empty inline flow *mappings*
@@ -152,6 +160,15 @@ def parse_block_yaml(text: str) -> dict:
 
     root: dict = {}
     stack: List[tuple] = [(-1, root)]
+    problems: List[str] = []
+    started = False  # lines before the first top-level `verdict:`/`rationale:` are prose around the contract, not inside it
+
+    def put(target: dict, key: str, value: Any) -> None:
+        if key in target:
+            problems.append(f"duplicate key {key!r}: the later value would silently win")
+        if isinstance(value, str) and _BLOCK_SCALAR_RE.match(value.strip()):
+            problems.append(f"block scalar indicator {value.strip()!r} as the value of {key!r}: write the value on one line, quoted")
+        target[key] = value
 
     def top_container(indent: int) -> Any:
         while len(stack) > 1 and stack[-1][0] >= indent:
@@ -162,6 +179,7 @@ def parse_block_yaml(text: str) -> dict:
     i = 0
     while i < n:
         indent, content = lines[i]
+        started = started or (indent == 0 and content in ("verdict:", "rationale:"))
         container = top_container(indent)
 
         m = _LIST_ITEM_RE.match(content)
@@ -174,15 +192,19 @@ def parse_block_yaml(text: str) -> dict:
                     value = value.strip()
                     item_dict: dict = {}
                     if value:
-                        item_dict[key] = _coerce_scalar(value)
+                        put(item_dict, key, _coerce_scalar(value))
                     container.append(item_dict)
                     stack.append((indent, item_dict))
                 else:
                     container.append(_coerce_scalar(item_content))
+            elif started:
+                problems.append(f"unparseable line {content[:60]!r}: a list item outside a list")
             i += 1
             continue
 
         if ":" not in content:
+            if started:
+                problems.append(f"unparseable line {content[:60]!r}: not a `key: value` or list item")
             i += 1
             continue
 
@@ -198,13 +220,13 @@ def parse_block_yaml(text: str) -> dict:
                     and (lines[i + 1][1].startswith("- ") or lines[i + 1][1] == "-")
                 )
                 child: Any = [] if next_is_list else {}
-                container[key] = child
+                put(container, key, child)
                 stack.append((indent, child))
             else:
-                container[key] = _coerce_scalar(value)
+                put(container, key, _coerce_scalar(value))
         i += 1
 
-    return root
+    return root, problems if started else []
 
 
 def _type_matches(value: Any, expected: str) -> bool:
@@ -302,7 +324,11 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--workflow-uuid", default=None,
                         help="architecture-scanner only, required there: pin REPORT_PATH to "
                              ".craftflow/codebase-health/<uuid>/report.html and enforce the cross-field rules "
-                             "of craftflow_contract_validate_scanner.py")
+                             "of craftflow_contract_validate_scanner.py. qa-executor: pin REPORT_FILE to "
+                             ".craftflow/qa/<uuid>/report.md")
+    parser.add_argument("--phase", default=None,
+                        help="qa-executor only: the dispatch phase; with --project and --workflow-uuid a PASS must cover every "
+                             "scenario of the workflow's test-plan.md unless the phase is re-qa-execute")
     parser.add_argument("--project", default=None,
                         help="architecture-scanner and qa-executor: project root; CANDIDATES_FOUND (scanner) or REPORT_FILE (executor, required for a PASS) "
                              "then also needs the report file on disk")
@@ -322,12 +348,14 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 1
 
     try:
-        parsed = parse_block_yaml(text)
+        parsed, parse_problems = parse_block_yaml_checked(text)
     except Exception as exc:
         print(json.dumps(_fail_closed(f"failed to parse contract body: {exc}")))
         return 1
 
     result = validate_contract(parsed, schema)
+    if parse_problems:
+        result = {"valid": False, "violations": result["violations"] + [{"field": "<contract>", "reason": r} for r in parse_problems]}
     if args.agent == "architecture-scanner" and args.workflow_uuid is None:
         # Without the uuid REPORT_PATH is unpinned: fail closed rather than accept any path.
         result = {"valid": False, "violations": result["violations"] + [
@@ -340,13 +368,13 @@ def main(argv: Optional[List[str]] = None) -> int:
         from craftflow_contract_validate_qa_harness import qa_harness_violations
         extra = qa_harness_violations(parsed)
         result = {"valid": result["valid"] and not extra, "violations": result["violations"] + extra}
-    elif args.agent == "qa-executor" and args.workflow_uuid is None:
+    elif args.agent == "qa-executor":
         from craftflow_contract_validate_qa_executor import qa_executor_violations
-        extra = qa_executor_violations(parsed, args.project)
+        extra = qa_executor_violations(parsed, args.project, args.workflow_uuid, args.phase)
         result = {"valid": result["valid"] and not extra, "violations": result["violations"] + extra}
     elif args.workflow_uuid is not None:
         if args.agent != "architecture-scanner":
-            result = _fail_closed("--workflow-uuid applies to --agent architecture-scanner only")
+            result = _fail_closed("--workflow-uuid applies to --agent architecture-scanner and qa-executor only")
         else:
             from craftflow_contract_validate_scanner import scanner_violations
             extra = scanner_violations(parsed, args.workflow_uuid, args.project)
