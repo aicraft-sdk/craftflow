@@ -995,7 +995,7 @@ Examples:
     parser.add_argument("--all",        action="store_true",    help="Show all workflows in a summary table")
     parser.add_argument("--verbose",    "-v", action="store_true", help="Agent chain, event timeline, narrative")
     parser.add_argument("--json",       action="store_true",    help="Emit structured JSON (for tooling / statusline)")
-    parser.add_argument("--statusline", action="store_true",    help="Single-line progress segment for the statusline (⚡ label pct% · state phase)")
+    parser.add_argument("--statusline", action="store_true",    help="Single-line progress segment for the statusline (⚡ label pct%% · state phase)")
     parser.add_argument("--project",    metavar="DIR",          help="Project root (auto-detected if omitted)")
     parser.add_argument("--specs",      action="store_true",    help="Read-only index of the project's living specs (portfolio roll-up)")
     parser.add_argument("--spec-dir",   metavar="DIR",          help="Override the living-spec directory (bypasses CLAUDE.md Doc Targets lookup)")

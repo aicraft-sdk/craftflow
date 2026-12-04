@@ -1,6 +1,12 @@
 #!/usr/bin/env python3
-"""SessionStart self-check: verifies every sibling craftflow_*.py hook script
+"""SessionStart self-check: verifies every craftflow_*.py hook script
 imports cleanly under the real python3 interpreter that hooks.json invokes.
+
+Which scripts: the ones the plugin's hook files (hooks/hooks.json and the
+Cursor hooks.json) register, which covers every module they import at load
+time. Dev and CI scripts that ship alongside them are not hooks and are not
+checked: importing all ~140 siblings cost 1.5-2 s per session. A tree with
+no readable hook file (a scratch dir) falls back to every sibling.
 
 Runs at every SessionStart. Silent (exit 0, no output) when every sibling
 script imports cleanly. On any import failure, emits a SessionStart
@@ -24,6 +30,7 @@ from __future__ import annotations
 import json
 import os
 import queue
+import re
 import subprocess
 import sys
 import threading
@@ -127,6 +134,24 @@ def discover_sibling_scripts(
     return result_box.get("siblings", []), None
 
 
+HOOK_FILES = ("hooks/hooks.json", "hooks.json")  # relative to the plugin root (Claude Code, Cursor)
+_HOOK_SCRIPT_RE = re.compile(r"scripts/(craftflow_[A-Za-z0-9_]+\.py)")
+
+
+def hook_registered_names(plugin_root: Path) -> set[str] | None:
+    """File names of the scripts the plugin's hook files register, or None when no hook file could be read."""
+    names: set[str] = set()
+    found = False
+    for rel in HOOK_FILES:
+        try:
+            text = (plugin_root / rel).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        found = True
+        names.update(_HOOK_SCRIPT_RE.findall(text))
+    return names if found else None
+
+
 def _last_nonblank_line(text: str) -> str:
     for line in reversed(text.splitlines()):
         if line.strip():
@@ -138,6 +163,8 @@ def check_script(scripts_dir: Path, script_path: Path) -> str | None:
     """Return None if script_path imports cleanly under python3, else a short
     human-readable failure reason (the exception's own summary line)."""
     module_name = script_path.stem
+    # -B on a read-only install: its cache writes can only fail, and a sandbox may log each one.
+    flags = [] if os.access(scripts_dir, os.W_OK) else ["-B"]
     try:
         # cf:shortcut: no process-group/session isolation here -- if a future
         # sibling script ever spawns its own grandchild process at import
@@ -146,7 +173,7 @@ def check_script(scripts_dir: Path, script_path: Path) -> str | None:
         # revisit (e.g. start_new_session=True + killpg on timeout) if one
         # ever does.
         result = subprocess.run(
-            [INTERPRETER, "-c", f"import {module_name}"],
+            [INTERPRETER, *flags, "-c", f"import {module_name}"],
             cwd=str(scripts_dir),
             stdin=subprocess.DEVNULL,
             capture_output=True,
@@ -434,6 +461,9 @@ def main() -> int:
         if discovery_error is not None:
             emit_discovery_error_warning(discovery_error, extra)
             return 0
+        registered = hook_registered_names(scripts_dir.parent)
+        if registered is not None:
+            siblings = [p for p in siblings if p.name in registered]
         if len(siblings) < MIN_EXPECTED_SIBLING_SCRIPTS:
             emit_low_count_warning(len(siblings), MIN_EXPECTED_SIBLING_SCRIPTS, extra)
             return 0

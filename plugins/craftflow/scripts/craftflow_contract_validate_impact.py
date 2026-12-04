@@ -42,7 +42,7 @@ from craftflow_contract_validate_pilot import (  # noqa: E402
     validate_contract,
 )
 
-REPO_ROOT = SCRIPT_DIR.parents[4]
+REPO_ROOT = SCRIPT_DIR.parents[4] if len(SCRIPT_DIR.parents) > 4 else Path(SCRIPT_DIR.anchor)  # short installs: no IndexError
 REPORT_PATH = REPO_ROOT / "docs" / "benchmarks" / "2026-09-26-contract-validation-impact.md"
 
 HONESTY_DISCLOSURE = (

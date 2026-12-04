@@ -26,7 +26,9 @@ from typing import Optional, Sequence, Set
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import craftflow_docs_rot_checks as checks
 
-ROOT = Path(__file__).resolve().parents[5]
+_HERE = Path(__file__).resolve()
+# Short installs (e.g. /opt/craftflow) have fewer ancestors: fall back to the filesystem root, never IndexError at import.
+ROOT = _HERE.parents[5] if len(_HERE.parents) > 5 else Path(_HERE.anchor)
 PLUGIN_REL = "tools/craftflow-plugin/plugins/craftflow"
 BASELINE_REL = f"{PLUGIN_REL}/tests/fixtures/docs-rot-baseline.json"
 

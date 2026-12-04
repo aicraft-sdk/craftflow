@@ -63,7 +63,8 @@ from craftflow_arch_lint import lint  # noqa: E402
 from craftflow_clean_state_check import scan  # noqa: E402
 from craftflow_feature_backlog import _compute_vcr  # noqa: E402
 
-REPO_ROOT = SCRIPT_DIR.parents[4]
+# Short installs (e.g. /opt/craftflow) have fewer ancestors: fall back to the filesystem root, never IndexError at import.
+REPO_ROOT = SCRIPT_DIR.parents[4] if len(SCRIPT_DIR.parents) > 4 else Path(SCRIPT_DIR.anchor)
 REPORT_PATH = REPO_ROOT / "docs" / "benchmarks" / "2026-09-26-harness-capabilities-impact.md"
 
 
