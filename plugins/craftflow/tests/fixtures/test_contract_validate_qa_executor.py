@@ -97,7 +97,7 @@ def run(body, project=ROOT, uuid=WF, phase=None):
         return p.returncode, None
 
 
-def fields(contract, project=ROOT, uuid=WF, phase=None, report=None):
+def fields(contract, project=ROOT, uuid=WF, phase="re-qa-execute", report=None):
     """Write the report the contract describes (or `report` verbatim) to the project, then validate through the CLI."""
     if project == ROOT:
         with open(os.path.join(ROOT, REPORT), "w", encoding="utf-8") as handle:
@@ -127,7 +127,7 @@ def edit(base, **changes):
 OK = (0, [])
 FAILED = dict(v_STATUS="FAIL", v_BLOCKING=True, v_NEXT_ACTION="remediation", v_PHASE_STATUS="partial", v_PHASE_EXIT_READY=False,
               v_PROOF_STATUS="gaps_found")
-BLOCKED = dict(v_STATUS="BLOCKED", v_BLOCKING=True, v_NEXT_ACTION="complete", v_PHASE_STATUS="blocked", v_PHASE_EXIT_READY=False,
+BLOCKED = dict(v_STATUS="BLOCKED", v_BLOCKING=True, v_NEXT_ACTION="abort", v_PHASE_STATUS="blocked", v_PHASE_EXIT_READY=False,
                v_PROOF_STATUS="gaps_found")
 BLOCKED_EV = dict(EV, status="BLOCKED", exit_code=1, actual="ECONNREFUSED on service api", failure_class=None)
 
@@ -187,7 +187,7 @@ check("a PASS scenario with a NOT_CHECKED observation point is rejected",
 
 print("[blocked scenarios force BLOCKED]")
 check("PASS with a blocked scenario is rejected",
-      fields(edit(passing(), r_SCENARIOS_TOTAL=2, r_SCENARIOS_PASSED=1, r_SCENARIOS_BLOCKED=1, r_EVIDENCE=[dict(EV), dict(BLOCKED_EV)])),
+      fields(edit(passing(), r_SCENARIOS_TOTAL=2, r_SCENARIOS_PASSED=1, r_SCENARIOS_BLOCKED=1, r_EVIDENCE=[dict(EV), dict(BLOCKED_EV, scenario="S-002 other")])),
       (1, ["SCENARIOS_PASSED", "STATUS"]))
 check("FAIL with a blocked scenario and no integrity failure is rejected (blocked forces BLOCKED)",
       fields(edit(passing(), **FAILED, r_SCENARIOS_PASSED=0, r_SCENARIOS_BLOCKED=1, r_EVIDENCE=[dict(BLOCKED_EV)])), (1, ["STATUS"]))
@@ -307,7 +307,7 @@ with open(PLAN, "w", encoding="utf-8") as handle:
     handle.write("# Test Plan\n\n## 4. Scenarios\n\n### S-001 create order\n\ntext\n\n### S-002 empty cart\n\ntext\n")
 check("a PASS that ran 1 of 2 planned scenarios is rejected", fields(passing(), phase="qa-execute"), (1, ["SCENARIOS_TOTAL"]))
 check("the same PASS on the re-run phase is not measured against the plan", fields(passing(), phase="re-qa-execute"), OK)
-check("no --phase means the plan is not consulted", fields(passing()), OK)
+check("no --phase with --project is a violation (the dispatch phase is how the plan is measured)", fields(passing(), phase=None), (1, ["--phase"]))
 two = edit(passing(), r_SCENARIOS_TOTAL=2, r_SCENARIOS_PASSED=2, r_EVIDENCE=[dict(EV), dict(EV, scenario="S-002 empty cart")])
 check("a PASS that ran both planned scenarios is valid", fields(two, phase="qa-execute"), OK)
 check("a FAIL is not held to the plan count", fields(with_defect(), phase="qa-execute"), OK)
@@ -345,7 +345,7 @@ check("PASS with NEXT_ACTION abort is rejected", fields(edit(passing(), v_NEXT_A
 check("PASS with SCENARIOS_FLAKY that disagrees with the evidence is rejected", fields(edit(passing(), r_SCENARIOS_FLAKY=3)), (1, ["SCENARIOS_FLAKY"]))
 check("a flaky evidence entry with SCENARIOS_FLAKY 1 is valid", fields(edit(passing(), r_SCENARIOS_FLAKY=1, r_EVIDENCE=[dict(EV, flaky=True)])), OK)
 check("PASS with ENV_MODE manual_instructions is rejected", fields(edit(passing(), r_ENV_MODE="manual_instructions")), (1, ["ENV_MODE"]))
-check("PASS with a HARNESS_ISSUES entry is rejected", fields(edit(passing(), r_HARNESS_ISSUES=["assertion is vacuous"])), (1, ["HARNESS_ISSUES"]))
+check("PASS with a HARNESS_ISSUES entry is rejected", fields(edit(passing(), r_HARNESS_ISSUES=["assertion is vacuous"])), (1, ["HARNESS_ISSUES", "REMEDIATION_NEEDED"]))
 
 print("[M3 a PASS entry proves its observation points]")
 check("PASS evidence with no observation_points is rejected", fields(edit(passing(), r_EVIDENCE=[{k: v for k, v in EV.items() if k != "observation_points"}])), (1, ["EVIDENCE"]))
@@ -360,6 +360,63 @@ check("a FAIL point inside a PASS scenario is rejected",
       fields(edit(passing(), r_EVIDENCE=[dict(EV, observation_points=[dict(OBS, result="FAIL")])])), (1, ["EVIDENCE"]))
 check("a stub_reach holding only null still blocks PASS (any non-empty list)",
       fields(edit(passing(), r_EVIDENCE=[dict(EV, stub_reach=[None])])), (1, ["EVIDENCE"]))
+
+print("[H11 R2/R3/R13 the verdict fields agree with STATUS]")
+MI_FAIL = dict(FAILED, r_SCENARIOS_PASSED=0, r_SCENARIOS_FAILED=1, r_EVIDENCE=[dict(EV, status="FAIL", failure_class="missing-input")],
+               r_FAILURE_CLASS_COUNTS={"missing_input": 1, "wrong_guess": 0, "defect": 0, "unconfirmed": 0})
+check("a missing-input FAIL is valid", fields(edit(passing(), **MI_FAIL)), OK)
+check("HARNESS_ISSUES with REMEDIATION_NEEDED false is rejected",
+      fields(edit(passing(), **MI_FAIL, r_HARNESS_ISSUES=["assertion vacuous"])), (1, ["REMEDIATION_NEEDED"]))
+check("HARNESS_ISSUES with REMEDIATION_NEEDED true and a remediation action is valid",
+      fields(edit(passing(), **MI_FAIL, v_REMEDIATION_NEEDED=True, r_HARNESS_ISSUES=["assertion vacuous"], r_REMEDIATION_REASON="harness")), OK)
+check("REMEDIATION_NEEDED true beside bug candidates is rejected",
+      fields(edit(with_defect(), v_REMEDIATION_NEEDED=True)), (1, ["BUG_CANDIDATES", "NEXT_ACTION"]))
+check("REMEDIATION_NEEDED true with a non-remediation action is rejected",
+      fields(edit(passing(), **dict(MI_FAIL, v_NEXT_ACTION="abort"), v_REMEDIATION_NEEDED=True)), (1, ["NEXT_ACTION"]))
+for field, value in (("PROOF_STATUS", "passed"), ("PHASE_EXIT_READY", True), ("NEXT_ACTION", "complete"), ("PHASE_STATUS", "completed")):
+    check(f"a FAIL claiming {field} {value!r} is rejected", fields(edit(passing(), **dict(MI_FAIL, **{f"v_{field}": value}))), (1, [field]))
+check("BLOCKED with NEXT_ACTION complete is rejected",
+      fields(edit(passing(), **dict(BLOCKED, v_NEXT_ACTION="complete"), r_ENV_READY=False, r_SCENARIOS_PASSED=0, r_SCENARIOS_BLOCKED=1, r_EVIDENCE=[dict(BLOCKED_EV)])),
+      (1, ["NEXT_ACTION"]))
+check("PASS with a COVERAGE_GAPS entry is rejected", fields(edit(passing(), r_COVERAGE_GAPS=["half the plan untested"])), (1, ["COVERAGE_GAPS"]))
+for value, ok in ((0, True), (100, True), (101, False), (-1, False)):
+    check(f"CONFIDENCE {value} is {'valid' if ok else 'rejected'}", fields(edit(passing(), v_CONFIDENCE=value)), OK if ok else (1, ["CONFIDENCE"]))
+check("PASS evidence with exit_code 1 is rejected", fields(edit(passing(), r_EVIDENCE=[dict(EV, exit_code=1)])), (1, ["EVIDENCE"]))
+check("PASS evidence with no exit_code is not held to one", fields(edit(passing(), r_EVIDENCE=[dict(EV, exit_code=None)])), OK)
+
+print("[H11 R5 a COVERAGE_GAPS waiver names the whole id]")
+two_defects = edit(with_defect(), r_BUG_CANDIDATES=[], r_EVIDENCE=[dict(DEFECT_EV, scenario="S-2 empty cart")])
+check("a gap naming S-20 does not waive S-2", fields(edit(two_defects, r_COVERAGE_GAPS=["S-20 not reached"])), (1, ["BUG_CANDIDATES"]))
+check("a gap naming S-2 waives S-2", fields(edit(two_defects, r_COVERAGE_GAPS=["S-2: repro not minimised"])), OK)
+
+print("[H11 R4 the PASS ids equal the plan ids]")
+def plan(text):
+    with open(PLAN, "w", encoding="utf-8") as handle:
+        handle.write(text)
+def passes(*names):
+    return edit(passing(), r_SCENARIOS_TOTAL=len(names), r_SCENARIOS_PASSED=len(names), r_EVIDENCE=[dict(EV, scenario=n) for n in names])
+plan("# Test Plan\n\n### S-001 create order\n\n### S-002 empty cart\n")
+check("evidence ids that are not the plan ids are rejected", fields(passes("S-001 a", "S-003 c"), phase="qa-execute"), (1, ["SCENARIOS_TOTAL"]))
+check("two evidence entries for one scenario are rejected", fields(passes("S-001 a", "S-001 a again"), phase="qa-execute"), (1, ["EVIDENCE", "SCENARIOS_TOTAL"]))
+check("evidence ids that equal the plan ids are valid", fields(passes("S-002 x", "S-001 y"), phase="qa-execute"), OK)
+check("a re-run on a subset of the plan is valid", fields(passes("S-002 x"), phase="re-qa-execute"), OK)
+check("a re-run naming a scenario the plan lacks is rejected", fields(passes("S-009 x"), phase="re-qa-execute"), (1, ["SCENARIOS_TOTAL"]))
+plan("# Test Plan\n\n### S0 - probe\n\n#### H1 name\n\n### Scenario 3: login\n\n### SC-12 x\n")
+check("the template heading forms (S0, H1, Scenario 3, SC-12) are all plan ids",
+      fields(passes("S0 probe", "H1 name", "Scenario 3 login", "SC-12 x"), phase="qa-execute"), OK)
+plan("# Test Plan\n\nno scenario headings here\n")
+check("a plan with no scenario heading is a violation under --phase", fields(passes("S-001 a"), phase="qa-execute"), (1, ["SCENARIOS_TOTAL"]))
+os.remove(PLAN)
+
+BT, FENCE = chr(96), chr(96) * 3
+print("[H11 R7 placeholders are template tokens in non-code text]")
+check("a token inside an inline code span is not a leftover", fields(passing(), report=render_report(passing(), extra=f"Run {BT}{{iso_ts}}{BT} shows.\n")), OK)
+check("a token inside a fenced block is not a leftover",
+      fields(passing(), report=render_report(passing(), extra=f"{FENCE}\nrun {{iso_ts}}\n{FENCE}\n")), OK)
+check("a token in plain text after a closed fence is still a leftover",
+      fields(passing(), report=render_report(passing(), extra=f"{FENCE}\nx\n{FENCE}\nRun: {{iso_ts}}\n")), (1, ["REPORT_FILE"]))
+check("an unclosed fence does not hide a leftover token",
+      fields(passing(), report=render_report(passing(), extra=f"{FENCE}\nRun: {{iso_ts}}\n")), (1, ["REPORT_FILE"]))
 
 print("[fail closed]")
 code, result = run("not yaml at all")

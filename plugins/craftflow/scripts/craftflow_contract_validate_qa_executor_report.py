@@ -6,8 +6,8 @@ The report-on-disk rules of the qa-executor contract, split from craftflow_contr
 `.craftflow/qa/<uuid>/report.md` from templates/qa-report.template.md before the dispatch, so a file that merely exists proves nothing.
 The report must be:
   - the workflow's own `.craftflow/qa/<uuid>/report.md` when the uuid is known (any `wf-...` path otherwise);
-  - filled: none of the template's own `{placeholder}` tokens left (read from the template, so a token added there is covered, and a route
-    path such as `/orders/{id}` quoted in a filled report is not one);
+  - filled: none of the template's own `{placeholder}` tokens left in the report's prose (read from the template, so a token added there is
+    covered; text in code spans and closed fences, and a route path such as `/orders/{id}`, is not checked);
   - in agreement with the contract: the `**Verdict:**` line is STATUS, and the failure-class table carries one integer row per
     FAILURE_CLASS_COUNTS key equal to the contract's count.
 
@@ -23,6 +23,7 @@ TEMPLATE = Path(__file__).resolve().parent.parent / "templates" / "qa-report.tem
 REPORT_RE = re.compile(r"^\.craftflow/qa/wf-[A-Za-z0-9-]+/report\.md$")
 COUNT_KEYS = ("missing_input", "wrong_guess", "defect", "unconfirmed")
 _COMMENT = re.compile(r"<!--.*?-->", re.S)
+_CODE = re.compile(r"^(`{3,}|~{3,}).*?^\1[ \t]*$|`[^`\n]*`", re.S | re.M)
 _TOKEN = re.compile(r"(?<!\$)\{[^{}\n]*[A-Za-z][^{}\n]*\}")
 _VERDICT = re.compile(r"^\*\*Verdict:\*\*[ \t]*(.*?)[ \t]*$", re.M)
 
@@ -31,9 +32,14 @@ def _int(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
+def _prose(text: str) -> str:
+    """The text outside HTML comments, closed code fences and inline code spans (an unclosed fence hides nothing)."""
+    return _CODE.sub("", _COMMENT.sub("", text))
+
+
 def template_tokens() -> List[str]:
-    """The `{placeholder}` tokens the seeded template carries outside its HTML comments."""
-    return sorted(set(_TOKEN.findall(_COMMENT.sub("", TEMPLATE.read_text(encoding="utf-8")))))
+    """The `{placeholder}` tokens the seeded template carries in its prose (not in comments or code)."""
+    return sorted(set(_TOKEN.findall(_prose(TEMPLATE.read_text(encoding="utf-8")))))
 
 
 def _rows(text: str) -> dict:
@@ -84,7 +90,8 @@ def text_violations(text: str, status: Any, counts: Any) -> List[str]:
     except (OSError, UnicodeDecodeError) as exc:
         return [f"the report template cannot be read: {exc}"]
     body = _COMMENT.sub("", text)
-    left = [t for t in tokens if t in body]
+    prose = _prose(text)
+    left = [t for t in tokens if t in prose]
     if left:
         out.append(f"the report still carries template placeholders {left[:4]}: the seeded skeleton was not filled")
     verdict = _VERDICT.search(body)
