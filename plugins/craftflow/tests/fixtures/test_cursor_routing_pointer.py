@@ -22,6 +22,8 @@ ROUTE_GATES = ("architecture_scanner_failed", "triage_agent_failed", "qa_researc
                "silent_failure_hunter_failed")
 # `candidate_choice` is answered by its own reply|action table: five rows for one gate, so it cannot live in the dict keyed by gate.
 CANDIDATE_CHOICE_REPLIES = ("any reply once a candidate is picked (the grill is running)", "a listed candidate number", '"None"', "a fresh unrelated request", "anything else")
+QA_GATES = ("qa_test_plan_approval", "qa_grant_needed", "qa_preflight_human_prerequisites", "qa_source_contradiction",
+            "qa_rebuild_cap", "qa_preflight_blocked_cap")
 POINTER = "Route by the shared doc's `## Intent Routing` table and rules (already read above); Cursor-only additions follow."
 
 _passes = 0
@@ -158,7 +160,38 @@ def main() -> int:
           and "skills/qa-strategy/SKILL.md" in builder_row, str(qa_rows.get("qa-harness-builder")))
     check("(h) the Cursor qa-harness-builder row states the preflight ceiling, the gate rule and the mutation floor",
           "SERVICES_PROVISIONED" in builder_row and "NEXT_ACTION: gate" in builder_row and "assertion_falsified" in builder_row, builder_row[:200])
-    check("(h) routes.md line 3 still announces QA as pending (the route stays dormant)", "QA and TRIAGE are not yet available" in routes, "")
+    line3 = routes.splitlines()[2] if len(routes.splitlines()) > 2 else ""
+    check("(h) routes.md line 3 announces only TRIAGE as pending: QA is live (H11)",
+          "TRIAGE is not yet available" in line3 and "QA" not in line3, line3)
+    check("(h) control: the old dormant sentence is gone", "QA and TRIAGE are not yet available" not in routes, "")
+    chain = block(routes, "### QA (Cursor chain)")
+    check("(i) routes.md has a ### QA (Cursor chain) section", bool(chain), "heading missing")
+    check("(i) the chain reads route-qa.md and route-advisory.md by path",
+          "skills/_shared/route-qa.md" in chain and "skills/_shared/route-advisory.md" in chain, chain[:300])
+    check("(i) the chain dispatches each agent through Task generalPurpose and never edits product code",
+          "generalPurpose" in chain and "never edits product code" in chain, chain[:300])
+    check("(i) the chain stamps phase_cursor and cursor-wf.json before each Task",
+          "phase_cursor" in chain and "cursor-wf.json" in chain and "before each" in chain, chain[:400])
+    check("(i) the chain names the qa-strategy skill Read by path",
+          "tools/craftflow-plugin/plugins/craftflow/skills/qa-strategy/SKILL.md" in chain, chain[:400])
+    check("(i) the chain names qa-execute, re-qa-execute and the DEBUG offer",
+          all(n in chain for n in ("qa-execute", "re-qa-execute", "qa-executor", "DEBUG")), chain[:400])
+    check("(i) the chain never maps a QA phase to a write agent", "debug-investigate" not in chain and "build-implement" not in chain, "")
+    check("(i) control: a chain missing the stamp is detected", not ("phase_cursor" in "### QA (Cursor chain)\nRead route-qa.md"), "")
+    executor_row = " ".join(qa_rows.get("qa-executor", []))
+    check("(j) the Agent File Paths table has a qa-executor row pointing at its agent file",
+          paths.get("qa-executor") == "`tools/craftflow-plugin/plugins/craftflow/agents/qa-executor.md`", str(paths.get("qa-executor")))
+    check("(j) the Cursor qa-executor row names the validator with --project, the report rule and the read-by-path rule",
+          "--agent qa-executor" in executor_row and "--project" in executor_row and "report.md" in executor_row
+          and "skills/qa-strategy/SKILL.md" in executor_row, executor_row[:300])
+    check("(j) the Cursor qa-executor row states the blocked, teardown and defect-only rules",
+          all(n in executor_row for n in ("BLOCKED", "teardown", "defect")), executor_row[:300])
+    qa_gate_rows = [r for r in all_rows if len(r) == 3 and r[0].strip("`") in QA_GATES]
+    present = sorted({r[0].strip("`") for r in qa_gate_rows})
+    check("(k) a gate answer row for each of the six QA gates", present == sorted(QA_GATES), f"present={present}")
+    check("(k) no QA gate row offers skip", all("skip" not in " ".join(r).lower() for r in qa_gate_rows), str(qa_gate_rows))
+    check("(k) the two cap stops answer only end or a named continuation, never automatically",
+          all(any(r[0].strip("`") == g and ("end" in r[1].lower()) for r in qa_gate_rows) for g in ("qa_rebuild_cap", "qa_preflight_blocked_cap")), str(qa_gate_rows))
     print()
     for e in _errors:
         print(e)

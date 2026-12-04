@@ -185,6 +185,9 @@ def rerun_controls() -> None:
     check("rerun: a second re-run is caught", broken(DEF, lambda sc: sc["steps"].append(copy.deepcopy(step(sc, "rerun")))), "")
 
 
+WIRED = (r.EXECUTE, r.HANDOFF, r.ROUTE_QA, r.WORKFLOW, r.PROTOCOL, r.DEBUG_WF) + tuple(r.REFS + n for n in r.STAGE_FILES)
+
+
 def live_controls() -> None:
     texts = {r.EXECUTE: "\n".join(p for f, p in r.DOC_PINS if f == r.EXECUTE) + "\n", r.HANDOFF: "\n".join(p for f, p in r.DOC_PINS if f == r.HANDOFF) + "\n"}
     check("pins: a synthetic law with every pin is clean", r.pin_problems(texts.__getitem__) == [], str(r.pin_problems(texts.__getitem__)))
@@ -204,15 +207,44 @@ def live_controls() -> None:
     check("live: the replay CLI registers and passes qa-happy-path.json", out.returncode == 0 and "FAIL" not in out.stdout, out.stdout[-500:] + out.stderr[-300:])
     with tempfile.TemporaryDirectory() as tmp:
         copy_root = Path(tmp) / "craftflow"
-        for rel in (r.EXECUTE, r.HANDOFF):
+        for rel in WIRED:
             (copy_root / rel).parent.mkdir(parents=True, exist_ok=True)
             (copy_root / rel).write_text("### stub (pending)\n\nNot yet used in this release.\n", encoding="utf-8")
         hollow = r.check_run(fixture(), copy_root)
         check("live: a hollow law (stub files) fails the pin check", any(p for name, p in hollow if "doc pins" in name), "")
+        check("live: a hollow law (stub files) fails the wiring check", any(p for name, p in hollow if "wiring" in name), "")
+
+
+def wiring_controls() -> None:
+    live = {rel: (PLUGIN_ROOT / rel).read_text(encoding="utf-8") for rel in WIRED}
+    check("wiring: the shipped files are clean", r.wiring_problems(live.__getitem__) == [], str(r.wiring_problems(live.__getitem__)))
+
+    def caught(rel: str, old: str, new: str, needle: str, every: bool = False) -> bool:
+        assert old in live[rel], f"the control needs {old!r} in {rel}"
+        mutated = dict(live, **{rel: live[rel].replace(old, new, -1 if every else 1)})
+        return any(needle in p for p in r.wiring_problems(mutated.__getitem__))
+
+    for heading in r.ROUTE_HEADINGS:
+        check(f"wiring: dropping {heading!r} from route-qa.md is caught", caught(r.ROUTE_QA, heading + "\n", "### x\n", heading), "")
+    for heading in r.WORKFLOW_HEADINGS:
+        check(f"wiring: dropping {heading!r} from qa-workflow.md is caught", caught(r.WORKFLOW, heading + "\n", "### x\n", heading), "")
+    check("wiring: a dormant announce in route-qa.md is caught", caught(r.ROUTE_QA, "### QA preparation\n", "### QA preparation\n\nNot yet available; pending\n", "dormant"), "")
+    check("wiring: a dormant stub in qa-workflow.md is caught", caught(r.WORKFLOW, "### QA start\n", "### QA start (pending\n", "dormant"), "")
+    check("wiring: a missing phase token is caught", caught(r.ROUTE_QA, "`re-qa-execute`", "`re-qa-exec`", "re-qa-execute", every=True), "")
+    check("wiring: a failure class dropped from the vocabulary is caught", caught(r.ROUTE_QA, "`wrong-guess`", "wrong", "wrong-guess", every=True), "")
+    check("wiring: the stage files out of order are caught",
+          caught(r.WORKFLOW, "`references/qa-execute.md`: `qa-execute`", "`references/qa-bug-handoff.md`: `qa-execute`", "stage files"), "")
+    check("wiring: an unmapped dispatcher row is caught",
+          caught(r.PROTOCOL, "| `qa-execute`, `re-qa-execute` | `craftflow:qa-executor` |", "| `qa-execute`, `re-qa-execute` | `craftflow:component-builder` |", "dispatcher row"), "")
+    check("wiring: a missing scaffold line is caught", caught(r.PROTOCOL, "- `## QA Bug Context` (built", "- `## QA Context` (built", "scaffold line"), "")
+    check("wiring: a DEBUG line over 200 B is caught", caught(r.DEBUG_WF, "runs the QA re-run.", "runs the QA re-run." + " x" * 100, "<= 200 B"), "")
+    check("wiring: a missing DEBUG line is caught", caught(r.DEBUG_WF, "## QA Bug Context", "## QA Bug", "<= 200 B"), "")
+    check("wiring: an oversize route file is caught",
+          any("over" in p for p in r.wiring_problems(dict(live, **{r.ROUTE_QA: live[r.ROUTE_QA] + "x" * r.FILE_CAP}).__getitem__)), "")
 
 
 def main() -> int:
-    for fn in (shape_controls, graph_controls, execute_controls, handoff_controls, rerun_controls, live_controls):
+    for fn in (shape_controls, graph_controls, execute_controls, handoff_controls, rerun_controls, live_controls, wiring_controls):
         print(f"[{fn.__name__}]")
         fn()
     print(f"\n{_passes} passed, {len(_errors)} failed")

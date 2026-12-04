@@ -105,6 +105,7 @@ flowchart LR
   agent_integration_verifier["integration-verifier"]
   agent_plan_bakeoff_judge["plan-bakeoff-judge"]
   agent_planner["planner"]
+  agent_qa_executor["qa-executor"]
   agent_qa_harness_builder["qa-harness-builder"]
   agent_qa_researcher["qa-researcher"]
   agent_silent_failure_hunter["silent-failure-hunter"]
@@ -135,6 +136,8 @@ flowchart LR
   agent_integration_verifier --> skill_craftflow_verification_before_completion
   agent_plan_bakeoff_judge --> skill_craftflow_planning_patterns
   agent_planner --> skill_craftflow_planning_patterns
+  agent_qa_executor --> skill_craftflow_qa_strategy
+  agent_qa_executor --> skill_craftflow_verification_before_completion
   agent_qa_harness_builder --> skill_craftflow_qa_strategy
   agent_qa_harness_builder --> skill_craftflow_verification_before_completion
   agent_qa_researcher --> skill_craftflow_qa_strategy
@@ -159,6 +162,7 @@ flowchart LR
 | `plan-bakeoff-judge` | `Read`, `Grep`, `Glob`, `LSP`, `Write`, `Edit`, `Bash` |
 | `plan-gap-reviewer` | `Read`, `Grep`, `Glob`, `LSP` |
 | `planner` | `Read`, `Edit`, `Write`, `Bash`, `Grep`, `Glob`, `Skill`, `LSP`, `WebFetch`, `TaskUpdate` |
+| `qa-executor` | `Read`, `Write`, `Bash`, `Grep`, `Glob`, `Skill`, `WebFetch` |
 | `qa-harness-builder` | `Read`, `Edit`, `Write`, `Bash`, `Grep`, `Glob`, `Skill`, `LSP`, `WebFetch` |
 | `qa-researcher` | `Read`, `Grep`, `Glob`, `Bash`, `Skill`, `LSP`, `WebFetch` |
 | `silent-failure-hunter` | `Read`, `Bash`, `Grep`, `Glob`, `Skill`, `LSP`, `WebFetch` |
@@ -167,6 +171,6 @@ flowchart LR
 
 ## Inventory
 
-- 17 agents (`agents/*.md`)
+- 18 agents (`agents/*.md`)
 - 38 skills (`skills/*/SKILL.md`)
 - 26 hook scripts wired in `hooks/hooks.json`

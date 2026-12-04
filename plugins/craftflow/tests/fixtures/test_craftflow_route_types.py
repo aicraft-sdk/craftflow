@@ -136,6 +136,13 @@ def test_sizes() -> None:
     for path in files:
         size = path.stat().st_size
         check(f"{path.name} <= {FILE_CAP} B", size <= FILE_CAP, str(size))
+    live_qa = [p for p in files if p.name == "route-qa.md" or p.name.startswith("qa-")]
+    check("the QA route and stage files are found", len(live_qa) >= 9, str([p.name for p in live_qa]))
+    for path in live_qa:
+        text = path.read_text(encoding="utf-8")
+        check(f"{path.name} is live: no pending marker and no 'not yet available'",
+              "(pending" not in text and "; pending" not in text and "not yet available" not in text.lower(), path.name)
+    check("control: a dormant stub is detected", "not yet available" in "Not yet available in this release.".lower(), "")
 
 
 def attribution_hits(root: Path) -> dict:

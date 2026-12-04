@@ -13,7 +13,7 @@ Every build, debug, review, and plan task routes through a single entry point th
 ## What it does
 
 - **Routes all dev tasks** — one router (`craftflow-router`) classifies intent and dispatches to the right agent chain automatically
-- **Agent chain** — 17 specialized agents: planner, component-builder, bug-investigator, code-reviewer, silent-failure-hunter, integration-verifier, and more
+- **Agent chain** — 18 specialized agents: planner, component-builder, bug-investigator, code-reviewer, silent-failure-hunter, integration-verifier, and more
 - **38 skills** — planning patterns, TDD, code generation, debugging, diff-driven docs, workflow status, workflow retrospectives, and others; the large ones keep a small core and load detail from `references/` on demand
 - **Hook system** — 32 hook bindings across 11 lifecycle events (Python) for memory protection, write guards, URL caching, and session continuity
 - **Shared state** — `.craftflow/state/` is readable by both Claude Code and Cursor
@@ -42,8 +42,9 @@ Each agent pins its model in its `model:` frontmatter line:
 | `bug-investigator` | opus | root-cause proof before any fix |
 | `doubt-verifier` | opus | adversarial verification of claims |
 | `architecture-scanner` | opus | deepening-candidate scan and HTML report for CODEBASE-HEALTH |
-| `qa-researcher` | sonnet | single-source QA scan with a Router Contract (QA route, dormant until it ships) |
-| `qa-harness-builder` | sonnet | QA preflight measurement and test-harness build with a Router Contract (QA route, dormant until it ships) |
+| `qa-researcher` | sonnet | single-source QA scan with a Router Contract (QA route) |
+| `qa-harness-builder` | sonnet | QA preflight measurement and test-harness build with a Router Contract (QA route) |
+| `qa-executor` | sonnet | Runs the approved QA test plan, classifies failures and writes the report with a Router Contract (QA route) |
 | `component-builder` | sonnet | TDD execution of an approved phase |
 | `code-reviewer` | sonnet | diff review |
 | `silent-failure-hunter` | sonnet | error-handling review |
@@ -68,7 +69,7 @@ Precedence: a per-dispatch `model` parameter > the frontmatter pin > `CLAUDE_COD
 | plan, design, spec | PLAN | brainstorming → planner → plan-gap-reviewer (bounded fresh review loop) |
 | review, audit | REVIEW | code-reviewer (advisory, read-only) |
 | zoom out, explain, how does X work, walk me through | ORIENT | inline answer from read-only exploration, no agents, no artifact |
-| test plan, e2e, integration test, test coverage, regression, QA | QA | qa-researcher (fan-out) → qa-plan → plan-gap-reviewer → qa-preflight → qa-harness-builder → code-reviewer ‖ silent-failure-hunter → qa-executor *(pending: available from a later release; until then routed by the pre-harvest order)* |
+| test plan, e2e, integration test, test coverage, regression, QA | QA | qa-researcher (fan-out) → qa-plan → plan-gap-reviewer → qa-preflight → qa-harness-builder → code-reviewer ‖ silent-failure-hunter → qa-executor (advisory: bug candidates go to a DEBUG offer) |
 | triage, incoming issues, look at #N | TRIAGE | triage-agent → optional grill → agent-ready brief *(pending: available from a later release; until then routed by the pre-harvest order)* |
 | codebase health, improve architecture, deepening, shallow modules | CODEBASE-HEALTH | architecture-scanner → HTML report → user picks → grill → PLAN handoff |
 | everything else (build, implement, create) | BUILD | **fast path** (no risk keywords): component-builder → integration-verifier. **Full chain** (risk keywords such as auth, schema, payment, secret): component-builder → code-reviewer ‖ silent-failure-hunter → integration-verifier → doc-syncer |

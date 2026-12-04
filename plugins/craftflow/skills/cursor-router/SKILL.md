@@ -88,6 +88,7 @@ All agent .md files live under:
 | architecture-scanner | `tools/craftflow-plugin/plugins/craftflow/agents/architecture-scanner.md` |
 | qa-researcher | `tools/craftflow-plugin/plugins/craftflow/agents/qa-researcher.md` |
 | qa-harness-builder | `tools/craftflow-plugin/plugins/craftflow/agents/qa-harness-builder.md` |
+| qa-executor | `tools/craftflow-plugin/plugins/craftflow/agents/qa-executor.md` |
 
 ## 1. Intent Routing
 
@@ -138,15 +139,13 @@ Usage) works at any time. The exemption never clears or consumes pending state.
 When both are null and the message matches a row's "Exempt when" column, do NOT route it. Read
 that row's skill file and follow it exactly, then stop. This path overrides § 2 Memory Load ("Run
 this before routing" does not apply: nothing is routed) and the § 10 ALWAYS-write rules:
-Do not create a workflow artifact, do not write `cursor-wf.json`, do not dispatch any `Task`, do
-not run memory finalization. Each skill is read-only. Only these three skills are exempt; every other
-request is routed normally. If the row's skill directory under `~/.cursor/skills/` is missing,
+Do not create a workflow artifact, do not write `cursor-wf.json`, do not dispatch any `Task`, no
+memory finalization. Each skill is read-only. Only these three skills are exempt. If the row's skill directory under `~/.cursor/skills/` is missing,
 read the workspace copy `tools/craftflow-plugin/plugins/craftflow/skills/<skill>/SKILL.md` instead,
 under the workspace root from `git rev-parse --show-toplevel` (write it as the quoted expression `"$(git rev-parse --show-toplevel || pwd)"`, never unquoted or pasted; a
 Conductor-provisioned workspace carries it with its scripts); only if that is missing too, tell the user
 to re-run `install-cursor.sh` from a local checkout and stop. A message that matches
-a row's "NOT exempt" column, or matches no row clearly, is a normal development request — it is
-NOT exempt and falls through to the routing table below.
+a row's "NOT exempt" column, or matches no row clearly, is a normal development request: not exempt, routed below.
 
 Route by the shared doc's `## Intent Routing` table and rules (already read above); Cursor-only additions follow.
 

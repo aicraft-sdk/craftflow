@@ -1,6 +1,6 @@
 ### routes (pending)
 
-QA and TRIAGE are not yet available in this release. For those, announce `-> {ROUTE} workflow (signals: …; pending)`, then route the request by the pre-harvest order ERROR → DEBUG, PLAN → PLAN, REVIEW → REVIEW, otherwise BUILD, and continue under that route's law.
+TRIAGE is not yet available in this release. For it, announce `-> TRIAGE workflow (signals: …; pending)`, then route the request by the pre-harvest order ERROR → DEBUG, PLAN → PLAN, REVIEW → REVIEW, otherwise BUILD, and continue under that route's law.
 
 ### ORIENT
 
@@ -21,14 +21,25 @@ Announce `-> CODEBASE-HEALTH workflow (signals: {matched keywords})`, then `Read
 5. Terminal: run the Memory Update inline and append `workflow_completed` (§ 8 step 8). `NO_CANDIDATES` and a declined choice end here with no handoff.
 6. Handoff: a saved design hands off to PLAN with no question, by `### Advisory handoff (Cursor)` with `--host cursor --target PLAN --input {design_file} --input-kind design --source-route CODEBASE-HEALTH`; announce `-> handing off to PLAN (design: {path})`.
 
+### QA (Cursor chain)
+
+Announce `-> QA workflow (signals: {matched keywords})`, then `Read()` `tools/craftflow-plugin/plugins/craftflow/skills/_shared/route-qa.md` and `tools/craftflow-plugin/plugins/craftflow/skills/_shared/route-advisory.md`. Write `cursor-wf.json` as at any workflow start, with type `QA` and `phase_cursor: qa`. The chain is advisory: it never edits product code and never edits the tests of the code under test.
+
+- One `Task` per agent (`subagent_type: generalPurpose`, foreground), with the agent brief from this skill's Agent File Paths table. Each brief says to `Read()` `tools/craftflow-plugin/plugins/craftflow/skills/qa-strategy/SKILL.md` first, because a `generalPurpose` Task does not load an agent's `skills:` frontmatter.
+- Stamp `phase_cursor` and the phase status in `cursor-wf.json` before each Task, and set the Task Phase to the stamped value. `qa-preflight` is stamped as itself, never left at `qa`.
+- Order: `qa-research` (one Task per source), grants negotiation, `qa-plan`, `qa-plan-review` (`qa-re-plan` and `qa-plan-review-2` only on findings), `qa_test_plan_approval`, `qa-preflight`, `qa-build`, `qa-review` and `qa-hunt`, `qa-execute` by the `qa-executor` agent (`re-qa-execute` after a DEBUG fix). The probe scope skips the review, hunt and plan-review tasks. The stage law is the `qa-*.md` files named by `references/qa-workflow.md`.
+- Every Task carries `Denied reads:` and the `## Grants` block. A returned contract is validated by `### Cursor QA contracts`; a failed contract sets `pending_gate` to `{agent}_failed`.
+- A bug candidate is persisted to the workflow artifact first. The DEBUG offer follows `### Advisory handoff (Cursor)` and is asked once, even under JUST_GO.
+
 ### Cursor QA contracts
 
-The QA route is not live yet; these rows are the contract checks its Cursor chain applies once it is. A Cursor `generalPurpose` Task never loads an agent's `skills:` frontmatter, so the brief names the skill file to Read by path.
+These rows are the contract checks the QA chain applies. A Cursor `generalPurpose` Task never loads an agent's `skills:` frontmatter, so the brief names the skill file to Read by path.
 
 | Agent | Contract check |
 |---|---|
 | qa-researcher | Validate with `scripts/craftflow_contract_validate_pilot.py --agent qa-researcher --stdin`. `STATUS=PASS` needs full or partial `SOURCE_COVERAGE` with a non-empty `USER_FLOW` or `SYSTEM_FLOW`, or empty or unavailable coverage with a `SOURCE_COVERAGE_REASON`; `STATUS=BLOCKED` needs `NEXT_ACTION: gate`, a non-empty `GRANT_NEEDED` and `BLOCKING true`; `STATUS=PASS` needs `BLOCKING false`, and with partial coverage a `SOURCE_COVERAGE_REASON` or a `GAPS` entry; a `complete: false` surface entry needs a `GAPS` entry. The brief tells the agent to Read `skills/qa-strategy/SKILL.md` first. |
 | qa-harness-builder | Validate with `scripts/craftflow_contract_validate_pilot.py --agent qa-harness-builder --stdin`. The dispatch names `MODE: preflight` or `MODE: harness`. A preflight needs `SERVICES_PROVISIONED: []` (a non-empty value is a FAIL), and a non-empty `HUMAN_PREREQUISITES` or `CURRENCY_GATE` is `STATUS=BLOCKED` with `NEXT_ACTION: gate`, never PASS or FAIL; every failing check carries a `classification` of `missing-input`, `wrong-guess` or `defect`. A harness `STATUS=PASS` needs `RERUN_CLEAN` and `TEARDOWN_VERIFIED` true and at least one `assertion_falsified` mutation, and a `survived` mutation is a FAIL. `PRODUCT_CODE_TOUCHED: true` is a FAIL in both modes. The brief tells the agent to Read `skills/qa-strategy/SKILL.md` first. |
+| qa-executor | Validate with `scripts/craftflow_contract_validate_pilot.py --agent qa-executor --project . --stdin`; the project path is how the validator proves `.craftflow/qa/{wf}/report.md` is on disk. `STATUS=PASS` needs every scenario passed, none blocked or failed, teardown clean, the environment ready and the report on disk; any blocked scenario forces BLOCKED; a leaked or not_run teardown forces FAIL; touched test or product code forces FAIL. Only `defect` failures become bug candidates. The brief tells the agent to Read `skills/qa-strategy/SKILL.md` first. |
 
 ### Advisory handoff (Cursor)
 
@@ -76,3 +87,12 @@ Applied by § 1's precedence check when `pending_gate` does not start with `phas
 | `candidate_choice` | "None" | terminal declined: run the Memory Update, append `workflow_completed`, no handoff; clear `pending_gate` |
 | `candidate_choice` | a fresh unrelated request | terminal declined: run the Memory Update, append `workflow_completed`, no handoff; clear `pending_gate` |
 | `candidate_choice` | anything else | re-ask the same question verbatim and keep `pending_gate`; a fresh unrelated request is the row above, not this one |
+| `qa_test_plan_approval` | "approve" | append `test_plan_approved`; clear `pending_gate`; stamp `qa-preflight` and dispatch it |
+| `qa_test_plan_approval` | a change request | run `qa-re-plan` with the change in `## Requirements`, then `qa-plan-review-2`; `pending_gate` stays until the plan is approved |
+| `qa_grant_needed` | each grant named granted or denied | write the grants into `qa.negotiation.grants`; append `grant_recorded`; clear `pending_gate`; re-dispatch the blocked phase (cap 2) |
+| `qa_preflight_human_prerequisites` | "done" or the currency choices | re-dispatch a fresh `qa-preflight` (stamp `phase_cursor` first); clear `pending_gate` |
+| `qa_source_contradiction` | the authoritative source | record it in the feature map; clear `pending_gate`; continue to `qa-plan` |
+| `qa_rebuild_cap` | "another round: <notes>" | run one more `re-qa-build` round with the notes, recorded as user-authorized; clear `pending_gate` |
+| `qa_rebuild_cap` | "end" | record `workflow_failed`; run terminal memory; clear `pending_gate` |
+| `qa_preflight_blocked_cap` | "done" | re-run `qa-preflight` once; clear `pending_gate` |
+| `qa_preflight_blocked_cap` | "end" | record `workflow_failed`; run terminal memory; clear `pending_gate` |

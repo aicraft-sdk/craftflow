@@ -5,6 +5,7 @@
 3. Preserve failed attempt counting semantics: the investigator counts `[DEBUG-N]:` entries after the most recent reset marker.
 
 Record BASE once before the first investigator; follow-ups keep it.
+A DEBUG workflow carrying `## QA Bug Context` reads `references/qa-bug-handoff.md` before its first dispatch and, after `memory_finalized`, runs the QA re-run.
 
 ### DEBUG task graph
 

@@ -82,16 +82,20 @@ def duplicate_problems(text: str) -> List[str]:
 
 HARNESS_KEY: Key = ("kind:remfix", "origin:qa-harness-builder")
 HARNESS_AGENT = "`craftflow:qa-harness-builder`"
+EXECUTOR_AGENT = "`craftflow:qa-executor`"
 
 
 def required_row_problems(table: Dict[Key, str]) -> List[str]:
-    """The QA harness-builder routes must exist and map to the harness builder."""
+    """The QA harness-builder routes must exist and map to the harness builder; the execute phases map to the executor."""
     problems = []
     if table.get(HARNESS_KEY) != HARNESS_AGENT:
         problems.append(f"{HARNESS_KEY!r} must map to {HARNESS_AGENT}, got {table.get(HARNESS_KEY)!r}")
     for phase in ("qa-preflight", "qa-build", "re-qa-build"):
         if table.get(phase) != HARNESS_AGENT:
             problems.append(f"{phase!r} must map to {HARNESS_AGENT}, got {table.get(phase)!r}")
+    for phase in ("qa-execute", "re-qa-execute"):
+        if table.get(phase) != EXECUTOR_AGENT:
+            problems.append(f"{phase!r} must map to {EXECUTOR_AGENT}, got {table.get(phase)!r}")
     return problems
 
 
@@ -243,6 +247,10 @@ def main() -> int:
           required_row_problems({k: v for k, v in table.items() if k != ("kind:remfix", "origin:qa-harness-builder")}) != [], "")
     check("control: a table without the qa-preflight/qa-build/re-qa-build row is caught",
           required_row_problems({k: v for k, v in table.items() if k not in ("qa-preflight", "qa-build", "re-qa-build")}) != [], "")
+    check("control: a table without the qa-execute/re-qa-execute row is caught",
+          required_row_problems({k: v for k, v in table.items() if k not in ("qa-execute", "re-qa-execute")}) != [], "")
+    check("control: qa-execute mapped to a write agent is caught",
+          required_row_problems({**table, "qa-execute": "`craftflow:component-builder`"}) != [], "")
     check("control: a harness remfix row mapped to the component builder is caught",
           required_row_problems({**table, ("kind:remfix", "origin:qa-harness-builder"): "`craftflow:component-builder`"}) != [], "")
     check("control: harness-builder to component-builder is caught",

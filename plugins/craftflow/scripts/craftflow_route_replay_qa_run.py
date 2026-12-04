@@ -23,6 +23,19 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 EXECUTE = "skills/craftflow-router/references/qa-execute.md"
 HANDOFF = "skills/craftflow-router/references/qa-bug-handoff.md"
+ROUTE_QA = "skills/_shared/route-qa.md"
+WORKFLOW = "skills/craftflow-router/references/qa-workflow.md"
+PROTOCOL = "skills/_shared/router-protocol.md"
+DEBUG_WF = "skills/craftflow-router/references/debug-workflow.md"
+REFS = "skills/craftflow-router/references/"
+STAGE_FILES = ("qa-research.md", "qa-preflight-and-grants.md", "qa-plan.md", "qa-plan-review.md", "qa-build-and-review.md",
+               "qa-execute.md", "qa-bug-handoff.md")
+ROUTE_HEADINGS = ("### QA preparation", "### QA scope", "### QA isolation", "### QA rules", "### QA failure vocabulary",
+                  "### QA gates and JUST_GO", "### QA phases")
+WORKFLOW_HEADINGS = ("### QA start", "### QA task graph", "### QA probe graph", "### QA task-tool fallback")
+QA_PHASES = ("qa", "qa-research", "qa-plan", "qa-plan-review", "qa-re-plan", "qa-plan-review-2", "qa-preflight", "qa-build",
+             "re-qa-build", "qa-review", "qa-hunt", "qa-execute", "re-qa-execute")
+DORMANT = ("(pending", "; pending", "Not yet available", "not yet available")
 FILE_CAP = 18_500
 STUB_MARKS = ("(pending)", "Not yet used")
 GRAPHS = {
@@ -77,6 +90,47 @@ def pin_problems(read: Callable[[str], str]) -> List[str]:
         if any(mark in text for mark in STUB_MARKS) or len(text.encode("utf-8")) > FILE_CAP:
             out.append(f"{rel} is still a stub or over {FILE_CAP} B ({len(text.encode('utf-8'))})")
         out += [f"{rel} backticks `{token}`, a token that maps to a write agent" for token in FENCED if f"`{token}`" in text]
+    return out
+
+
+def section(text: str, heading: str) -> str:
+    start = text.find(heading + "\n")
+    if start < 0:
+        return ""
+    end = text.find("\n### ", start + len(heading))
+    return text[start:end if end > 0 else len(text)]
+
+
+def wiring_problems(read: Callable[[str], str]) -> List[str]:
+    """The QA route is live: no dormant text, the route headings, the stage order, the dispatcher row and the two one-liners."""
+    out: List[str] = []
+    route, flow = read(ROUTE_QA), read(WORKFLOW)
+    for rel, text in [(ROUTE_QA, route), (WORKFLOW, flow)] + [(REFS + n, read(REFS + n)) for n in STAGE_FILES]:
+        out += [f"{rel} still carries dormant text {mark!r}" for mark in DORMANT if mark in text]
+        if len(text.encode("utf-8")) > FILE_CAP:
+            out.append(f"{rel} is over {FILE_CAP} B")
+    out += [f"{ROUTE_QA} lacks the heading {h!r}" for h in ROUTE_HEADINGS if h + "\n" not in route]
+    out += [f"{WORKFLOW} lacks the heading {h!r}" for h in WORKFLOW_HEADINGS if h + "\n" not in flow]
+    out += [f"{ROUTE_QA} `### QA phases` lacks the phase token `{p}`" for p in QA_PHASES if f"`{p}`" not in section(route, "### QA phases")]
+    out += [f"{ROUTE_QA} does not declare the failure class `{c}`" for c in ("missing-input", "wrong-guess", "defect")
+            if f"`{c}`" not in section(route, "### QA failure vocabulary")]
+    graph = section(flow, "### QA task graph")
+    order = [n for n in STAGE_FILES if f"references/{n}" in graph]
+    if order != list(STAGE_FILES):
+        out.append(f"{WORKFLOW} `### QA task graph` names the stage files {order}, expected {list(STAGE_FILES)}")
+    firsts = sorted((graph.find(f"references/{n}"), n) for n in STAGE_FILES if f"references/{n}" in graph)
+    if [n for _, n in firsts] != list(STAGE_FILES):
+        out.append(f"{WORKFLOW} names the stage files out of order: {[n for _, n in firsts]}")
+    if "_shared/route-qa.md" not in section(flow, "### QA start"):
+        out.append(f"{WORKFLOW} `### QA start` does not send the router to _shared/route-qa.md first")
+    proto = read(PROTOCOL).splitlines()
+    if not any("`qa-execute`" in l and "`re-qa-execute`" in l and l.rstrip().endswith("`craftflow:qa-executor` |") for l in proto):
+        out.append(f"{PROTOCOL} has no dispatcher row mapping `qa-execute`, `re-qa-execute` to `craftflow:qa-executor`")
+    if not any(l.startswith("- `## QA Bug Context`") and "qa-bug-handoff.md" in l and "DEBUG" in l for l in proto):
+        out.append(f"{PROTOCOL} has no `## QA Bug Context` scaffold line for a DEBUG first dispatch")
+    line = next((l for l in read(DEBUG_WF).splitlines() if "## QA Bug Context" in l), "")
+    if not line or "qa-bug-handoff.md" not in line or "memory_finalized" not in line or len(line.encode("utf-8")) > 200:
+        out.append(f"{DEBUG_WF} needs one line (<= 200 B) naming `## QA Bug Context`, qa-bug-handoff.md and memory_finalized: {line!r}")
     return out
 
 
@@ -324,7 +378,9 @@ def sequence_problems(sc: Dict[str, Any]) -> List[str]:
 def check_run(fixture: Any, root: Path) -> List[Tuple[str, List[str]]]:
     seq = [p for sc in fixture["scenarios"] for p in sequence_problems(sc)]
     return [("QA happy-path transcripts (graph order, execute, verdicts, bug handoff, re-run)", seq),
-            ("QA execute and bug-handoff doc pins", pin_problems(lambda rel: (root / rel).read_text(encoding="utf-8")))]
+            ("QA execute and bug-handoff doc pins", pin_problems(lambda rel: (root / rel).read_text(encoding="utf-8"))),
+            ("QA route wiring (live law, stage order, dispatcher row, scaffold line, DEBUG line)",
+             wiring_problems(lambda rel: (root / rel).read_text(encoding="utf-8")))]
 
 
 # fixture name -> (shape, run(fixture, root)); same registry shape as craftflow_route_replay_qa_build.CHECKS
