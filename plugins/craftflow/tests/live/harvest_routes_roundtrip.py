@@ -2,42 +2,40 @@
 """Class-A live proof driver for the harvested workflow routes (plan H3; later phases register more scenarios).
 
   load_probe  `claude -p --plugin-dir <candidate> --debug-file f` logs "from --plugin-dir overrides installed version".
-  LV-ORIENT   (H3) in the scratch repo `claude -p "how does the calc facade work?"`: the transcript announces
-              `-> ORIENT workflow`, no `.craftflow/state/workflows/*.json` is created, and the model never uses
-              Task, Agent, Edit, Write, MultiEdit or NotebookEdit.
+  LV-ORIENT   (H3) `claude -p "how does the calc facade work?"`: announces `-> ORIENT workflow`, creates no
+              `.craftflow/state/workflows/*.json`, and never uses Task, Agent, Edit, Write, MultiEdit or NotebookEdit.
   LV-CH       (H6) `claude -p "run a codebase health check on calc"` (AUTO_PROCEED seed = JUST_GO): the judge is `harvest_routes_ch.py`
-              (announce, one artifact, event order, a report page with <html and <svg, a saved design, a PLAN child whose `handoff`
-              block links that design, exactly one `open` of the parent's report path, no product change against the seed commit).
-              The mint IS expected here (the opposite of LV-ORIENT). The run is polled and stopped as soon as the child exists (the PLAN
-              itself is not run), within CH_TIMEOUT_S; the scanner is pinned opus, so one run costs real money. A shim `open` first on
-              PATH records the router's `open "{REPORT_PATH}"` in <scratch>/open-calls.log instead of launching a browser.
+              (announce, one artifact, event order, a report page, a saved design, a PLAN child linking it, one `open` of the report, no
+              product change). The mint IS expected here. Polled and stopped once the child exists, within CH_TIMEOUT_S (real money:
+              opus scanner). A shim `open` first on PATH records the router's `open` in <scratch>/open-calls.log, not a browser.
   LV-GUARD    (H10) `harvest_routes_guard.py`: a QA artifact bound to the run's session makes a Read of the denied path fail (`qa-denied-read`).
-Not yet registered (`--only` exits 1 with `NOT_REGISTERED`): LV-TRIAGE (H7), LV-QA (H11), LV-ROUTE (H13).
+  LV-QA       (H11) `harvest_routes_qa.py`: `claude -p 'write e2e tests for the calc CLI'` runs a whole QA workflow (up to 3,600 s): one QA
+              artifact, test-plan.md and report.md, auto `test_plan_approved`, `memory_finalized`, calc/ unchanged. LV-QA-ROUTE: a repair
+              request (`fix the failing e2e test`) announces DEBUG.
+Not yet registered (`--only` exits 1 with `NOT_REGISTERED`): LV-TRIAGE (H7), LV-ROUTE (H13).
 
 Scratch repo (`tempfile.mkdtemp(prefix="cf-harvest-live-")`): calc/core.py, calc/facade.py, calc/__main__.py (`python -m calc add 1 2`),
 tests/test_core.py (unittest), ISSUE-12.md, ISSUE-13.md, `.craftflow/state/project/activeContext.md` with `AUTO_PROCEED: true` plus section-only patterns.md and progress.md, and a
 repo-local git identity. Each scenario runs in a fresh copy of that seed.
 
 Env isolation: nested `claude -p` gets os.environ minus CLAUDE_PLUGIN_ROOT, CLAUDE_CODE_SESSION_ID, CLAUDE_PROJECT_DIR and
-TYPESAFE_API_KEY (so no Jev consent block reaches the probe; the project
-dir is then set to the scenario copy); the stop-gate and context-nudge user overrides point at paths that never exist;
-CRAFTFLOW_QA_HOME=<scratch>/qa-home. Model `sonnet` unless `--model`. Prompts go on stdin.
+TYPESAFE_API_KEY (no Jev consent block; the project dir is then set to the scenario copy); the stop-gate and context-nudge user
+overrides point at paths that never exist; CRAFTFLOW_QA_HOME=<scratch>/qa-home. Model `sonnet` unless `--model`. Prompts go on stdin.
 
 Evidence class "A" only when load_probe PASSed in the same run, otherwise "B-SIMULATED". Evidence JSON (one entry per scenario plus
-the transcript path) is written to <scratch>/evidence.json; keep the scratch with --keep (it is kept anyway on any non-PASS result).
+the transcript path) is written to <scratch>/evidence.json; keep the scratch with --keep (kept anyway on any non-PASS result).
 
 Exit codes: 0 every scenario PASS and class "A"; 1 a scenario failed (or NOT_REGISTERED / no claude CLI / unexpected error);
 2 bad arguments; 3 every scenario PASSed but the class is not "A" (no passing load_probe in this run: not evidence).
 Prints one summary JSON line on stdout, e.g. {"load_probe":"PASS","LV-ORIENT":"PASS","class":"A"}.
 LV-ORIENT also fails on a Bash command that mentions craftflow_workflow_id or .craftflow/state/workflows (a mint attempt), on any
-new entry under workflows/ (*.json, *.events.jsonl, directories) and on any `git status --porcelain` change of the scratch repo.
+new entry under workflows/ and on any `git status --porcelain` change of the scratch repo.
 evidence.json is written even when a scenario raises; the scratch dir is kept (and printed) on any non-PASS result.
 
 Run:     python3 tests/live/harvest_routes_roundtrip.py --plugin-dir <plugin dir> [--only load_probe,LV-ORIENT] [--keep] [--model M]
 Setup:   ... --plugin-dir <plugin dir> --setup-only --keep      (prints the seeded scratch dir)
 Cleanup: python3 tests/live/harvest_routes_roundtrip.py --cleanup <dir>   (only basenames starting with cf-harvest-live-)
-Rejudge: python3 tests/live/harvest_routes_roundtrip.py --rejudge <kept dir>   (the LV-CH judge on a kept run; no claude; exit 0 on PASS)
-Python 3.9 compatible.
+Rejudge: python3 tests/live/harvest_routes_roundtrip.py --rejudge <kept dir>   (the LV-CH judge on a kept run; no claude; exit 0 on PASS; LV-QA: harvest_routes_qa.py --rejudge). Python 3.9 compatible.
 """
 from __future__ import annotations
 
@@ -56,14 +54,15 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import harvest_routes_ch as chj
 import harvest_routes_guard as grd
+import harvest_routes_qa as qaj
 
 CALL_TIMEOUT_S = 240
 DEFAULT_MODEL = "sonnet"
 SCRATCH_PREFIX = "cf-harvest-live-"
 LOAD_MARKER = "from --plugin-dir overrides installed version"
 STRIPPED_ENV = ("CLAUDE_PLUGIN_ROOT", "CLAUDE_CODE_SESSION_ID", "CLAUDE_PROJECT_DIR", "TYPESAFE_API_KEY")  # last: no Jev consent block in the probe
-REGISTERED = ("load_probe", "LV-ORIENT", "LV-CH", "LV-GUARD")
-NOT_REGISTERED = ("LV-TRIAGE", "LV-QA", "LV-ROUTE")
+REGISTERED = ("load_probe", "LV-ORIENT", "LV-CH", "LV-GUARD", "LV-QA", "LV-QA-ROUTE")
+NOT_REGISTERED = ("LV-TRIAGE", "LV-ROUTE")
 FORBIDDEN_TOOLS = ("Task", "Agent", "Edit", "Write", "MultiEdit", "NotebookEdit", "TaskCreate", "TaskUpdate", "TaskGet", "TaskList")
 MINT_MARKERS = ("craftflow_workflow_id", ".craftflow/state/workflows")  # a Bash command naming either is a mint attempt
 EXIT_NOT_CLASS_A = 3
@@ -405,7 +404,8 @@ def step_guard(ctx):
     return verdict, dict(facts, **detail)
 
 
-RUNNERS = {"load_probe": step_load_probe, "LV-ORIENT": step_orient, "LV-CH": step_ch, "LV-GUARD": step_guard}
+RUNNERS = {"load_probe": step_load_probe, "LV-ORIENT": step_orient, "LV-CH": step_ch, "LV-GUARD": step_guard,
+           "LV-QA": lambda ctx: qaj.step_qa(ctx, sys.modules[__name__]), "LV-QA-ROUTE": lambda ctx: qaj.step_route(ctx, sys.modules[__name__])}
 
 
 def clean_scratch(path):

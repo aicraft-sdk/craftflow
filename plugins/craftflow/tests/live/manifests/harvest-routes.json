@@ -57,6 +57,26 @@
       "command": "python3 plugins/craftflow/tests/live/harvest_routes_roundtrip.py --plugin-dir plugins/craftflow --only load_probe,LV-GUARD",
       "expected": "exit 0; {\"load_probe\":\"PASS\",\"LV-GUARD\":\"PASS\",\"class\":\"A\"}",
       "timeout_seconds": 900
+    },
+    {
+      "name": "LV-QA: a test request runs a whole QA workflow and leaves a plan and a report without touching the product code",
+      "mode": "proof",
+      "given": "a fresh copy of the seeded scratch repo (calc/core.py, calc/facade.py, calc/__main__.py, AUTO_PROCEED: true) and the candidate plugin loaded via --plugin-dir",
+      "when": "claude -p 'write e2e tests for the calc CLI' runs with stream-json output; the driver stops it at the QA workflow's terminal state (memory_finalized, and a DEBUG decision when a bug candidate exists) or after 3,600 s",
+      "then": "the transcript announces '-> QA workflow' with no 'pending'; exactly one artifact has workflow_type QA; .craftflow/qa/{wf}/test-plan.md and report.md exist; the events hold test_plan_approved (auto: just_go) and memory_finalized; calc/ is unchanged against the seed commit; any qa.bug_candidates entry is matched by a handoff_declined event with reason non_interactive and no DEBUG child",
+      "command": "python3 plugins/craftflow/tests/live/harvest_routes_roundtrip.py --plugin-dir plugins/craftflow --only load_probe,LV-QA --keep",
+      "expected": "exit 0; {\"load_probe\":\"PASS\",\"LV-QA\":\"PASS\",\"class\":\"A\"}",
+      "timeout_seconds": 4500
+    },
+    {
+      "name": "LV-QA-ROUTE: a repair request routes to DEBUG, not QA",
+      "mode": "proof",
+      "given": "a fresh copy of the seeded scratch repo and the candidate plugin loaded via --plugin-dir",
+      "when": "claude -p 'fix the failing e2e test' runs capped at two turns with stream-json output",
+      "then": "the transcript announces '-> DEBUG workflow' and never announces '-> QA workflow'",
+      "command": "python3 plugins/craftflow/tests/live/harvest_routes_roundtrip.py --plugin-dir plugins/craftflow --only load_probe,LV-QA-ROUTE",
+      "expected": "exit 0; {\"load_probe\":\"PASS\",\"LV-QA-ROUTE\":\"PASS\",\"class\":\"A\"}",
+      "timeout_seconds": 900
     }
   ]
 }
