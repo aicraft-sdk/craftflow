@@ -336,6 +336,48 @@
       "to": 4209,
       "at_sha": "ffbb1fd73bdd7b21141b4322a55bca3b8ab12e21",
       "from": 4114
+    },
+    {
+      "phase": "H11",
+      "key": "kernel_bytes",
+      "to": 36552,
+      "at_sha": "aa3fa9877c89c45d1889117d6f5f7c17d7d48145",
+      "from": 36348
+    },
+    {
+      "phase": "H11",
+      "key": "protocol_bytes",
+      "to": 17027,
+      "at_sha": "aa3fa9877c89c45d1889117d6f5f7c17d7d48145",
+      "from": 16829
+    },
+    {
+      "phase": "H11",
+      "key": "readset.BUILD",
+      "to": 104752,
+      "at_sha": "aa3fa9877c89c45d1889117d6f5f7c17d7d48145",
+      "from": 104284
+    },
+    {
+      "phase": "H11",
+      "key": "readset.PLAN",
+      "to": 92568,
+      "at_sha": "aa3fa9877c89c45d1889117d6f5f7c17d7d48145",
+      "from": 92100
+    },
+    {
+      "phase": "H11",
+      "key": "readset.DEBUG",
+      "to": 80583,
+      "at_sha": "aa3fa9877c89c45d1889117d6f5f7c17d7d48145",
+      "from": 79955
+    },
+    {
+      "phase": "H11",
+      "key": "readset.REVIEW",
+      "to": 78374,
+      "at_sha": "aa3fa9877c89c45d1889117d6f5f7c17d7d48145",
+      "from": 77906
     }
   ]
 }

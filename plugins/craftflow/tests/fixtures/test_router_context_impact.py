@@ -272,8 +272,8 @@ def test_collect_head_matches_readset_tool() -> None:
     # H3 (ADR-0074 envelope; ORIENT pointer, workflow-start line): 100,895 -> 101,249
     # H4 (ADR-0074 envelope; Record BASE law, Review Base protocol bullet, artifact field and event): 101,249 -> 102,166 (the fix drops one blank line)
     # H5 (ADR-0074 envelope; handoff hard rule, JUST_GO carve-out, adopt sentence, artifact fields and events): 102,166 -> 103,281
-    # H6 (ADR-0074 envelope; CODEBASE-HEALTH kernel pointer and dispatcher row): 103,281 -> 103,560; P5 two-axis review (ADR-0083, byte-neutral): 103,560 -> 103,484; H8 (ADR-0074 envelope; QA dispatcher rows, qa-plan readmap cell): 103,484 -> 103,646; H9 (ADR-0074 envelope; QA harness dispatcher rows, scaffold lines, re-qa-build carve-out): 103,646 -> 104,284
-    check("collect_head_build_standard_literal_104284", got == 104284, f"BUILD standard start_total is {got}; the BUILD standard literal is 104,284")
+    # H6 (ADR-0074 envelope; CODEBASE-HEALTH kernel pointer and dispatcher row): 103,281 -> 103,560; P5 two-axis review (ADR-0083, byte-neutral): 103,560 -> 103,484; H8 (ADR-0074 envelope; QA dispatcher rows, qa-plan readmap cell): 103,484 -> 103,646; H9 (ADR-0074 envelope; QA harness dispatcher rows, scaffold lines, re-qa-build carve-out): 103,646 -> 104,284; H11 (ADR-0074 envelope; QA executor dispatcher row, QA Bug Context scaffold line, two Policy table rows and policy keys): 104,284 -> 104,752
+    check("collect_head_build_standard_literal_104752", got == 104752, f"BUILD standard start_total is {got}; the BUILD standard literal is 104,752")
 
 
 def test_collect_gated_measured_within_enforced() -> None:
