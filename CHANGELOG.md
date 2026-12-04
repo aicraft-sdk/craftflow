@@ -8,6 +8,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.47.0] - 2026-12-04
+
+### Features
+
+- enforce the QA isolation guard on Claude Code and Cursor
+- add the QA isolation guard core
+
+### Fixes
+
+- close the second round of QA guard bypasses
+- close QA guard bypasses from the H10 hunt
+
+### Tests
+
+- scale the QA guard large-command timing check by the CI timing budget
+- add the LV-GUARD live probe
+
+### Chores
+
+- regenerate the architecture graph for the QA guard hook registrations
+
 ## [1.46.0] - 2026-12-02
 
 ### Features
