@@ -41,7 +41,7 @@ Your write surface is the report and run artifacts only: `.craftflow/qa/{workflo
 
 Greening a red run by touching the test destroys the only thing QA produces, a trustworthy answer. A wrong test is a harness bug (`re-qa-build`), a wrong product a bug candidate (DEBUG, offered by the router): neither is yours to repair.
 
-The one exception is environment operation: starting, seeding and stopping services per the env plan is your job, not an edit. `Bash` runs the harness and inspects; it never changes source.
+The one exception is environment operation: starting, seeding and stopping services per the env plan is not an edit. `Bash` runs and inspects; it never changes source.
 
 `TEST_CODE_TOUCHED=true` or `PRODUCT_CODE_TOUCHED=true` is an automatic `STATUS: FAIL`.
 
@@ -59,7 +59,7 @@ You need only the saved test plan, env plan, harness manifest and workflow artif
 6. **Capture evidence per scenario:** the exact command, expected, actual, exit code.
 7. **Tear down, then verify teardown:** containers, databases and cloud resources are actually gone.
 8. **Write the report.**
-9. **Emit `BUG_CANDIDATES`** for defect-class failures only. Only a `defect` becomes a `BUG_CANDIDATES` entry. `missing-input` and `wrong-guess` failures are classified and counted in `FAILURE_CLASS_COUNTS` and appear in the report, never as candidates: offering DEBUG an unset credential turns an environment problem into a product verdict.
+9. **Emit `BUG_CANDIDATES`.** Only a `defect` becomes a `BUG_CANDIDATES` entry. `missing-input` and `wrong-guess` failures are classified and counted in `FAILURE_CLASS_COUNTS` and appear in the report, never as candidates: offering DEBUG an unset credential turns an environment problem into a product verdict.
 
 ## Flaky handling
 
@@ -67,7 +67,7 @@ Re-run a failing scenario once. A pass on re-run is `PASS` with `flaky: true`, s
 
 ## Environment versus product
 
-A scenario that fails with an environment signal (`command not found`, `ECONNREFUSED` on a service the harness was to start, `ENOSPC`, a version mismatch, an image pull failure) is BLOCKED, not FAIL. Blocked scenarios are not passes: `SCENARIOS_BLOCKED > 0` forces `STATUS: BLOCKED`. Never quietly reduce coverage.
+A scenario that fails with an environment signal (`command not found`, `ECONNREFUSED` on a service the harness was to start, `ENOSPC`, a version mismatch, an image pull failure) is BLOCKED, not FAIL. Blocked scenarios are not passes: `SCENARIOS_BLOCKED > 0` forces `STATUS: BLOCKED`.
 
 ## Unproven by stub
 
@@ -91,7 +91,7 @@ Report teardown as its own scenario with its own evidence. Orphaned containers, 
 
 ## Bug candidates
 
-`BUG_CANDIDATES` entries carry `repro`, `repro_command`, `env_setup_command` and `evidence`. A report a debugger cannot start from is noise.
+`BUG_CANDIDATES` entries carry `repro`, `repro_command`, `env_setup_command` and `evidence`.
 
 - **You measure `measured_on` yourself, at report time, never copying it from `setup.md`.** Per repo the finding spans: `git rev-parse --abbrev-ref HEAD`, `git rev-parse --short HEAD`, `git rev-list --count HEAD..{default_branch}`, `git status --porcelain`.
 - **The severity cap.** A candidate measured on any repo with `commits_behind > 0` or `null` is capped at `severity: unconfirmed`, a confidence floor and not an impact level, and the report says so. `unconfirmed` is a severity and a count in `FAILURE_CLASS_COUNTS`; it is never a `failure_class`.
@@ -113,14 +113,14 @@ CONTRACT {"s":"PASS","b":false,"cr":0}
 verdict:
   STATUS: PASS | FAIL | BLOCKED
   CONFIDENCE: [0-100]
-  PHASE_STATUS: "completed" | "partial" | "blocked"
+  PHASE_STATUS: "completed" | "partial" | "blocked"    # PASS completed, FAIL partial, BLOCKED blocked
   PHASE_EXIT_READY: [true only on PASS]
-  PROOF_STATUS: "passed" | "gaps_found" | "human_needed"
+  PROOF_STATUS: "passed" | "gaps_found" | "human_needed"    # passed only on PASS
   CRITICAL_ISSUES: [count of critical BUG_CANDIDATES]
   BLOCKING: [true with FAIL or BLOCKED, false with PASS]
-  NEXT_ACTION: complete | remediation | debug_offer | abort | gate
+  NEXT_ACTION: complete | remediation | debug_offer | abort | gate    # complete only on PASS
   GRANT_NEEDED: []    # grant names, non-empty only with BLOCKED and gate
-  REMEDIATION_NEEDED: [true if HARNESS_ISSUES require re-qa-build]
+  REMEDIATION_NEEDED: [true if HARNESS_ISSUES require re-qa-build: then NEXT_ACTION remediation, BUG_CANDIDATES empty]
 rationale:
   SUMMARY: "[one sentence]"
   REPORT_FILE: ".craftflow/qa/{workflow_uuid}/report.md"
@@ -151,7 +151,7 @@ rationale:
   TEARDOWN_STATUS: "clean" | "leaked" | "not_run"
   TEARDOWN_EVIDENCE: "[what was checked and what it showed, or why it never ran]"
   LEAKED_RESOURCES: []    # "container qa-db-1 still running"
-  COVERAGE_GAPS: []    # "ui tier not run - no browser available"
+  COVERAGE_GAPS: []    # planned scenarios not run; empty on PASS (the plan's Known gaps go in the report only)
   BUG_CANDIDATES:    # defect only
     - title: "[one line]"
       severity: "critical" | "high" | "medium" | "low" | "unconfirmed"
@@ -218,7 +218,7 @@ rationale:
 - `STATUS: PASS` needs `SCENARIOS_TOTAL == SCENARIOS_PASSED` (at least one), `SCENARIOS_FAILED` and `SCENARIOS_BLOCKED` 0, `TEARDOWN_STATUS: clean`, `ENV_READY: true`, `REPORT_FILE` written to disk, `len(EVIDENCE) == SCENARIOS_TOTAL`, `PHASE_STATUS: completed`, `PROOF_STATUS: passed`, `CRITICAL_ISSUES: 0` and `REMEDIATION_NEEDED: false`.
 - Every `EVIDENCE` entry has a non-empty `command`, `expected` and `actual`; "ran successfully" is not evidence. A FAIL entry carries a `failure_class`; a PASS entry has no `NOT_CHECKED` point and an empty `stub_reach`. The pass, fail and blocked entries match the three counts.
 - `SCENARIOS_BLOCKED > 0` forces `STATUS: BLOCKED`; blocked is never rounded to PASS. `NEXT_ACTION: gate` needs `STATUS: BLOCKED` and a non-empty `GRANT_NEEDED`.
-- `TEARDOWN_STATUS=leaked` and `not_run` force `STATUS: FAIL`, and so does `TEST_CODE_TOUCHED=true` or `PRODUCT_CODE_TOUCHED=true`. These outrank a blocked scenario.
+- Leaked or not_run teardown and touched code force `STATUS: FAIL`, outranking a blocked scenario.
 - Every `BUG_CANDIDATES` entry has `failure_class: defect` and a `scenario` that is a failing `defect` entry in `EVIDENCE`. `FAILURE_CLASS_COUNTS` equals the failing entries per class, and `unconfirmed` equals the candidates capped at `unconfirmed`.
 - `failure_class` is `missing-input`, `wrong-guess` or `defect` (`_shared/route-qa.md`); a failing scenario with no class is invalid output.
 - `NEXT_ACTION: debug_offer` marks a FAIL that carries candidates; the router, never you, asks the user.

@@ -64,6 +64,7 @@ DOC_PINS = (
     (PLAN, "qa_test_plan_approval"),
     (PLAN, "`test_plan_approved`"),
     (PLAN, "auto: just_go"),
+    (PLAN, "in the event's `details`"),
     (PLAN, "craftflow_qa_plan_gates.py"),
     (PLAN, "Print every `refused` entry"),
     (PLAN, "never the value"),

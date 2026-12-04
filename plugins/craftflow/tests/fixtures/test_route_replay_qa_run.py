@@ -303,6 +303,7 @@ def wiring_controls() -> None:
     for gate in ("qa_grant_needed", "qa_test_plan_approval", "qa-human-checkpoint", "qa-grant-cap-*"):
         check(f"wiring: the halting-gate rule covers {gate}", gate in r.HALTING_GATES, "")
     check("wiring: dropping the early end-the-run rule from QA preparation is caught", caught(r.ROUTE_QA, r.EARLY_RULE, "x", "early rule"), "")
+    check("wiring: dropping the QA-versus-BUILD prohibition from QA preparation is caught", caught(r.ROUTE_QA, r.NO_ROUTE_QUESTION, "x", "QA-versus-BUILD"), "")
     check("wiring: the early rule sits in QA preparation, before the gates", live[r.ROUTE_QA].find(r.EARLY_RULE) < live[r.ROUTE_QA].find("### QA scope"), "")
     check("wiring: a dormant announce in route-qa.md is caught", caught(r.ROUTE_QA, "### QA preparation\n", "### QA preparation\n\nNot yet available; pending\n", "dormant"), "")
     check("wiring: a dormant stub in qa-workflow.md is caught", caught(r.WORKFLOW, "### QA start\n", "### QA start (pending\n", "dormant"), "")

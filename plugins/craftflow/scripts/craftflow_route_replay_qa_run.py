@@ -43,7 +43,8 @@ NONINTERACTIVE = ("A non-interactive host", "check your tool list first", "sourc
 HALT_RULE = "On a non-interactive host the halting gates end the run"
 HALTING_GATES = ("qa_preflight_human_prerequisites", "qa_source_contradiction", "qa_rebuild_cap", "qa_preflight_blocked_cap", "qa_executor_failed",
                  "qa_grant_needed", "qa_test_plan_approval", "qa-human-checkpoint", "qa-grant-cap-*")
-EARLY_RULE = "a halting gate is the end"  # in `### QA preparation`, before the gates section: the first thing a headless run reads
+EARLY_RULE = "a halting gate is the end"
+NO_ROUTE_QUESTION = "QA-versus-BUILD"  # also in `### QA preparation`: the announce is the routing decision, not a question to the user  # in `### QA preparation`, before the gates section: the first thing a headless run reads
 RESEARCH_ASSUMES = ("ask nothing: state the assumption that no ticket is known", "ask nothing: state the assumption that nothing is quarantined",
                     "On a non-interactive host the confirmation takes the measured set and a `tie` takes the first candidate",
                     "is a test target, expected to fail as a defect")
@@ -139,6 +140,8 @@ def wiring_problems(read: Callable[[str], str]) -> List[str]:
     out += [f"{ROUTE_QA} `### QA gates and JUST_GO` lacks the non-interactive rule text {t!r}" for t in NONINTERACTIVE if t not in gates]
     if EARLY_RULE not in section(route, "### QA preparation"):
         out.append(f"{ROUTE_QA} `### QA preparation` lacks the early rule {EARLY_RULE!r} (a halting gate on a non-interactive host ends the run, it is not a place to stop)")
+    if NO_ROUTE_QUESTION not in section(route, "### QA preparation"):
+        out.append(f"{ROUTE_QA} `### QA preparation` does not forbid the {NO_ROUTE_QUESTION} question on a non-interactive host")
     rule = halt_rule_text(route)
     if not rule or any(g not in rule for g in HALTING_GATES):
         out.append(f"{ROUTE_QA} `### QA gates and JUST_GO` lacks the halting-gate rule ({HALT_RULE!r}) naming {list(HALTING_GATES)}")
