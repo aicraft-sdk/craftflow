@@ -8,6 +8,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.48.1] - 2026-12-04
+
+### Fixes
+
+- short install paths, faster self-check, status --help, local Cursor install
+
+### Documentation
+
+- add draft ship policies for ai-craft and craftflow
+
+### Tests
+
+- classify the install-cursor rule-copy test as not router-reading
+
 ## [1.48.0] - 2026-12-04
 
 ### Features
