@@ -423,6 +423,49 @@ check("a token in plain text after a closed fence is still a leftover",
 check("an unclosed fence does not hide a leftover token",
       fields(passing(), report=render_report(passing(), extra=f"{FENCE}\nRun: {{iso_ts}}\n")), (1, ["REPORT_FILE"]))
 
+print("[--record: validate and record in one call]")
+ART_DIR = os.path.join(ROOT, ".craftflow", "state", "workflows")
+os.makedirs(ART_DIR, exist_ok=True)
+ART = os.path.join(ART_DIR, WF + ".json")
+
+
+def artifact(results=None):
+    with open(ART, "w", encoding="utf-8") as handle:
+        json.dump({"workflow_uuid": WF, "results": results if results is not None else {"builder": None}, "qa": {"qa_scope": "x"}}, handle)
+
+
+def record_cmd(args):
+    return [sys.executable, SCRIPT_PATH, "--agent", "qa-executor", "--stdin", "--record", *args]
+
+
+def recorded(contract, args=("--project", ROOT, "--workflow-uuid", WF, "--phase", "qa-execute")):
+    """(exit code, the artifact after) of `--record` on this contract; the report it names is written first."""
+    with open(os.path.join(ROOT, REPORT), "w", encoding="utf-8") as handle:
+        handle.write(render_report(contract))
+    p = subprocess.run(record_cmd(args), input=yaml(contract), capture_output=True, text=True)
+    with open(ART, encoding="utf-8") as handle:
+        return p.returncode, json.load(handle)
+
+
+plan("# Test Plan\n\n### S-001 create order\n")
+artifact()
+code, art = recorded(passing())
+check("a valid contract is recorded under results.qa_executor, keeping the other results", (code, art["results"]["builder"], art["results"]["qa_executor"]["rationale"]["SCENARIOS_TOTAL"]), (0, None, 1))
+check("the record keeps the verdict and the failure-class counts the judge reads",
+      (art["results"]["qa_executor"]["verdict"]["STATUS"], art["results"]["qa_executor"]["rationale"]["FAILURE_CLASS_COUNTS"]["defect"], art["qa"]),
+      ("PASS", 0, {"qa_scope": "x"}))
+artifact()
+code, art = recorded(edit(passing(), v_STATUS="MAYBE"))
+check("an invalid contract is not recorded", (code, "qa_executor" in art["results"]), (1, False))
+artifact()
+code, art = recorded(passing(), args=())
+check("--record without --project and --workflow-uuid records nothing", (code, "qa_executor" in art["results"]), (1, False))
+os.remove(ART)
+check("--record on a missing workflow artifact fails closed",
+      subprocess.run(record_cmd(("--project", ROOT, "--workflow-uuid", WF, "--phase", "qa-execute")), input=yaml(passing()), capture_output=True, text=True).returncode, 1)
+os.remove(os.path.join(ROOT, ".craftflow", "qa", WF, "report.md"))
+os.remove(PLAN)
+
 print("[fail closed]")
 code, result = run("not yaml at all")
 check("an unparseable body is invalid, not a crash", (code, (result or {}).get("valid")), (1, False))

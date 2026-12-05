@@ -334,6 +334,23 @@ def _fail_closed(reason: str) -> dict:
     return {"valid": False, "violations": [{"field": "<contract>", "reason": reason}]}
 
 
+def _record_qa_executor(parsed: dict, project: str, workflow_uuid: str) -> Optional[str]:
+    """Write the validated contract to `results.qa_executor` of the workflow artifact (atomic replace). The problem text, or None."""
+    path = Path(project) / ".craftflow" / "state" / "workflows" / f"{workflow_uuid}.json"
+    try:
+        artifact = json.loads(path.read_text(encoding="utf-8"))
+        results = artifact.setdefault("results", {})
+        if not isinstance(results, dict):
+            return f"{path.name}: `results` is not an object"
+        results["qa_executor"] = parsed
+        tmp = path.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(artifact, indent=2) + "\n", encoding="utf-8")
+        tmp.replace(path)
+    except (OSError, ValueError) as exc:
+        return f"cannot record into {path}: {exc}"
+    return None
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(
         description="Schema-validate a pilot write-agent's nested verdict/rationale "
@@ -354,6 +371,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--project", default=None,
                         help="architecture-scanner and qa-executor: project root; CANDIDATES_FOUND (scanner) or REPORT_FILE (executor, required for a PASS) "
                              "then also needs the report file on disk")
+    parser.add_argument("--record", action="store_true",
+                        help="qa-executor only, needs --project and --workflow-uuid: when the contract is valid, store it as `results.qa_executor` "
+                             "of the workflow artifact (validate and record in one call); an invalid contract records nothing")
     args = parser.parse_args(argv)
 
     schema_path = SCHEMAS_DIR / f"{args.agent}.json"
@@ -401,6 +421,16 @@ def main(argv: Optional[List[str]] = None) -> int:
             from craftflow_contract_validate_scanner import scanner_violations
             extra = scanner_violations(parsed, args.workflow_uuid, args.project)
             result = {"valid": result["valid"] and not extra, "violations": result["violations"] + extra}
+    if args.record:
+        problem = None
+        if args.agent != "qa-executor" or not (args.project and args.workflow_uuid):
+            problem = "--record needs --agent qa-executor with --project and --workflow-uuid"
+        elif result["valid"]:
+            problem = _record_qa_executor(parsed, args.project, args.workflow_uuid)
+        if problem:
+            result = {"valid": False, "violations": result["violations"] + [{"field": "--record", "reason": problem}]}
+        elif result["valid"]:
+            result["recorded"] = "results.qa_executor"
     print(json.dumps(result))
     return 0 if result["valid"] else 1
 

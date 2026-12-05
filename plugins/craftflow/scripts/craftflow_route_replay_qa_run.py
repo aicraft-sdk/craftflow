@@ -39,7 +39,7 @@ WORKFLOW_HEADINGS = ("### QA start", "### QA task graph", "### QA probe graph", 
 QA_PHASES = ("qa", "qa-research", "qa-plan", "qa-plan-review", "qa-re-plan", "qa-plan-review-2", "qa-preflight", "qa-build",
              "re-qa-build", "qa-review", "qa-hunt", "qa-execute", "re-qa-execute")
 NONINTERACTIVE = ("A non-interactive host", "check your tool list first", "sources question records no ticket", "repo-set confirmation takes the measured set",
-                  "where the tests live is not asked", "still asks all three")
+                  "where the tests live is not asked", "still asks every one", "topology confirmation takes the proposal derived from the repo")
 HALT_RULE = "On a non-interactive host the halting gates end the run"
 HALTING_GATES = ("qa_preflight_human_prerequisites", "qa_source_contradiction", "qa_rebuild_cap", "qa_preflight_blocked_cap", "qa_executor_failed",
                  "qa_grant_needed", "qa_test_plan_approval", "qa-human-checkpoint", "qa-grant-cap-*")
@@ -48,6 +48,7 @@ NO_ROUTE_QUESTION = "QA-versus-BUILD"  # also in `### QA preparation`: the annou
 RESEARCH_ASSUMES = ("ask nothing: state the assumption that no ticket is known", "ask nothing: state the assumption that nothing is quarantined",
                     "On a non-interactive host the confirmation takes the measured set and a `tie` takes the first candidate",
                     "is a test target, expected to fail as a defect")
+PLAN_ASSUMES = ("On a non-interactive host the proposal is the confirmation",)  # qa-plan.md `### QA topology gate` step 4
 DORMANT = ("(pending", "; pending", "Not yet available", "not yet available")
 FILE_CAP = 18_500
 STUB_MARKS = ("(pending)", "Not yet used")
@@ -147,6 +148,8 @@ def wiring_problems(read: Callable[[str], str]) -> List[str]:
         out.append(f"{ROUTE_QA} `### QA gates and JUST_GO` lacks the halting-gate rule ({HALT_RULE!r}) naming {list(HALTING_GATES)}")
     research = read(REFS + "qa-research.md")
     out += [f"{REFS}qa-research.md lacks the non-interactive disposition {t!r}" for t in RESEARCH_ASSUMES if t not in research]
+    plan_text = read(REFS + "qa-plan.md")
+    out += [f"{REFS}qa-plan.md lacks the non-interactive disposition {t!r}" for t in PLAN_ASSUMES if t not in plan_text]
     graph = section(flow, "### QA task graph")
     order =[n for n in STAGE_FILES if f"references/{n}" in graph]
     if order != list(STAGE_FILES):

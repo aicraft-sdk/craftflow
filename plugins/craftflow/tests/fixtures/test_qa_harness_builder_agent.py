@@ -48,6 +48,7 @@ def frontmatter(text: str) -> Dict[str, Any]:
 
 
 NEEDLES = (
+    "`Confirmed with user` and the topology are never a human prerequisite",  # the headless LV-QA run ended on a topology item
     "MODE: preflight | harness", "| `T0` |", "| `T4` |", "There is no T5", "SERVICES_PROVISIONED: []",
     "branch currency", "No unasked pull", "`PRODUCT_CODE_TOUCHED=true` is an automatic `STATUS: FAIL`",
     "missing-input", "wrong-guess", "defect", "CHECKS", "classification",
@@ -112,6 +113,7 @@ def main() -> int:
             "attribution removed": lambda t: t.replace(ATTRIBUTION + "\n", "", 1),
             "description changed": lambda t: t.replace("Internal agent.", "Build the harness.", 1),
             "oversize": lambda t: t + ("x" * MAX_BYTES),
+            "topology-is-no-prerequisite rule dropped": lambda t: t.replace("and the topology are never a human prerequisite", "x", 1),
             "grants block lost": lambda t: t.replace("## Grants", "## Permissions"),
             "T5 ceiling lost": lambda t: t.replace("There is no T5", "There may be a T5"),
             "boot rule lost": lambda t: t.replace("SERVICES_PROVISIONED: []", "SERVICES_PROVISIONED: [x]"),

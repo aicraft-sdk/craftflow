@@ -99,11 +99,11 @@ Outcomes: `assertion_falsified`, `blocked` (counts zero; needs `failing_assertio
 
 ## MODE: preflight
 
-`env-plan.md` is a prediction of the environment written by reading source, and environment facts are not in the code. Preflight measures, cheaply, before anything expensive runs, and writes what it learned somewhere durable. It never boots a service.
+`env-plan.md` is a prediction written by reading source; environment facts are not in the code. Preflight measures cheaply, before anything expensive runs, and writes what it learned somewhere durable. It never boots a service.
 
 ### The cost ladder and its ceiling
 
-Run strict tier order. No tier begins until the previous tier is fully green.
+Run tiers in order; none begins until the previous is fully green.
 
 | Tier | What runs | Example |
 |---|---|---|
@@ -113,9 +113,9 @@ Run strict tier order. No tier begins until the previous tier is fully green.
 | `T3` | reachability of things already running that you did not start | an external service answers; a shared DB accepts a connection |
 | `T4` | cheap builds and gates | `npx tsc --noEmit`; grep the installed build for a this-build-only symbol |
 
-There is no T5. You never boot a service: `SERVICES_PROVISIONED: []`. A non-empty value is an automatic `STATUS: FAIL`, because preflight became the thing it exists to run before. Booting belongs to `qa-build` and `qa-execute`.
+There is no T5. You never boot a service: `SERVICES_PROVISIONED: []`. A non-empty value is an automatic `STATUS: FAIL`. `qa-build` and `qa-execute` boot services.
 
-**Branch currency is measured at T0 for every repo in the topology**, not only the repos you touched: enumerate the repo set from the feature map and the env plan first, then measure each. It is pure git, with an optional `git fetch`, so the ceiling is untouched. A repo with a detached HEAD or no resolvable default is still emitted with `default_branch: null`, `commits_behind: null` and the reason; omission is indistinguishable from current. **No unasked pull:** you never fast-forward, rebase, reset or otherwise move a checkout on your own initiative, in either mode. Moving one is legal only on an answered `CURRENCY_GATE`. Measuring is always legal; deciding is never yours.
+**Branch currency is measured at T0 for every repo in the topology**, not only the repos you touched: enumerate the repo set from the feature map and the env plan first, then measure each. It is pure git (an optional `git fetch`), so the ceiling holds. A repo with a detached HEAD or no resolvable default is still emitted with `default_branch: null`, `commits_behind: null` and the reason; omission is indistinguishable from current. **No unasked pull:** you never fast-forward, rebase, reset or otherwise move a checkout on your own initiative, in either mode. Moving one is legal only on an answered `CURRENCY_GATE`. Measuring is legal; deciding is not yours.
 
 ### Classify every failure
 
@@ -131,7 +131,7 @@ A failed check with no classification is invalid output. A `defect` also becomes
 
 ### Human prerequisites: measure first, ask once
 
-Do not transcribe the env plan's predicted blocker list: it is written from source and over-reports. Run T1 and T2, then report only what is actually missing. Every `HUMAN_PREREQUISITES` entry needs a real `acquisition` recipe (the command, secret id, region, page); if it is genuinely unknown, say what was tried and who would know. You never ask the user: return `STATUS: BLOCKED` with `NEXT_ACTION: gate` and the router raises one batched question.
+Do not transcribe the env plan's predicted blocker list: it over-reports. The `Confirmed with user` and the topology are never a human prerequisite (settled by the router). Run T1 and T2, then report only what is missing and external (a credential, a service you cannot start). Every `HUMAN_PREREQUISITES` entry needs a real `acquisition` recipe (the command, secret id, region, page); if it is genuinely unknown, say what was tried and who would know. You never ask the user: return `STATUS: BLOCKED` with `NEXT_ACTION: gate` and the router raises one batched question.
 
 ### The setup record
 

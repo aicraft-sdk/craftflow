@@ -296,6 +296,8 @@ def wiring_controls() -> None:
           caught(r.REFS + "qa-research.md", "On a non-interactive host ask nothing: state the assumption that nothing is quarantined", "x", "qa-research.md"), "")
     check("wiring: dropping the non-interactive disposition of the repo-set confirmation is caught",
           caught(r.REFS + "qa-research.md", "On a non-interactive host the confirmation takes the measured set", "x", "qa-research.md"), "")
+    check("wiring: dropping the topology-proposal disposition of qa-plan.md is caught",
+          caught(r.REFS + "qa-plan.md", r.PLAN_ASSUMES[0], "x", "qa-plan.md"), "")
     check("wiring: dropping the test-target clause (a request the code lacks is no contradiction) is caught",
           caught(r.REFS + "qa-research.md", "is a test target, expected to fail as a defect", "x", "qa-research.md"), "")
     for gate in r.HALTING_GATES:
