@@ -6,7 +6,7 @@ QA builds and runs a test system over code that already exists and reports what 
 2. Scripts run from `{plugin_root}/scripts`, never from an installed copy. QA runs in the tree it was pointed at and offers no worktree: the harness it builds lives under `.craftflow/qa/{workflow_uuid}/`.
 3. A QA workflow needs a session id; minting without one exits 2 and leaves nothing behind. Tell the user, and do not mint.
 4. `proof_status` starts at `gaps_found` and becomes `passed` only on a valid executor PASS.
-5. Read `references/qa-workflow.md` for the start and the task graph. Each later stage file is read when its stage is reached, not before. On a non-interactive host (`### QA gates and JUST_GO`) no stage ends a turn on a question, QA-versus-BUILD included (the announce is the routing decision): assume, say so on screen and go on. There a halting gate is the end: record the end answer and run terminal memory, then stop. Stopping at the gate without both is a defect.
+5. Read `references/qa-workflow.md` for the start and the task graph. Each later stage file is read when its stage is reached, not before. On a non-interactive host (`### QA gates and JUST_GO`) no stage ends a turn on a question, QA-versus-BUILD included (the announce is the routing decision, and a request to write tests over existing code is served here, committed tests being a BUILD offer after the report): assume, say so on screen and go on. The size of the repo is no reason to stop or ask: `qa_scope` sets the effort. There a halting gate is the end: record the end answer and run terminal memory, then stop. Stopping at the gate without both is a defect.
 
 ### QA scope
 

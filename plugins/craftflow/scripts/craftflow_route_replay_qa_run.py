@@ -44,6 +44,7 @@ HALT_RULE = "On a non-interactive host the halting gates end the run"
 HALTING_GATES = ("qa_preflight_human_prerequisites", "qa_source_contradiction", "qa_rebuild_cap", "qa_preflight_blocked_cap", "qa_executor_failed",
                  "qa_grant_needed", "qa_test_plan_approval", "qa-human-checkpoint", "qa-grant-cap-*")
 EARLY_RULE = "a halting gate is the end"
+EFFORT_RULE = "`qa_scope` sets the effort"  # a headless run stopped to ask: five dispatches for a three-file CLI
 NO_ROUTE_QUESTION = "QA-versus-BUILD"  # also in `### QA preparation`: the announce is the routing decision, not a question to the user  # in `### QA preparation`, before the gates section: the first thing a headless run reads
 RESEARCH_ASSUMES = ("ask nothing: state the assumption that no ticket is known", "ask nothing: state the assumption that nothing is quarantined",
                     "On a non-interactive host the confirmation takes the measured set and a `tie` takes the first candidate",
@@ -141,6 +142,8 @@ def wiring_problems(read: Callable[[str], str]) -> List[str]:
     out += [f"{ROUTE_QA} `### QA gates and JUST_GO` lacks the non-interactive rule text {t!r}" for t in NONINTERACTIVE if t not in gates]
     if EARLY_RULE not in section(route, "### QA preparation"):
         out.append(f"{ROUTE_QA} `### QA preparation` lacks the early rule {EARLY_RULE!r} (a halting gate on a non-interactive host ends the run, it is not a place to stop)")
+    if EFFORT_RULE not in section(route, "### QA preparation"):
+        out.append(f"{ROUTE_QA} `### QA preparation` lacks {EFFORT_RULE!r}: the size of the repo is no reason to stop or ask")
     if NO_ROUTE_QUESTION not in section(route, "### QA preparation"):
         out.append(f"{ROUTE_QA} `### QA preparation` does not forbid the {NO_ROUTE_QUESTION} question on a non-interactive host")
     rule = halt_rule_text(route)
