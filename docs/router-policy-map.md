@@ -1130,7 +1130,7 @@ Signed 2026-11-19: David asked Claude in the AI Craft project chat (10:04 UTC) t
 Claude filled the 7 cells as `David Gracia (2026-11-19)` and set ADR-0077 to `status: accepted` in one commit; each
 row's Evidence cell records that. The three superseded Rewrites rows were not touched.
 
-H11 (OD-11 Option A, the QA workflow machines; ADR-0086 proposed). Signature: `PENDING (David)`. Two policy keys, `qa_rebuild_rounds_max` and
+H11 (OD-11 Option A, the QA workflow machines; ADR-0086 accepted). Signature: David de la Cruz Gracia, signature delegated to Claude in the Craftflow project thread on 2026-12-05 (David did not review this text himself; the PR review stays his). Two policy keys, `qa_rebuild_rounds_max` and
 `qa_preflight_redispatch_max` (integer 1 to 2, default 2), are added to `config/policy.json`, `scripts/schemas/policy.json`, the `craftflow_policy.py` defaults
 and `TABLE_ROWS`, and as two rows of the kernel `### Policy table` in `skills/craftflow-router/SKILL.md` (+204 B; the kernel ceiling in
 `tests/fixtures/prose-budget-baseline.json` goes from 36348 to 36552, a human decision). The literal `policy_value` reader the key-coverage test requires is `QA_CAPS` in
