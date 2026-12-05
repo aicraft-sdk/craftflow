@@ -66,7 +66,7 @@ DOC_PINS = (
     (EXECUTE, "### QA execute dispatch"), (EXECUTE, "### QA execute verdicts"), (EXECUTE, "### QA regression run"),
     (EXECUTE, "### QA memory and topology write"), (EXECUTE, "templates/qa-report.template.md"), (EXECUTE, "not at plan time"),
     (EXECUTE, "`phase:qa-execute`"), (EXECUTE, "`phase_cursor`"), (EXECUTE, "every review and hunt task"), (EXECUTE, "`results.qa_executor`"),
-    (EXECUTE, "`failure_class_counts`"), (EXECUTE, "--agent qa-executor --project"), (EXECUTE, "`qa_executor_failed`"),
+    (EXECUTE, "`failure_class_counts`"), (EXECUTE, "--agent qa-executor --project"), (EXECUTE, "--record --stdin"), (EXECUTE, "`qa_executor_failed`"),
     (EXECUTE, "A valid FAIL or BLOCKED return is a result"), (EXECUTE, "No QA PASS without `report.md` on disk"), (EXECUTE, "`re-qa-build`"),
     (EXECUTE, "`source_wf`"), (EXECUTE, "`Denied reads:`"), (EXECUTE, "--target QA --source-qa-wf"), (EXECUTE, "never overwrites"),
     (EXECUTE, "craftflow_qa_topology.py"), (EXECUTE, "--status executed"), (EXECUTE, "`topology_written`"), (EXECUTE, "`status: skipped`"),
