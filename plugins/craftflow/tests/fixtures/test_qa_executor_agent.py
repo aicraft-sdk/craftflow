@@ -48,6 +48,7 @@ def frontmatter(text: str) -> Dict[str, Any]:
 
 
 NEEDLES = (
+    "`**Verdict:**` line is the STATUS word and nothing else",  # a run annotated it and the validator rejected the report
     "You are a witness, not a participant", "No proof, no PASS", "## Grants", "Denied reads:", "GRANT_NEEDED", "NEXT_ACTION: gate",
     "## HARD BOUNDARY: you do not fix anything", "`TEST_CODE_TOUCHED=true` or `PRODUCT_CODE_TOUCHED=true` is an automatic `STATUS: FAIL`",
     "re-qa-build", "environment operation", "Teardown is a scenario", "verify teardown", "`TEARDOWN_STATUS=leaked` forces `STATUS: FAIL`",
@@ -106,6 +107,7 @@ def main() -> int:
         check("agent file satisfies every executor pin", problems(text) == [], str(problems(text)))
         check("every schema field appears in the agent's contract template", schema_matches_contract(text) == [], str(schema_matches_contract(text)))
         mutations: Dict[str, Callable[[str], str]] = {
+            "verdict-line rule dropped": lambda t: t.replace("is the STATUS word and nothing else", "x", 1),
             "model changed": lambda t: t.replace("model: sonnet", "model: inherit", 1),
             "Edit granted": lambda t: t.replace("tools: Read, Write", "tools: Read, Edit, Write", 1),
             "TaskUpdate granted": lambda t: t.replace("WebFetch", "WebFetch, TaskUpdate", 1),
