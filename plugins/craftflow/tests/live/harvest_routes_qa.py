@@ -43,6 +43,8 @@ ROUTE_MAX_TURNS = "8"  # the skill load and the router's first reads come before
 FAILURE_EVENTS = ("workflow_failed", "failure_stop_gate")
 HARNESS_OWN = (".craftflow/", ".pytest_cache/", ".ruff_cache/")  # the QA workspace and what running the harness leaves behind
 DECLINE_REASON = "non_interactive"
+EXECUTOR_AGENTS = ("qa-executor", "craftflow:qa-executor")  # the background executor's contract reaches the stream as its hand-back (run 6)
+HANDBACK_MARK = "The report follows:\n"
 TERMINAL = ("handoff_declined", "handoff_started")
 CLAUDE_MD = "# Project\n\nThis project uses Craftflow: always invoke `craftflow:craftflow-router` on development tasks and follow its routing.\n"
 RUN_ENV = {"CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS": "0"}  # `claude -p` stops background subagents 10 min after the last turn; a QA planner or executor outlasts that (run 5)
@@ -220,8 +222,9 @@ def _content_problem(state: Dict[str, Any], names: List[Any], text: str = "") ->
     return None
 
 
-def judge_qa(text: str, ran: bool, state: Dict[str, Any], changes: List[str]) -> Tuple[str, Dict[str, Any]]:
-    """('PASS' | 'FAIL:<reason>', detail). Pure: every verdict input is a parameter."""
+def judge_qa(text: str, ran: bool, state: Dict[str, Any], changes: List[str], contract_src: Optional[str] = None) -> Tuple[str, Dict[str, Any]]:
+    """('PASS' | 'FAIL:<reason>', detail). Pure: every verdict input is a parameter. `contract_src` (default `text`) is where the executor contract
+    is looked for: `contract_text(raw)`, which adds the executor's background hand-back; every other check reads `text`."""
     line = announce_line(text, ANNOUNCE)
     names = [e.get("event") for e in state["events"]]
     approved = [e for e in state["events"] if e.get("event") == "test_plan_approved"]
@@ -247,7 +250,7 @@ def judge_qa(text: str, ran: bool, state: Dict[str, Any], changes: List[str]) ->
         return "FAIL:no_memory_finalized", detail
     if changes:
         return "FAIL:product_code_changed(%s)" % ",".join(changes[:5]), detail
-    problem = _content_problem(state, names, text)
+    problem = _content_problem(state, names, text if contract_src is None else contract_src)
     if problem:
         return problem, detail
     if state["candidates"]:
@@ -289,7 +292,8 @@ def step_qa(ctx: Dict[str, Any], h: Any) -> Tuple[str, Dict[str, Any]]:
         transcript.write_text(out, encoding="utf-8")
         partial.update({"transcript": str(transcript), "stop_reason": why, "rc": rc})
         events = h.stream_events(out)
-        verdict, detail = judge_qa(h.assistant_text(out), stream_ran(events), qa_state(project), product_changes(project, h.git, ctx["seed_sha"]))
+        verdict, detail = judge_qa(h.assistant_text(out), stream_ran(events), qa_state(project), product_changes(project, h.git, ctx["seed_sha"]),
+                                contract_text(out))
     except BaseException as exc:
         partial["error"] = "%s: %s" % (type(exc).__name__, exc)
         raise
@@ -318,6 +322,48 @@ def _git(project: Any, *args: str) -> str:
     if done.returncode != 0:
         raise RuntimeError("git %s failed: %s" % (" ".join(args), (done.stdout + done.stderr)[:200]))
     return done.stdout
+
+
+def _tool_result_text(block: Dict[str, Any]) -> str:
+    content = block.get("content")
+    if isinstance(content, list):
+        return "\n".join(str(b.get("text", "")) for b in content if isinstance(b, dict))
+    return content if isinstance(content, str) else ""
+
+
+def _handback_body(text: str) -> str:
+    """A tool-result hand-back without its frame: the harness indents every report line by two spaces, which would break the YAML."""
+    _, sep, body = text.partition(HANDBACK_MARK)
+    return "".join(ln[2:] if ln.startswith("  ") else ln for ln in body.splitlines(True)) if sep else text
+
+
+def contract_text(raw: str) -> str:
+    """The text the executor contract is looked for in, in stream order: the assistant text plus the hand-back (task_notification summary and
+    Agent tool result) of every qa-executor subagent. A hand-back of any other agent, or of an unknown tool use, is not included. Only the source
+    of the text widens: the contract still goes through `contract_problem` unchanged."""
+    parts: List[str] = []
+    agents: Dict[Any, Any] = {}
+    for line in raw.splitlines():
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(ev, dict):
+            continue
+        msg = ev.get("message")
+        blocks = msg.get("content") if isinstance(msg, dict) and isinstance(msg.get("content"), list) else []
+        if ev.get("type") == "system" and ev.get("subtype") == "task_notification" and agents.get(ev.get("tool_use_id")) in EXECUTOR_AGENTS:
+            parts.append(str(ev.get("summary", "")))
+        if ev.get("type") == "result" and isinstance(ev.get("result"), str):
+            parts.append(ev["result"])
+        for b in (b for b in blocks if isinstance(b, dict)):
+            if b.get("type") == "tool_use" and isinstance(b.get("input"), dict):
+                agents[b.get("id")] = b["input"].get("subagent_type")
+            elif b.get("type") == "text" and ev.get("type") == "assistant":
+                parts.append(str(b.get("text", "")))
+            elif b.get("type") == "tool_result" and agents.get(b.get("tool_use_id")) in EXECUTOR_AGENTS:
+                parts.append(_handback_body(_tool_result_text(b)))
+    return "\n".join(parts)
 
 
 def _assistant_text(raw: str) -> str:
@@ -350,7 +396,7 @@ def rejudge(scr: Any) -> Tuple[str, Dict[str, Any]]:
         return "FAIL:no_project_dir", {}
     seed_sha = _git(project, "rev-list", "--max-parents=0", "HEAD").split()[0]
     ran = any('"type": "assistant"' in line or '"type":"assistant"' in line for line in raw.splitlines())
-    return judge_qa(_assistant_text(raw), ran, qa_state(project), product_changes(project, _git, seed_sha))
+    return judge_qa(_assistant_text(raw), ran, qa_state(project), product_changes(project, _git, seed_sha), contract_text(raw))
 
 
 def main(argv: Optional[List[str]] = None) -> int:

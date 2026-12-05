@@ -278,6 +278,49 @@ with tempfile.TemporaryDirectory() as tmp:
     scr, project = scratch(tmp, "nocandkey", candidates_key=False)
     check("--rejudge fails when qa.bug_candidates is missing", json.loads(cli(scr)[1])["LV-QA"], "FAIL:bug_candidates_missing")
 
+# the executor ran as a background subagent: its contract reaches the stream only as a hand-back (task_notification / Agent tool result)
+FRAME = "[Subagent hand-back] The text below is the final report of a subagent this session delegated to. The report follows:\n"
+
+
+def tool_use(tu, agent):
+    return {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": tu, "name": "Agent", "input": {"subagent_type": agent}}]}}
+
+
+def notification(tu, body):
+    return {"type": "system", "subtype": "task_notification", "tool_use_id": tu, "status": "completed", "summary": 'CONTRACT {"s":"PASS"}\n## QA\n\n' + body}
+
+
+def tool_result(tu, body):
+    indented = "".join("  " + ln + "\n" for ln in body.splitlines())
+    return {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": tu, "content": [{"type": "text", "text": FRAME + indented}]}]}}
+
+
+def rejudge_stream(tmp, name, events):
+    """--rejudge on a scratch dir whose transcript is `events` (the announce line, then the given stream events, no contract in assistant text)."""
+    scr, _ = scratch(tmp, name)
+    head = {"type": "assistant", "message": {"content": [{"type": "text", "text": ANNOUNCE_TEXT}]}}
+    open(os.path.join(scr, "transcripts", "LV-QA.jsonl"), "w").write("".join(json.dumps(x) + "\n" for x in [head] + events + [{"type": "result", "result": "done"}]))
+    return json.loads(cli(scr)[1])["LV-QA"]
+
+
+EXECUTOR, PLANNER = "craftflow:qa-executor", "craftflow:qa-planner"
+GOOD = contract_text()
+BAD = GOOD.replace('NEXT_ACTION: "complete"', 'NEXT_ACTION: "bogus"')
+with tempfile.TemporaryDirectory() as tmp:
+    check("the invalid-contract fixture really differs", BAD != GOOD, True)
+    check("a contract only in the executor's task_notification passes", rejudge_stream(tmp, "nn", [tool_use("t1", EXECUTOR), notification("t1", GOOD)]), "PASS")
+    check("a contract only in the executor's indented Agent tool result passes", rejudge_stream(tmp, "tr", [tool_use("t1", EXECUTOR), tool_result("t1", GOOD)]), "PASS")
+    check("an invalid hand-back contract still fails the validator",
+          rejudge_stream(tmp, "bad", [tool_use("t1", EXECUTOR), notification("t1", BAD)]).startswith("FAIL:qa_executor_contract_invalid("), True)
+    check("a hand-back from another agent is not an executor contract",
+          rejudge_stream(tmp, "planner", [tool_use("t1", PLANNER), notification("t1", GOOD), tool_result("t1", GOOD)]), "FAIL:no_executor_contract_in_transcript")
+    check("a hand-back whose tool_use is unknown is not accepted", rejudge_stream(tmp, "unknown", [notification("t9", GOOD)]), "FAIL:no_executor_contract_in_transcript")
+    check("the latest executor contract wins: a later invalid hand-back fails",
+          rejudge_stream(tmp, "later-bad", [tool_use("t1", EXECUTOR), notification("t1", GOOD), tool_use("t2", EXECUTOR), notification("t2", BAD)]).startswith(
+              "FAIL:qa_executor_contract_invalid("), True)
+    check("the latest executor contract wins: a later valid hand-back passes",
+          rejudge_stream(tmp, "later-good", [tool_use("t1", EXECUTOR), notification("t1", BAD), tool_use("t2", EXECUTOR), tool_result("t2", GOOD)]), "PASS")
+
 # the driver wiring
 driver = load("harvest_routes_roundtrip")
 for sid in ("LV-QA", "LV-QA-ROUTE"):
