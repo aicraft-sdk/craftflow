@@ -407,6 +407,9 @@ def hardening_controls() -> None:
         for _ in range(20):
             try:
                 os.kill(int(pidfile.read_text()), 0)
+                if _is_zombie(int(pidfile.read_text())):  # killed but not yet reaped by a non-reaping PID 1
+                    alive = False
+                    break
             except ProcessLookupError:
                 alive = False
                 break
@@ -430,6 +433,14 @@ def hardening_controls() -> None:
         shutil.rmtree(project / ".git")
         v, _ = driver.rejudge_dir(scr)
         check("rejudge: a kept dir whose LV-CH is not a git repo fails cleanly (RL4)", v.startswith("FAIL:not_a_kept_ch_dir"), v)
+
+
+def _is_zombie(pid: int) -> bool:
+    try:
+        stat = Path(f"/proc/{pid}/stat").read_text()
+    except OSError:
+        return False
+    return stat.rsplit(")", 1)[-1].split()[0] == "Z"
 
 
 def main() -> int:
