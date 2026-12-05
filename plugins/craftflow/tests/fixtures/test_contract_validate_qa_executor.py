@@ -453,7 +453,24 @@ code, art = recorded(passing())
 check("a valid contract is recorded under results.qa_executor, keeping the other results", (code, art["results"]["builder"], art["results"]["qa_executor"]["rationale"]["SCENARIOS_TOTAL"]), (0, None, 1))
 check("the record keeps the verdict and the failure-class counts the judge reads",
       (art["results"]["qa_executor"]["verdict"]["STATUS"], art["results"]["qa_executor"]["rationale"]["FAILURE_CLASS_COUNTS"]["defect"], art["qa"]),
-      ("PASS", 0, {"qa_scope": "x"}))
+      ("PASS", 0, {"qa_scope": "x", "bug_candidates": []}))
+check("a clean PASS persists an empty qa.bug_candidates (the judge and the DEBUG offer read the key), keeping qa's other keys",
+      (art["qa"]["bug_candidates"], art["qa"]["qa_scope"]), ([], "x"))
+artifact()
+with open(ART, encoding="utf-8") as handle:
+    seeded = json.load(handle)
+seeded["qa"]["bug_candidates"] = [{"phase": "qa-preflight", "scenario": "T2", "title": "kept"}, {"phase": "qa-execute", "scenario": "old", "title": "replaced"}]
+with open(ART, "w", encoding="utf-8") as handle:
+    json.dump(seeded, handle)
+code, art = recorded(with_defect())
+check("a valid return replaces its own phase's candidates and keeps the other phases'",
+      [(c["phase"], c["title"]) for c in art["qa"]["bug_candidates"]], [("qa-preflight", "kept"), ("qa-execute", "500 on empty cart")])
+artifact()
+with open(os.path.join(ROOT, REPORT), "w", encoding="utf-8") as handle:
+    handle.write(render_report(passing()))
+subprocess.run(record_cmd(("--project", ROOT, "--workflow-uuid", WF, "--phase", "qa-execute")), input='CONTRACT {"s":"PASS","b":false,"cr":0}\n' + yaml(passing()), capture_output=True, text=True)
+with open(ART, encoding="utf-8") as handle:
+    check("a stray top-level key of the pasted return (the CONTRACT envelope line) is not recorded", sorted(json.load(handle)["results"]["qa_executor"]), ["rationale", "verdict"])
 artifact()
 code, art = recorded(edit(passing(), v_STATUS="MAYBE"))
 check("an invalid contract is not recorded", (code, "qa_executor" in art["results"]), (1, False))

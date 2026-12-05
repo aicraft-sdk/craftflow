@@ -334,19 +334,24 @@ def _fail_closed(reason: str) -> dict:
     return {"valid": False, "violations": [{"field": "<contract>", "reason": reason}]}
 
 
-def _record_qa_executor(parsed: dict, project: str, workflow_uuid: str) -> Optional[str]:
-    """Write the validated contract to `results.qa_executor` of the workflow artifact (atomic replace). The problem text, or None."""
+def _record_qa_executor(parsed: dict, project: str, workflow_uuid: str, phase: Optional[str]) -> Optional[str]:
+    """Write the validated contract to `results.qa_executor` (verdict and rationale only) and its BUG_CANDIDATES to `qa.bug_candidates`,
+    replacing this phase's candidates and keeping the other phases' (atomic replace). The problem text, or None."""
     path = Path(project) / ".craftflow" / "state" / "workflows" / f"{workflow_uuid}.json"
     try:
         artifact = json.loads(path.read_text(encoding="utf-8"))
-        results = artifact.setdefault("results", {})
-        if not isinstance(results, dict):
-            return f"{path.name}: `results` is not an object"
-        results["qa_executor"] = parsed
+        results, qa = artifact.setdefault("results", {}), artifact.setdefault("qa", {})
+        if not isinstance(results, dict) or not isinstance(qa, dict):
+            return f"{path.name}: `results` or `qa` is not an object"
+        contract = {k: parsed[k] for k in ("verdict", "rationale") if k in parsed}
+        results["qa_executor"] = contract
+        fresh = contract.get("rationale", {}).get("BUG_CANDIDATES") or []
+        kept = [c for c in qa.get("bug_candidates") or [] if isinstance(c, dict) and c.get("phase") != phase]
+        qa["bug_candidates"] = kept + [dict(c, phase=phase) for c in fresh if isinstance(c, dict)]
         tmp = path.with_suffix(".json.tmp")
         tmp.write_text(json.dumps(artifact, indent=2) + "\n", encoding="utf-8")
         tmp.replace(path)
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, AttributeError) as exc:
         return f"cannot record into {path}: {exc}"
     return None
 
@@ -426,7 +431,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         if args.agent != "qa-executor" or not (args.project and args.workflow_uuid):
             problem = "--record needs --agent qa-executor with --project and --workflow-uuid"
         elif result["valid"]:
-            problem = _record_qa_executor(parsed, args.project, args.workflow_uuid)
+            problem = _record_qa_executor(parsed, args.project, args.workflow_uuid, args.phase)
         if problem:
             result = {"valid": False, "violations": result["violations"] + [{"field": "--record", "reason": problem}]}
         elif result["valid"]:
