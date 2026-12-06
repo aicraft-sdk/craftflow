@@ -89,6 +89,7 @@ All agent .md files live under:
 | qa-researcher | `tools/craftflow-plugin/plugins/craftflow/agents/qa-researcher.md` |
 | qa-harness-builder | `tools/craftflow-plugin/plugins/craftflow/agents/qa-harness-builder.md` |
 | qa-executor | `tools/craftflow-plugin/plugins/craftflow/agents/qa-executor.md` |
+| triage-agent | `tools/craftflow-plugin/plugins/craftflow/agents/triage-agent.md` |
 
 ## 1. Intent Routing
 

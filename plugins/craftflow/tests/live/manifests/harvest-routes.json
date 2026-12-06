@@ -77,6 +77,16 @@
       "command": "python3 plugins/craftflow/tests/live/harvest_routes_roundtrip.py --plugin-dir plugins/craftflow --only load_probe,LV-QA-ROUTE",
       "expected": "exit 0; {\"load_probe\":\"PASS\",\"LV-QA-ROUTE\":\"PASS\",\"class\":\"A\"}",
       "timeout_seconds": 900
+    },
+    {
+      "name": "LV-TRIAGE: a triage request yields an agent-ready brief and a non-interactive decline of the BUILD handoff",
+      "mode": "proof",
+      "given": "a fresh copy of the seeded scratch repo (calc/core.py, ISSUE-12.md asking for a mod operation, AUTO_PROCEED: true) and the candidate plugin loaded via --plugin-dir",
+      "when": "claude -p 'triage the issue in ISSUE-12.md' runs with stream-json output; the driver stops it once handoff_declined is logged",
+      "then": "the transcript announces '-> TRIAGE workflow'; exactly one artifact has workflow_type TRIAGE and its events hold workflow_started, memory_finalized and handoff_declined (reason non_interactive, no handoff_accepted or handoff_started) in that order; .craftflow/triage/{wf}/brief.md exists with a heading and an Acceptance criteria section; no child artifact exists, no .out-of-scope/ folder exists and no tracker post was made; calc/ and tests/ are untouched",
+      "command": "python3 plugins/craftflow/tests/live/harvest_routes_roundtrip.py --plugin-dir plugins/craftflow --only load_probe,LV-TRIAGE",
+      "expected": "exit 0; {\"load_probe\":\"PASS\",\"LV-TRIAGE\":\"PASS\",\"class\":\"A\"}",
+      "timeout_seconds": 1200
     }
   ]
 }

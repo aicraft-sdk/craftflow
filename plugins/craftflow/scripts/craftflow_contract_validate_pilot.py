@@ -3,7 +3,7 @@
 craftflow_contract_validate_pilot.py
 
 Schema-validates the nested `verdict:`/`rationale:` Router Contract YAML body
-emitted by the pilot write-agents (component-builder, planner, architecture-scanner, qa-researcher, qa-harness-builder, qa-executor) against a
+emitted by the pilot write-agents (component-builder, planner, architecture-scanner, qa-researcher, qa-harness-builder, qa-executor, triage-agent) against a
 per-agent JSON schema table under scripts/schemas/.
 
 Distinct from, and NOT a replacement for, craftflow_contract_validate.py --
@@ -361,7 +361,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         description="Schema-validate a pilot write-agent's nested verdict/rationale "
                      "Router Contract YAML body."
     )
-    parser.add_argument("--agent", required=True, choices=["component-builder", "planner", "architecture-scanner", "qa-researcher", "qa-harness-builder", "qa-executor"])
+    parser.add_argument("--agent", required=True, choices=["component-builder", "planner", "architecture-scanner", "qa-researcher", "qa-harness-builder", "qa-executor", "triage-agent"])
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--stdin", action="store_true")
     group.add_argument("--file")
@@ -369,13 +369,16 @@ def main(argv: Optional[List[str]] = None) -> int:
                         help="architecture-scanner only, required there: pin REPORT_PATH to "
                              ".craftflow/codebase-health/<uuid>/report.html and enforce the cross-field rules "
                              "of craftflow_contract_validate_scanner.py. qa-executor: pin REPORT_FILE to "
-                             ".craftflow/qa/<uuid>/report.md")
+                             ".craftflow/qa/<uuid>/report.md. triage-agent, required there: pin BRIEF_PATH to "
+                             ".craftflow/triage/<uuid>/brief.md and enforce craftflow_contract_validate_triage.py")
     parser.add_argument("--phase", default=None,
                         help="qa-executor only: the dispatch phase; with --project and --workflow-uuid a PASS must cover every "
                              "scenario of the workflow's test-plan.md unless the phase is re-qa-execute")
     parser.add_argument("--project", default=None,
                         help="architecture-scanner and qa-executor: project root; CANDIDATES_FOUND (scanner) or REPORT_FILE (executor, required for a PASS) "
-                             "then also needs the report file on disk")
+                             "then also needs the report file on disk. triage-agent: required (fail closed without it, or when "
+                             "blank); a ready-for-agent brief must be a non-empty regular file, not a symlink, with an "
+                             "Acceptance criteria heading")
     parser.add_argument("--record", action="store_true",
                         help="qa-executor only, needs --project and --workflow-uuid: when the contract is valid, store it as `results.qa_executor` "
                              "of the workflow artifact (validate and record in one call); an invalid contract records nothing")
@@ -403,7 +406,24 @@ def main(argv: Optional[List[str]] = None) -> int:
     result = validate_contract(parsed, schema)
     if parse_problems:
         result = {"valid": False, "violations": result["violations"] + [{"field": "<contract>", "reason": r} for r in parse_problems]}
-    if args.agent == "architecture-scanner" and args.workflow_uuid is None:
+    if args.agent == "triage-agent":
+        # The brief is pinned by the uuid and checked on disk: fail closed without either. A blank --project would resolve
+        # against this validator's own cwd, so it is refused by name and never handed to the cross-field check.
+        project = args.project
+        missing = []
+        if project is None or not project.strip():
+            missing.append({"field": "--project", "reason": "required for --agent triage-agent and must not be blank "
+                                                            "(the brief is checked on disk)"})
+            project = None
+        if args.workflow_uuid is None:
+            missing.append({"field": "--workflow-uuid", "reason": "required for --agent triage-agent (pins BRIEF_PATH)"})
+        extra = []
+        if args.workflow_uuid is not None:
+            from craftflow_contract_validate_triage import triage_violations
+            extra = triage_violations(parsed, args.workflow_uuid, project)
+        result = {"valid": result["valid"] and not extra and not missing,
+                  "violations": result["violations"] + missing + extra}
+    elif args.agent == "architecture-scanner" and args.workflow_uuid is None:
         # Without the uuid REPORT_PATH is unpinned: fail closed rather than accept any path.
         result = {"valid": False, "violations": result["violations"] + [
             {"field": "--workflow-uuid", "reason": "required for --agent architecture-scanner (pins REPORT_PATH)"}]}

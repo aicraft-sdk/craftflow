@@ -160,9 +160,8 @@ def main() -> int:
           and "skills/qa-strategy/SKILL.md" in builder_row, str(qa_rows.get("qa-harness-builder")))
     check("(h) the Cursor qa-harness-builder row states the preflight ceiling, the gate rule and the mutation floor",
           "SERVICES_PROVISIONED" in builder_row and "NEXT_ACTION: gate" in builder_row and "assertion_falsified" in builder_row, builder_row[:200])
-    line3 = routes.splitlines()[2] if len(routes.splitlines()) > 2 else ""
-    check("(h) routes.md line 3 announces only TRIAGE as pending: QA is live (H11)",
-          "TRIAGE is not yet available" in line3 and "QA" not in line3, line3)
+    check("(h) no route is announced as pending: QA is live (H11) and TRIAGE is live (H7)",
+          "### routes (pending)" not in routes and "not yet available" not in routes, routes[:300])
     check("(h) control: the old dormant sentence is gone", "QA and TRIAGE are not yet available" not in routes, "")
     chain = block(routes, "### QA (Cursor chain)")
     check("(i) routes.md has a ### QA (Cursor chain) section", bool(chain), "heading missing")

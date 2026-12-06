@@ -24,6 +24,17 @@
         ]
       },
       {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/craftflow_triage_guard.py\"",
+            "timeout": 10,
+            "statusMessage": "CRAFTFLOW triage-agent scope guard"
+          }
+        ]
+      },
+      {
         "matcher": "Read",
         "hooks": [
           {

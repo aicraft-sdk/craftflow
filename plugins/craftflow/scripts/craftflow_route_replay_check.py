@@ -2,7 +2,7 @@
 """Replay check for the harvest routes (H3: ORIENT; H5: advisory pauses and handoffs; H6: CODEBASE-HEALTH).
 
 A fixture-to-check registry (`registry()`); with no `--fixture` every registered fixture runs. The H5 checks live in
-`craftflow_route_replay_handoff.py`, the H6 checks in `craftflow_route_replay_ch.py`. `tests/fixtures/orient-inline.json` replays against the live registry and docs: the routing law routes each
+`craftflow_route_replay_handoff.py`, the H6 checks in `craftflow_route_replay_ch.py`, the H7 checks in `craftflow_route_replay_triage.py`. `tests/fixtures/orient-inline.json` replays against the live registry and docs: the routing law routes each
 request to ORIENT, the protocol row derives an inline answer with no agents and no artifact, the read map
 registers `route-orient.md`, the doc pins hold (no `TaskCreate`, never falls into BUILD, re-routes from
 scratch), the Cursor binding is read-only, and `craftflow_workflow_id.py` refuses to mint an ORIENT artifact.
@@ -227,8 +227,9 @@ def registry() -> Dict[str, Any]:
     import craftflow_route_replay_qa as qa  # H8; imported here so the module-level import block gains no suppression
     import craftflow_route_replay_qa_build as qa_build  # H9
     import craftflow_route_replay_qa_run as qa_run  # H11
+    import craftflow_route_replay_triage as tri  # H7 (TRIAGE)
     reg: Dict[str, Any] = {"orient-inline.json": (check_fixture, orient_results)}
-    for name, (shape_fn, run_fn) in {**handoff.CHECKS, **ch.CHECKS, **qa.CHECKS, **qa_build.CHECKS, **qa_run.CHECKS}.items():
+    for name, (shape_fn, run_fn) in {**handoff.CHECKS, **ch.CHECKS, **qa.CHECKS, **qa_build.CHECKS, **qa_run.CHECKS, **tri.CHECKS}.items():
         reg[name] = (shape_fn, (lambda fx, fn=run_fn: fn(fx, PLUGIN_ROOT)))
     return reg
 

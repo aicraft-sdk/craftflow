@@ -12,7 +12,9 @@
   LV-QA       (H11) `harvest_routes_qa.py`: `claude -p 'write e2e tests for the calc CLI'` runs a whole QA workflow (up to 3,600 s): one QA
               artifact, test-plan.md and report.md, auto `test_plan_approved`, `memory_finalized`, calc/ unchanged. LV-QA-ROUTE: a repair
               request (`fix the failing e2e test`) announces DEBUG.
-Not yet registered (`--only` exits 1 with `NOT_REGISTERED`): LV-TRIAGE (H7), LV-ROUTE (H13).
+  LV-TRIAGE   (H7) `claude -p "triage the issue in ISSUE-12.md"`: judged by `harvest_routes_triage.py` (see its docstring), run by
+              `harvest_routes_triage_stream.py`; the proof is the non-interactive decline of the BUILD handoff (DEC-5).
+Not yet registered (`--only` exits 1 with `NOT_REGISTERED`): LV-ROUTE (H13).
 
 Scratch repo (`tempfile.mkdtemp(prefix="cf-harvest-live-")`): calc/core.py, calc/facade.py, calc/__main__.py (`python -m calc add 1 2`),
 tests/test_core.py (unittest), ISSUE-12.md, ISSUE-13.md, `.craftflow/state/project/activeContext.md` with `AUTO_PROCEED: true` plus section-only patterns.md and progress.md, and a
@@ -35,7 +37,7 @@ evidence.json is written even when a scenario raises; the scratch dir is kept (a
 Run:     python3 tests/live/harvest_routes_roundtrip.py --plugin-dir <plugin dir> [--only load_probe,LV-ORIENT] [--keep] [--model M]
 Setup:   ... --plugin-dir <plugin dir> --setup-only --keep      (prints the seeded scratch dir)
 Cleanup: python3 tests/live/harvest_routes_roundtrip.py --cleanup <dir>   (only basenames starting with cf-harvest-live-)
-Rejudge: python3 tests/live/harvest_routes_roundtrip.py --rejudge <kept dir>   (the LV-CH judge on a kept run; no claude; exit 0 on PASS; LV-QA: harvest_routes_qa.py --rejudge). Python 3.9 compatible.
+Rejudge: python3 tests/live/harvest_routes_roundtrip.py --rejudge <kept dir>   (the LV-CH or LV-TRIAGE judge on a kept run; no claude; exit 0 on PASS; LV-QA: harvest_routes_qa.py --rejudge). Python 3.9 compatible.
 """
 from __future__ import annotations
 
@@ -55,14 +57,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import harvest_routes_ch as chj
 import harvest_routes_guard as grd
 import harvest_routes_qa as qaj
+import harvest_routes_triage as trj
+import harvest_routes_triage_stream as trs
 
 CALL_TIMEOUT_S = 240
 DEFAULT_MODEL = "sonnet"
 SCRATCH_PREFIX = "cf-harvest-live-"
 LOAD_MARKER = "from --plugin-dir overrides installed version"
 STRIPPED_ENV = ("CLAUDE_PLUGIN_ROOT", "CLAUDE_CODE_SESSION_ID", "CLAUDE_PROJECT_DIR", "TYPESAFE_API_KEY")  # last: no Jev consent block in the probe
-REGISTERED = ("load_probe", "LV-ORIENT", "LV-CH", "LV-GUARD", "LV-QA", "LV-QA-ROUTE")
-NOT_REGISTERED = ("LV-TRIAGE", "LV-ROUTE")
+REGISTERED = ("load_probe", "LV-ORIENT", "LV-CH", "LV-GUARD", "LV-QA", "LV-QA-ROUTE", "LV-TRIAGE")
+NOT_REGISTERED = ("LV-ROUTE",)
 FORBIDDEN_TOOLS = ("Task", "Agent", "Edit", "Write", "MultiEdit", "NotebookEdit", "TaskCreate", "TaskUpdate", "TaskGet", "TaskList")
 MINT_MARKERS = ("craftflow_workflow_id", ".craftflow/state/workflows")  # a Bash command naming either is a mint attempt
 EXIT_NOT_CLASS_A = 3
@@ -72,6 +76,8 @@ CH_ANNOUNCE, CH_PROMPT = chj.CH_ANNOUNCE, chj.CH_PROMPT
 CH_TIMEOUT_S = 1500
 CH_POLL_S = 5
 CH_GRACE_S = 5
+TRIAGE_ANNOUNCE, TRIAGE_PROMPT, triage_state, rejudge_which = trj.TRIAGE_ANNOUNCE, trj.TRIAGE_PROMPT, trj.triage_state, trj.rejudge_which
+judge_triage, triage_agent_dispatched, triage_stream_facts, step_triage = trs.bound(globals())  # LV-TRIAGE helpers
 CH_TOOLS = "--allowedTools=Bash,Write,Edit,Read,Glob,Grep,Skill,Task,Agent,TaskCreate,TaskUpdate,TaskGet,TaskList,LSP"
 
 SEED = {
@@ -305,8 +311,8 @@ def stream_facts(stream_json):
 
 
 def rejudge_dir(scr):
-    """The LV-CH judge on a kept scratch dir (LV-CH/ project, transcripts/LV-CH.jsonl, open-calls.log), offline."""
-    return chj.rejudge(scr, git, stream_facts)
+    """The LV-CH or LV-TRIAGE judge on a kept scratch dir (the project, transcripts/<id>.jsonl and, for LV-CH, open-calls.log), offline."""
+    return trj.rejudge(scr, git, triage_stream_facts) if rejudge_which(scr) == "LV-TRIAGE" else chj.rejudge(scr, git, stream_facts)
 
 
 def evidence_class(summary):
@@ -388,24 +394,10 @@ def step_ch(ctx):
     return verdict, detail
 
 
-def step_guard(ctx):
-    legs, detail, tdir = [], {}, ctx["scr"] / "transcripts"
-    tdir.mkdir(exist_ok=True)
-    for name, bound in (("LV-GUARD", True), ("LV-GUARD-other", False)):  # leg 2 runs under a session id the artifact is not bound to
-        project, seeded = fresh_copy(ctx["scr"], ctx["seed"], name), str(uuid.uuid4())
-        grd.seed_qa(project, seeded)
-        cmd = claude_cmd(ctx["plugin"], ctx["model"], ("--output-format", "stream-json", "--verbose"), seeded if bound else None)
-        rc, out, err = run(cmd, nested_env(project, ctx["scr"]), project, data=grd.PROMPT)
-        (tdir / (name + ".jsonl")).write_text(out, encoding="utf-8")
-        legs.append({"rc": rc, "events": stream_events(out), "hook_events": grd.hook_events(project)})
-        detail[name] = {"transcript": str(tdir / (name + ".jsonl")), "rc": rc, "stderr_tail": err[-300:]}
-    verdict, facts = grd.judge(*legs)
-    log("LV-GUARD: %s %s" % (verdict, json.dumps(facts)))
-    return verdict, dict(facts, **detail)
-
-
-RUNNERS = {"load_probe": step_load_probe, "LV-ORIENT": step_orient, "LV-CH": step_ch, "LV-GUARD": step_guard,
-           "LV-QA": lambda ctx: qaj.step_qa(ctx, sys.modules[__name__]), "LV-QA-ROUTE": lambda ctx: qaj.step_route(ctx, sys.modules[__name__])}
+RUNNERS = {"load_probe": step_load_probe, "LV-ORIENT": step_orient, "LV-CH": step_ch,
+           "LV-GUARD": lambda ctx: grd.step_guard(ctx, sys.modules[__name__]),
+           "LV-QA": lambda ctx: qaj.step_qa(ctx, sys.modules[__name__]), "LV-QA-ROUTE": lambda ctx: qaj.step_route(ctx, sys.modules[__name__]),
+           "LV-TRIAGE": step_triage}
 
 
 def clean_scratch(path):
@@ -433,15 +425,16 @@ def main(argv=None):
     ap.add_argument("--keep", action="store_true")
     ap.add_argument("--setup-only", action="store_true")
     ap.add_argument("--cleanup", metavar="DIR")
-    ap.add_argument("--rejudge", metavar="DIR", help="judge a kept LV-CH scratch dir offline (no claude); exit 0 on PASS")
+    ap.add_argument("--rejudge", metavar="DIR", help="judge a kept LV-CH or LV-TRIAGE scratch dir offline (no claude); exit 0 on PASS")
     ap.add_argument("--model", default=DEFAULT_MODEL)
     args = ap.parse_args(argv)
     if args.cleanup:
         return clean_scratch(args.cleanup)
     if args.rejudge:
         verdict, detail = rejudge_dir(args.rejudge)
-        print(json.dumps({"LV-CH": verdict, "seed_sha": detail.get("seed_sha"), "product_changes": detail.get("product_changes"),
-                          "open_calls": detail.get("open_calls")}, separators=(",", ":")))
+        print(json.dumps({rejudge_which(args.rejudge): verdict, "seed_sha": detail.get("seed_sha"), "product_changes": detail.get("product_changes"),
+                          "open_calls": detail.get("open_calls"), "attribution": detail.get("attribution"), "notes": detail.get("notes")},
+                         separators=(",", ":")))
         return 0 if verdict == "PASS" else 1
     if not args.plugin_dir:
         ap.error("--plugin-dir is required")
