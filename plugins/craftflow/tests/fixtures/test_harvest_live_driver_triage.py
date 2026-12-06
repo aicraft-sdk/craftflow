@@ -321,8 +321,30 @@ def triage_controls() -> None:
     check("the TRIAGE route announce is not the ORIENT or CH announce", len({driver.TRIAGE_ANNOUNCE, driver.ORIENT_ANNOUNCE, driver.CH_ANNOUNCE}) == 3, "")
 
 
+def async_controls() -> None:
+    """A background Agent call: its tool_result only says it launched; the verdict arrives as a task_notification hand-back."""
+    launched = {"type": "tool_result", "tool_use_id": "tu-1", "is_error": False,
+                "content": [{"type": "text", "text": "Async agent launched successfully. agentId: a1"}]}
+    handback = {"type": "system", "subtype": "task_notification", "tool_use_id": "tu-1", "status": "completed",
+                "summary": "Router Contract\nverdict:\n  STATUS: TRIAGED\nrationale:\n  SUMMARY: ok"}
+    got = driver.triage_agent_dispatched(triage_stream(TRIAGE_TASK, results=(launched,), extra_events=(handback,)))
+    check("async: a launched dispatch whose hand-back carries a verdict counts as dispatched", got is True or str(got).startswith("unattributed("), str(got))
+    got = driver.triage_agent_dispatched(triage_stream(TRIAGE_TASK, results=(launched,)))
+    check("async: a launched dispatch with no hand-back is a named no-result failure", str(got).startswith("triage_dispatch_no_result("), str(got))
+    other = dict(handback, tool_use_id="tu-9")
+    got = driver.triage_agent_dispatched(triage_stream(TRIAGE_TASK, results=(launched,), extra_events=(other,)))
+    check("async: a hand-back for another tool use does not count", str(got).startswith("triage_dispatch_no_result("), str(got))
+    failed = dict(handback, status="failed")
+    got = driver.triage_agent_dispatched(triage_stream(TRIAGE_TASK, results=(launched,), extra_events=(failed,)))
+    check("async: a failed hand-back does not count", got is not True, str(got))
+    empty = dict(handback, summary="the agent stopped")
+    got = driver.triage_agent_dispatched(triage_stream(TRIAGE_TASK, results=(launched,), extra_events=(empty,)))
+    check("async: a hand-back with no verdict is triage_dispatch_no_verdict", str(got).startswith("triage_dispatch_no_verdict("), str(got))
+
+
 def main() -> int:
     triage_controls()
+    async_controls()
     print(f"\n{_passes} passed, {len(_errors)} failed")
     for err in _errors:
         print(err)

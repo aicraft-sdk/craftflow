@@ -12,6 +12,8 @@ import re
 from harvest_routes_triage import UNATTRIBUTED, TRIAGE_ANNOUNCE, TRIAGE_PROMPT, collect, judge_triage, triage_state
 
 TRIAGE_TIMEOUT_S = 900
+# what a craftflow project carries (the same line LV-QA seeds); without it the model may answer inline and skip the router
+CLAUDE_MD = "# Project\n\nThis project uses Craftflow: always invoke `craftflow:craftflow-router` on development tasks and follow its routing.\n"
 
 
 def judge_stream(h, stream_json, state, changes, bash_cmds):
@@ -70,6 +72,25 @@ def triage_brief_writes(h, events):
     return found
 
 
+
+ASYNC_LAUNCHED = "Async agent launched"
+
+
+def async_handbacks(stream_json):
+    """tool_use_id -> the `summary` of a completed `task_notification` system event: how `claude -p` hands back an Agent call it
+    ran in the background (the call's own tool_result then only says the agent was launched)."""
+    out = {}
+    for line in stream_json.splitlines():
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            continue
+        if (isinstance(ev, dict) and ev.get("type") == "system" and ev.get("subtype") == "task_notification"
+                and ev.get("status") == "completed" and ev.get("tool_use_id")):
+            out[ev["tool_use_id"]] = str(ev.get("summary") or "").strip()
+    return out
+
+
 def dispatched(h, stream_json):
     """True only when a Task/Agent tool_use has `subagent_type` triage-agent (bare or `craftflow:`-prefixed) AND its paired
     tool_result (same tool_use_id) is not an error, holds text, does not read like a failure and carries a verdict (see
@@ -86,12 +107,15 @@ def dispatched(h, stream_json):
     if not dispatches:
         return False
     results = {b.get("tool_use_id"): b for ev in events for b in h.content_blocks(ev) if b.get("type") == "tool_result"}
+    handbacks = async_handbacks(stream_json)
     good, failed = [], None
     for d in dispatches:
         r = results.get(d.get("id")) if d.get("id") else None
         if r is None:
             continue
         text = _result_text(r)
+        if text.startswith(ASYNC_LAUNCHED):  # a background dispatch: the agent's result is its task_notification hand-back
+            text = handbacks.get(d.get("id"), "")
         if r.get("is_error") is True:
             failed = failed or "triage_dispatch_failed(%s)" % (text[:120] or "is_error with no text")
         elif not text:
@@ -119,6 +143,7 @@ def stream_facts(h, stream_json):
 
 def step_triage(ctx, h):
     project = h.fresh_copy(ctx["scr"], ctx["seed"], "LV-TRIAGE")
+    (project / "CLAUDE.md").write_text(CLAUDE_MD, encoding="utf-8")
     partial = ctx.setdefault("partial", {}).setdefault("LV-TRIAGE", {})  # evidence survives a raise (main merges it into evidence.json)
     partial.update({"project": str(project), "seed_sha": ctx["seed_sha"], "stop_reason": "started"})
     try:
