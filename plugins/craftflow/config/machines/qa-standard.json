@@ -117,7 +117,7 @@
     },
     "qa-review": {
       "phases": ["qa-review", "qa-hunt"],
-      "agent": "code-reviewer",
+      "agent": "code-reviewer+code-reviewer+silent-failure-hunter",
       "on": {
         "CLEAN": "qa-execute",
         "FINDINGS": {"target": "qa-build", "inc": "rebuild"}

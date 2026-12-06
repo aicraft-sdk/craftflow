@@ -28,6 +28,15 @@ LOG_TAIL_BYTES = 2_000_000
 MAX_DIVERGENCE_RATE = 0.005  # ADR-0082 amended 2026-11-23; see allowed_disagreements()
 BACKFILL_SOURCE = "backfill"
 ROUTES = {"PLAN": "plan", "DEBUG": "debug", "REVIEW": "review"}
+# QA agents return PASS/FAIL/BLOCKED; the QA machines name the router's event per state (ADR-0086 amendment).
+STATE_ALIASES = {"qa-research": {"PASS": "DONE", "BLOCKED": "GRANT_NEEDED"}, "qa-plan": {"PLAN_CREATED": "DONE"},
+                 "qa-re-plan": {"PLAN_CREATED": "DONE"}, "qa-preflight": {"PASS": "READY"}, "qa-build": {"PASS": "BUILT"}}
+# States whose agent fans out (one dispatch per source) before one consolidated transition: a repeat return of the
+# same agent after the state has moved on is still expected.
+FANOUT_STATES = ("qa-research",)
+# Agents only the standard QA graph dispatches; rejudge replays a QA workflow without them as a probe.
+QA_STANDARD_ONLY = ("plan-gap-reviewer", "code-reviewer", "silent-failure-hunter")
+REJUDGE_PREFIX = "unmodeled route "
 
 
 def verdict_of(message: str) -> Optional[str]:
@@ -45,9 +54,20 @@ def verdict_of(message: str) -> Optional[str]:
 
 
 def machine_for(workflow_type: Optional[str], build_mode: Optional[str]) -> Optional[str]:
+    """`build_mode` is the route's mode: BUILD's build_mode, or QA's qa_scope (see mode_of)."""
     if workflow_type == "BUILD":
         return "build-fast" if build_mode == "fast_path" else "build-standard"
+    if workflow_type == "QA":
+        return "qa-probe" if build_mode == "probe" else "qa-standard"
     return ROUTES.get(str(workflow_type))
+
+
+def mode_of(workflow: dict) -> Optional[str]:
+    """The mode machine_for reads from a workflow artifact: QA's `qa.qa_scope`, else `build_mode`."""
+    if workflow.get("workflow_type") == "QA":
+        qa = workflow.get("qa")
+        return qa.get("qa_scope") if isinstance(qa, dict) else None
+    return workflow.get("build_mode")
 
 
 def _agents(state: dict) -> List[str]:
@@ -83,10 +103,13 @@ def _expected(machine: dict, at: str, waiting: List[str]) -> Dict[str, str]:
     return out
 
 
-def _event(state: dict, verdict: Optional[str]) -> Optional[str]:
+def _event(state: dict, verdict: Optional[str], name: str = "") -> Optional[str]:
     handled = state.get("on") or {}
     if verdict in handled:
         return verdict
+    mapped = STATE_ALIASES.get(name, {}).get(str(verdict))
+    if mapped in handled:
+        return mapped
     alias = ALIASES.get(str(verdict))
     return alias if alias in handled else None
 
@@ -109,7 +132,7 @@ def _step(machine: dict, policy: dict, shadow: dict, name: str, agent: str, verd
     from craftflow_machine import MachineError, next_state  # same directory; imported lazily for the hook's start-up
 
     state = machine["states"][name]
-    event = _event(state, verdict)
+    event = _event(state, verdict, name)
     if event is None:
         return None, f"unmodeled verdict {verdict!r} at {name}", {}
     parallel = state.get("agent", "").count("+") > 0
@@ -129,7 +152,10 @@ def _step(machine: dict, policy: dict, shadow: dict, name: str, agent: str, verd
         nxt, _effects, counters = next_state(machine, name, event, shadow.get("counters", {}), policy)
     except MachineError as exc:
         return None, f"unmodeled: {exc}", {}
-    return nxt, None, {"at": nxt, "waiting": [], "counters": counters}
+    new = {"at": nxt, "waiting": [], "counters": counters}
+    if name in FANOUT_STATES and nxt != name:
+        new["fanout_from"] = name
+    return nxt, None, new
 
 
 def observe(machines: Dict[str, dict], policy: dict, shadow: dict, workflow_type: Optional[str],
@@ -148,6 +174,10 @@ def observe(machines: Dict[str, dict], policy: dict, shadow: dict, workflow_type
         nxt, note, new = _step(machine, policy, {}, name, agent, verdict)
         return _row(machine_id, name, nxt, None, [], note, agent, verdict), new
     expected = _expected(machine, at, shadow.get("waiting") or [])
+    fanout = shadow.get("fanout_from")
+    if fanout in machine["states"] and not shadow.get("waiting"):
+        for extra in _agents(machine["states"][fanout]):
+            expected.setdefault(extra, fanout)
     if agent in expected:
         name, agree = expected[agent], True
         carry = shadow if name == at else {"counters": shadow.get("counters", {})}
@@ -314,7 +344,7 @@ def backfill_check(log: Path, workflows_dir: Path, machines: Dict[str, dict], po
             continue
         state: dict = {}
         for wf, agent, verdict in items:
-            row, state = observe(machines, policy, state, wf.get("workflow_type"), wf.get("build_mode"), agent, verdict)
+            row, state = observe(machines, policy, state, wf.get("workflow_type"), mode_of(wf), agent, verdict)
             built = {"event": "machine_shadow", "workflow": uuid, "source": BACKFILL_SOURCE, **row}
             dry_rows.append(built)
             if uuid not in already:
@@ -336,6 +366,58 @@ def backfill_check(log: Path, workflows_dir: Path, machines: Dict[str, dict], po
             "written_rows": written, "counts_toward_stage_b": True}
 
 
+def rejudge(log: Path, machines: Dict[str, dict], policy: dict, write: bool = False) -> dict:
+    """Replay rows logged as `unmodeled route 'X'` once route X has a machine. Read-only unless `write`.
+
+    A workflow is rejudged only when every one of its rows is such a row, so a workflow with a live judged row or an
+    earlier rejudge is never written twice. The rows are replayed in log order through observe(). The row does not say
+    which QA scope ran, so a QA workflow is replayed as `standard` when it dispatched an agent only that graph uses,
+    else as `probe`; each written row records `mode` and `mode_source: "inferred"`. With `write` the rows are appended
+    tagged `source: "backfill"`, `backfill_kind: "rejudge"`, and shadow-report counts them like live rows."""
+    by_wf: Dict[str, List[dict]] = {}
+    for row in _read_rows(log):
+        if row.get("workflow"):
+            by_wf.setdefault(str(row["workflow"]), []).append(row)
+    out_rows: List[dict] = []
+    modes: Dict[str, str] = {}
+    still, done = 0, 0
+    for uuid, rows in by_wf.items():
+        notes = [str(r.get("note") or "") for r in rows]
+        if not all(n.startswith(REJUDGE_PREFIX) for n in notes) or any(r.get("source") for r in rows):
+            continue
+        route = notes[0][len(REJUDGE_PREFIX):].strip("'\"")
+        agents = [str(r.get("agent") or "") for r in rows]
+        mode = None
+        if route == "QA":
+            mode = "standard" if any(a in QA_STANDARD_ONLY for a in agents) else "probe"
+        if machines.get(machine_for(route, mode) or "") is None:
+            still += 1
+            continue
+        done += 1
+        if mode:
+            modes[uuid] = mode
+        state: dict = {}
+        for old in sorted(rows, key=lambda r: str(r.get("ts", ""))):
+            row, state = observe(machines, policy, state, route, mode, str(old.get("agent") or ""), old.get("verdict"))
+            out_rows.append({"ts": old.get("ts"), "event": "machine_shadow", "workflow": uuid, "source": BACKFILL_SOURCE,
+                             "backfill_kind": "rejudge", "mode": mode, "mode_source": "inferred" if mode else None,
+                             **row, "shadow_state": state})
+    written = 0
+    if write and out_rows:
+        try:
+            with log.open("a", encoding="utf-8") as fh:
+                for row in out_rows:
+                    fh.write(json.dumps(row, sort_keys=True) + "\n")
+            written = len(out_rows)
+        except OSError as exc:
+            return {"error": f"cannot append to {log}: {exc}", "written_rows": 0}
+    dry = report_rows(out_rows, need=0)
+    return {"rejudged_workflows": done, "still_unmodeled_workflows": still, "modes": modes,
+            "dry_run": {k: dry[k] for k in ("clean_workflows", "agree_rows", "disagree_rows", "unmodeled_rows",
+                                            "divergence_rate", "disagreeing_workflows")},
+            "written_rows": written, "counts_toward_stage_b": True}
+
+
 def hook_observe(log: Path, workflow: dict, agent: str, message: str, machines: Dict[str, dict], policy: dict) -> dict:
     """Build the machine_shadow row for one returned agent of `workflow` (the latest workflow artifact)."""
     uuid = workflow.get("workflow_uuid")
@@ -344,6 +426,6 @@ def hook_observe(log: Path, workflow: dict, agent: str, message: str, machines: 
         if row.get("workflow") == uuid:
             shadow = row.get("shadow_state") or {}
             break
-    row, new = observe(machines, policy, shadow, workflow.get("workflow_type"), workflow.get("build_mode"), agent,
+    row, new = observe(machines, policy, shadow, workflow.get("workflow_type"), mode_of(workflow), agent,
                        verdict_of(message))
     return {"workflow": uuid, **row, "shadow_state": new}

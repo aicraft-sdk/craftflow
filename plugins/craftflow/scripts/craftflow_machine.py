@@ -25,6 +25,8 @@ Stage A changes no behavior: the router does not call this. Stage B (craftflow_m
                                                              allowed_disagreements() disagreeing rows (always exit 0)
     backfill-check [--log F] [--workflows D] [--write]       replay pre-shadow logs through the machine; --write
                                                              appends the recovered rows tagged source=backfill
+    rejudge [--log F] [--write]                              replay rows logged as "unmodeled route" once the route
+                                                             has a machine; --write appends them tagged source=backfill
 
 Prints one JSON line. Exit codes: 0 ok, 1 unsound machine or disagreements, 2 bad input. Python 3.9, stdlib only.
 """
@@ -269,7 +271,7 @@ def _load_machine(ref: str) -> dict:
 def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Validate, step, simulate and replay workflow state machines.")
     parser.add_argument("mode", choices=["validate", "next", "simulate", "replay", "fixtures", "shadow-report",
-                                         "backfill-check"])
+                                         "backfill-check", "rejudge"])
     parser.add_argument("--machine")
     parser.add_argument("--state")
     parser.add_argument("--event")
@@ -281,7 +283,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--need", type=int, default=20)
     parser.add_argument("--workflows", default=".craftflow/state/workflows")
     parser.add_argument("--write", action="store_true",
-                        help="backfill-check: append the recovered rows to the log (tagged source=backfill)")
+                        help="backfill-check, rejudge: append the recovered rows to the log (tagged source=backfill)")
     args = parser.parse_args(argv)
     try:
         policy = json.loads(POLICY_PATH.read_text(encoding="utf-8"))
@@ -300,6 +302,11 @@ def main(argv: Optional[List[str]] = None) -> int:
 
             print(json.dumps(backfill_check(Path(args.log), Path(args.workflows), load_all(), policy,
                                             write=args.write), sort_keys=True))
+            return 0
+        if args.mode == "rejudge":
+            from craftflow_machine_shadow import rejudge
+
+            print(json.dumps(rejudge(Path(args.log), load_all(), policy, write=args.write), sort_keys=True))
             return 0
         if args.mode == "fixtures":
             report = check_fixtures(load_all(), Path(args.dir))
