@@ -27,10 +27,13 @@ PHASE_AGENTS = {"re-review": "code-reviewer", "re-hunt": "silent-failure-hunter"
 LOG_TAIL_BYTES = 2_000_000
 MAX_DIVERGENCE_RATE = 0.005  # ADR-0082 amended 2026-11-23; see allowed_disagreements()
 BACKFILL_SOURCE = "backfill"
-ROUTES = {"PLAN": "plan", "DEBUG": "debug", "REVIEW": "review"}
+ROUTES = {"PLAN": "plan", "DEBUG": "debug", "REVIEW": "review", "TRIAGE": "triage"}
+# A TRIAGED triage result that asks for the grill (NEXT_ACTION grill, NEEDS_GRILLING true; H7).
+GRILL_VERDICT = "TRIAGED:grill"
 # QA agents return PASS/FAIL/BLOCKED; the QA machines name the router's event per state (ADR-0086 amendment).
 STATE_ALIASES = {"qa-research": {"PASS": "DONE", "BLOCKED": "GRANT_NEEDED"}, "qa-plan": {"PLAN_CREATED": "DONE"},
-                 "qa-re-plan": {"PLAN_CREATED": "DONE"}, "qa-preflight": {"PASS": "READY"}, "qa-build": {"PASS": "BUILT"}}
+                 "qa-re-plan": {"PLAN_CREATED": "DONE"}, "qa-preflight": {"PASS": "READY"}, "qa-build": {"PASS": "BUILT"},
+                 "triage": {GRILL_VERDICT: "GRILL"}}
 # States whose agent fans out (one dispatch per source) before one consolidated transition: a repeat return of the
 # same agent after the state has moved on is still expected.
 FANOUT_STATES = ("qa-research",)
@@ -40,7 +43,9 @@ REJUDGE_PREFIX = "unmodeled route "
 
 
 def verdict_of(message: str) -> Optional[str]:
-    """The verdict an agent returned: the CONTRACT envelope's "s", else a YAML `STATUS:` line, else None."""
+    """The verdict an agent returned: the CONTRACT envelope's "s", else a YAML `STATUS:` line, else None.
+
+    A triage `STATUS: TRIAGED` with `NEXT_ACTION: grill` is GRILL_VERDICT, the result that opens the grill gate."""
     match = re.search(r"CONTRACT\s*(\{[^\n]*\})", message or "")
     if match:
         try:
@@ -50,6 +55,8 @@ def verdict_of(message: str) -> Optional[str]:
         except (ValueError, AttributeError):
             pass
     match = re.search(r"^\s*STATUS:\s*([A-Z_]+)", message or "", re.MULTILINE)
+    if match and match.group(1) == "TRIAGED" and re.search(r"^\s*NEXT_ACTION:\s*grill\b", message, re.MULTILINE):
+        return GRILL_VERDICT
     return match.group(1) if match else None
 
 
