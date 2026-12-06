@@ -8,6 +8,55 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.49.0] - 2026-12-06
+
+### Features
+
+- QA route asks nothing on a non-interactive host
+- QA workflow machines (Stage A) and the two QA policy keys
+- QA route goes live
+- add the QA execute and bug-handoff law and the happy-path replay (dormant)
+- add the qa-executor agent and its contract validator
+
+### Fixes
+
+- --record also persists qa.bug_candidates, and records the verdict and rationale only
+- hold the qa-execute task open until the executor contract is recorded
+- QA on a headless host does not stop to weigh the repo size or ask QA versus BUILD
+- the executor's report Verdict line is the STATUS word alone
+- QA executor record goes through the validator, topology is no human prerequisite on a headless host
+- QA executor exit_code is the command under test's, negative-test PASS rows allowed
+- executor template teaches the verdict pairings, QA law forbids the route question and fixes the approval event shape
+- QA law replaces a phase's candidates, ends headless runs at every halting gate, names block-style YAML and the report fallback
+- qa-executor validator ties the verdict fields to STATUS, compares scenario ids with the plan and reads placeholders only in prose
+- pilot parser checks indented contracts and rejects flow mappings, bare block scalars and dropped list keys
+- QA law tells the router to read its tool list before asking
+- QA law persists validated candidates once, bounds retries and grants, and stops headless gates
+- qa-executor validator proves the report, the plan coverage and the PASS conjunction
+
+### Documentation
+
+- accept ADR-0086 and approve the H11 baselines (delegated by David)
+
+### Tests
+
+- orphan-kill check counts a killed, unreaped grandchild as dead
+- LV-QA judge reads the background executor's hand-back
+- keep the hook unit test file within its line baseline
+- count the QA Memory Update pointer site
+- LV-QA process waits for background subagents
+- LV-QA judge requires a scenario to have run, rejects BLOCKED and re-validates the executor contract from the transcript
+- LV-QA no longer seeds a headless hint in the project CLAUDE.md
+- move the parser hardening tests to their own file to keep the pilot test under the line cap
+- LV-QA judge checks the executor result, the report content and the whole tree
+- LV-QA seeds a headless project CLAUDE.md and ignores bytecode
+- add the LV-QA and LV-QA-ROUTE live probes
+
+### Chores
+
+- point the unsigned H11 envelope rows at the rebased commit and fix the QA start total
+- record the H11 router budget raises (unsigned)
+
 ## [1.48.1] - 2026-12-04
 
 ### Fixes
