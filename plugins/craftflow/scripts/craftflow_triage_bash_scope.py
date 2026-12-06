@@ -27,10 +27,12 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from craftflow_triage_bash_commands import (  # noqa: F401  (TRIAGE_GH_READ_VERBS is part of the public surface)
+from craftflow_triage_bash_commands import (
     TRIAGE_GH_READ_VERBS, _Ctx, _date_violation, _find_violation, _mkdir_violation, _redirect_violation, _rg_violation,
     _sed_violation, _sort_violation, _uniq_violation, _gh_violation)
 from craftflow_triage_bash_lexer import _Lexer, _Seg, _Unparsable
+
+__all__ = ["check_command", "TRIAGE_BASH_RULE", "TRIAGE_BASH_ALLOWLIST", "TRIAGE_GIT_READ_SUBCOMMANDS", "TRIAGE_GH_READ_VERBS"]
 
 TRIAGE_BASH_RULE = "triage-agent-bash-scope"
 

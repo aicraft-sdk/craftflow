@@ -7,11 +7,13 @@ rules of craftflow_contract_validate_triage.py, both reached through
 Run from the plugin root:
     python3 tests/fixtures/test_contract_validate_triage.py
 """
+import importlib
 import json
 import os
 import subprocess
 import sys
 import tempfile
+from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT_PATH = os.path.join(HERE, "../../scripts/craftflow_contract_validate_pilot.py")
@@ -237,8 +239,7 @@ check("a symlinked .craftflow/triage/{uuid} directory fails BRIEF_PATH", run_bui
 check("a symlinked .craftflow/triage directory fails BRIEF_PATH", run_built(contract(), build_linked_triage_dir), (1, False, ["BRIEF_PATH"]))
 check("control: the same layout with real directories passes", run_built(contract(), build_plain), (0, True, []))
 sys.path.insert(0, os.path.join(HERE, "../../scripts"))
-import craftflow_contract_validate_triage as _tv  # noqa: E402
-from pathlib import Path  # noqa: E402
+_tv = importlib.import_module("craftflow_contract_validate_triage")
 
 with tempfile.TemporaryDirectory() as _proj:
     build_linked_uuid_dir(_proj)
