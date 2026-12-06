@@ -218,6 +218,7 @@ On `skill-author` `COMPLETE`, `Read()` `skills/_shared/skill-distill-approval.md
 | `learn-distill` | `craftflow:learn-distiller` |
 | `skill-distill` | `craftflow:skill-author` |
 | `codebase-health` | `craftflow:architecture-scanner` |
+| `triage` | `craftflow:triage-agent` |
 | `qa-research` | `craftflow:qa-researcher` |
 | `qa-plan`, `qa-re-plan` | `craftflow:planner` |
 | `qa-plan-review`, `qa-plan-review-2` | `craftflow:plan-gap-reviewer` |

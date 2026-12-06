@@ -16,5 +16,6 @@
   "skill-author": "sonnet",
   "qa-researcher": "sonnet",
   "qa-harness-builder": "sonnet",
-  "qa-executor": "sonnet"
+  "qa-executor": "sonnet",
+  "triage-agent": "sonnet"
 }

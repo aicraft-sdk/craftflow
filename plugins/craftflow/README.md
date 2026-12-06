@@ -13,7 +13,7 @@ Every build, debug, review, and plan task routes through a single entry point th
 ## What it does
 
 - **Routes all dev tasks** — one router (`craftflow-router`) classifies intent and dispatches to the right agent chain automatically
-- **Agent chain** — 18 specialized agents: planner, component-builder, bug-investigator, code-reviewer, silent-failure-hunter, integration-verifier, and more
+- **Agent chain** — 19 specialized agents: planner, component-builder, bug-investigator, code-reviewer, silent-failure-hunter, integration-verifier, and more
 - **38 skills** — planning patterns, TDD, code generation, debugging, diff-driven docs, workflow status, workflow retrospectives, and others; the large ones keep a small core and load detail from `references/` on demand
 - **Hook system** — 32 hook bindings across 11 lifecycle events (Python) for memory protection, write guards, URL caching, and session continuity
 - **Shared state** — `.craftflow/state/` is readable by both Claude Code and Cursor
@@ -45,6 +45,7 @@ Each agent pins its model in its `model:` frontmatter line:
 | `qa-researcher` | sonnet | single-source QA scan with a Router Contract (QA route) |
 | `qa-harness-builder` | sonnet | QA preflight measurement and test-harness build with a Router Contract (QA route) |
 | `qa-executor` | sonnet | Runs the approved QA test plan, classifies failures and writes the report with a Router Contract (QA route) |
+| `triage-agent` | sonnet | Triages one issue or pull request read-only into an agent-ready brief or a precise question, with a Router Contract (TRIAGE route) |
 | `component-builder` | sonnet | TDD execution of an approved phase |
 | `code-reviewer` | sonnet | diff review |
 | `silent-failure-hunter` | sonnet | error-handling review |

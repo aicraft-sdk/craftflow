@@ -1,0 +1,18 @@
+{
+  "STATUS": {"type": "string", "required": true, "enum": ["TRIAGED", "NEEDS_INFO", "WONTFIX"], "nested_under": "verdict"},
+  "CATEGORY": {"type": "string", "required": true, "enum": ["bug", "enhancement", "N/A"], "nested_under": "verdict"},
+  "STATE": {"type": "string", "required": true, "enum": ["needs-info", "ready-for-agent", "ready-for-human", "wontfix"], "nested_under": "verdict"},
+  "VERIFICATION_RESULT": {"type": "string", "required": true, "enum": ["confirmed", "failed", "insufficient-detail"], "nested_under": "verdict"},
+  "NEEDS_GRILLING": {"type": "boolean", "required": true, "nested_under": "verdict"},
+  "BLOCKING": {"type": "boolean", "required": true, "nested_under": "verdict"},
+  "NEXT_ACTION": {"type": "string", "required": true, "enum": ["present", "pause", "grill"], "nested_under": "verdict"},
+  "SUMMARY": {"type": "string", "required": true, "nested_under": "rationale"},
+  "ISSUE_REF": {"type": "string", "required": true, "nested_under": "rationale"},
+  "REDUNDANCY_CHECK": {"type": "string", "required": true, "nested_under": "rationale"},
+  "PRIOR_REJECTION_CHECK": {"type": "string", "required": true, "nested_under": "rationale"},
+  "BRIEF_PATH": {"type": ["string", "null"], "required": false, "nested_under": "rationale"},
+  "NEEDS_INFO_QUESTIONS": {"type": "array", "required": true, "nested_under": "rationale"},
+  "WONTFIX_REASON": {"type": ["string", "null"], "required": false, "nested_under": "rationale"},
+  "DRAFT_COMMENT": {"type": ["string", "null"], "required": false, "nested_under": "rationale"},
+  "MEMORY_NOTES": {"type": "object", "required": true, "nested_under": "rationale"}
+}

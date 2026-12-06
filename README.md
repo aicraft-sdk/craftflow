@@ -104,6 +104,7 @@ Each agent pins its model in its `model:` frontmatter.
 | `qa-researcher` | sonnet | Single-source QA scan with a Router Contract (QA route) |
 | `qa-harness-builder` | sonnet | QA preflight measurement and test-harness build with a Router Contract (QA route) |
 | `qa-executor` | sonnet | Runs the approved QA test plan, classifies failures and writes the report with a Router Contract (QA route) |
+| `triage-agent` | sonnet | Triages one issue or pull request read-only into an agent-ready brief or a precise question, with a Router Contract (TRIAGE route) |
 | `component-builder` | sonnet | TDD execution of an approved phase |
 | `code-reviewer` | sonnet | Diff review |
 | `silent-failure-hunter` | sonnet | Error-handling and swallowed-failure review |
@@ -218,7 +219,7 @@ State lives in `.craftflow/state/` at the project root:
 
 ```
 plugins/craftflow/
-├── agents/       # 18 agent definitions
+├── agents/       # 19 agent definitions
 ├── skills/       # 38 skills, each with SKILL.md and on-demand references/
 ├── scripts/      # 80 Python and shell scripts: hooks, validators, benchmarks
 ├── hooks/        # hook bindings for Claude Code

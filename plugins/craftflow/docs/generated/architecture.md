@@ -28,6 +28,7 @@ flowchart LR
   event_UserPromptSubmit["UserPromptSubmit"]
   script_craftflow_pretooluse_guard_py(["craftflow_pretooluse_guard.py"])
   script_craftflow_qa_guard_py(["craftflow_qa_guard.py"])
+  script_craftflow_triage_guard_py(["craftflow_triage_guard.py"])
   script_craftflow_sdd_cache_pre_py(["craftflow_sdd_cache_pre.py"])
   script_craftflow_pretooluse_bash_guard_py(["craftflow_pretooluse_bash_guard.py"])
   script_craftflow_safe_shell_guard_py(["craftflow_safe_shell_guard.py"])
@@ -54,6 +55,7 @@ flowchart LR
   script_craftflow_jev_prompt_hint_py(["craftflow_jev_prompt_hint.py"])
   event_PreToolUse -->|"Edit / Write"| script_craftflow_pretooluse_guard_py
   event_PreToolUse -->|"Read / Grep / Glob / Edit / Write / MultiEdit / NotebookEdit / Bash"| script_craftflow_qa_guard_py
+  event_PreToolUse -->|"Edit / Write / MultiEdit / NotebookEdit / Bash"| script_craftflow_triage_guard_py
   event_PreToolUse -->|"Read"| script_craftflow_pretooluse_guard_py
   event_PreToolUse -->|"EnterPlanMode"| script_craftflow_pretooluse_guard_py
   event_PreToolUse -->|"WebFetch"| script_craftflow_sdd_cache_pre_py
@@ -86,7 +88,7 @@ flowchart LR
   event_UserPromptSubmit --> script_craftflow_context_nudge_py
 ```
 
-32 hook registrations across 11 event types, 26 distinct scripts.
+33 hook registrations across 11 event types, 27 distinct scripts.
 
 ## Agent -> declared skills
 
@@ -110,6 +112,7 @@ flowchart LR
   agent_qa_researcher["qa-researcher"]
   agent_silent_failure_hunter["silent-failure-hunter"]
   agent_skill_author["skill-author"]
+  agent_triage_agent["triage-agent"]
   skill_craftflow_codebase_deepening(["craftflow:codebase-deepening"])
   skill_craftflow_diagram_design(["craftflow:diagram-design"])
   skill_craftflow_debugging_patterns(["craftflow:debugging-patterns"])
@@ -144,6 +147,7 @@ flowchart LR
   agent_silent_failure_hunter --> skill_craftflow_code_review_patterns
   agent_skill_author --> skill_craftflow_skill_distillation
   agent_skill_author --> skill_craftflow_verification_before_completion
+  agent_triage_agent --> skill_craftflow_verification_before_completion
 ```
 
 ## Agent -> declared tools
@@ -167,10 +171,11 @@ flowchart LR
 | `qa-researcher` | `Read`, `Grep`, `Glob`, `Bash`, `Skill`, `LSP`, `WebFetch` |
 | `silent-failure-hunter` | `Read`, `Bash`, `Grep`, `Glob`, `Skill`, `LSP`, `WebFetch` |
 | `skill-author` | `Read`, `Edit`, `Write`, `Bash`, `Grep`, `Glob` |
+| `triage-agent` | `Read`, `Bash`, `Grep`, `Glob`, `Skill`, `LSP`, `WebFetch`, `Write` |
 | `web-researcher` | `Read`, `Write`, `Edit`, `Bash`, `WebFetch`, `WebSearch`, `TaskUpdate` |
 
 ## Inventory
 
-- 18 agents (`agents/*.md`)
+- 19 agents (`agents/*.md`)
 - 38 skills (`skills/*/SKILL.md`)
-- 26 hook scripts wired in `hooks/hooks.json`
+- 27 hook scripts wired in `hooks/hooks.json`
