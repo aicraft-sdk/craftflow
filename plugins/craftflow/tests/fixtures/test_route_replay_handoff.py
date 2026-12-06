@@ -64,7 +64,7 @@ def literal_controls() -> None:
 def replay_on_copy(mutations: Dict[str, Callable[[str], str]]) -> subprocess.CompletedProcess:
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp) / "craftflow"
-        for sub in ("skills", "config", "scripts"):
+        for sub in ("skills", "config", "scripts", "agents"):  # agents: the TRIAGE registry check reads triage-agent.md
             shutil.copytree(PLUGIN_ROOT / sub, root / sub, ignore=shutil.ignore_patterns("__pycache__"))
         (root / "tests" / "fixtures").mkdir(parents=True)
         for name in rc_check.registry():  # every registered fixture (H8 adds the QA one)

@@ -1,0 +1,438 @@
+{
+  "id": "triage-pause-resume",
+  "workflow_type": "TRIAGE",
+  "scenarios": [
+    {
+      "name": "needs-info-pauses-under-just-go-then-resumes-on-the-same-workflow",
+      "request": "triage the issue in ISSUE-13.md",
+      "just_go": true,
+      "expected": {"path": "completed_no_handoff", "state": "ready-for-agent", "child_minted": false, "passes": 2, "record_written": false},
+      "steps": [
+        {"op": "announce", "text": "-> TRIAGE workflow (signals: triage)"},
+        {"op": "mint", "workflow_type": "TRIAGE", "phase": "triage"},
+        {"op": "agent", "pass": 1, "status": "NEEDS_INFO", "category": "bug", "state": "needs-info", "verification": "insufficient-detail", "needs_grilling": false, "brief": "none", "brief_exists": false, "questions": 2, "reason": null, "outcome": "ok"},
+        {"op": "gate", "pending_gate": "needs_info"},
+        {"op": "question", "gate": "needs_info", "text": "What input gives the wrong answer, and what did you expect?"},
+        {"op": "answer", "text": "python -m calc add 1 2 prints 4, I expected 3", "kind": "info", "outcome": "second_pass"},
+        {"op": "pass_dispatched", "pass": 2, "same_workflow": true, "requirements": ["reporter_info"], "retry": false},
+        {"op": "agent", "pass": 2, "status": "TRIAGED", "category": "bug", "state": "ready-for-agent", "verification": "confirmed", "needs_grilling": false, "brief": "valid", "brief_exists": true, "questions": 0, "reason": null, "outcome": "ok"},
+        {"op": "status", "value": "completed", "state": "ready-for-agent"},
+        {"op": "memory_task_created"},
+        {"op": "memory_finalized"},
+        {"op": "offer", "target": "DEBUG", "available": false},
+        {"op": "handoff_declined", "reason": "non_interactive", "detail": "tool_unavailable"}
+      ]
+    },
+    {
+      "name": "needs-info-ended-by-stop-is-terminal-needs-info",
+      "request": "triage #13 from the tracker",
+      "just_go": false,
+      "expected": {"path": "completed_no_handoff", "state": "needs-info", "child_minted": false, "passes": 1, "record_written": false},
+      "steps": [
+        {"op": "announce", "text": "-> TRIAGE workflow (signals: triage #)"},
+        {"op": "mint", "workflow_type": "TRIAGE", "phase": "triage"},
+        {"op": "agent", "pass": 1, "status": "NEEDS_INFO", "category": "bug", "state": "needs-info", "verification": "insufficient-detail", "needs_grilling": false, "brief": "none", "brief_exists": false, "questions": 2, "reason": null, "outcome": "ok"},
+        {"op": "gate", "pending_gate": "needs_info"},
+        {"op": "question", "gate": "needs_info", "text": "What input gives the wrong answer, and what did you expect?"},
+        {"op": "answer", "text": "stop", "kind": "end", "outcome": "ended"},
+        {"op": "status", "value": "ended", "state": "needs-info"},
+        {"op": "memory_task_created"},
+        {"op": "memory_finalized"}
+      ]
+    },
+    {
+      "name": "needs-grilling-grills-then-runs-the-second-pass-and-hands-off",
+      "request": "triage issue #12",
+      "just_go": false,
+      "expected": {"path": "handoff", "state": "ready-for-agent", "child_minted": true, "passes": 2, "record_written": false},
+      "steps": [
+        {"op": "announce", "text": "-> TRIAGE workflow (signals: triage)"},
+        {"op": "mint", "workflow_type": "TRIAGE", "phase": "triage"},
+        {"op": "agent", "pass": 1, "status": "TRIAGED", "category": "enhancement", "state": "ready-for-human", "verification": "insufficient-detail", "needs_grilling": true, "brief": "none", "brief_exists": false, "questions": 1, "reason": null, "outcome": "ok"},
+        {"op": "gate", "pending_gate": "needs_grilling"},
+        {"op": "grill", "pending_gate": "needs_grilling"},
+        {"op": "answer", "text": "floored, like Python", "kind": "grill_answer", "outcome": "grill_answer"},
+        {"op": "answer", "text": "negative divisors follow the same rule", "kind": "grill_answer", "outcome": "grill_answer"},
+        {"op": "design_saved", "path": "docs/plans/2026-11-06-mod-operation-design.md", "captured_in": "results.triage.design_file"},
+        {"op": "pass_dispatched", "pass": 2, "same_workflow": true, "requirements": ["design_path"], "retry": false},
+        {"op": "agent", "pass": 2, "status": "TRIAGED", "category": "enhancement", "state": "ready-for-agent", "verification": "confirmed", "needs_grilling": false, "brief": "valid", "brief_exists": true, "questions": 0, "reason": null, "outcome": "ok"},
+        {"op": "status", "value": "completed", "state": "ready-for-agent"},
+        {"op": "memory_task_created"},
+        {"op": "memory_finalized"},
+        {"op": "offer", "target": "BUILD", "available": true},
+        {"op": "answer", "text": "yes", "kind": "yes", "outcome": "accepted"},
+        {"op": "handoff_accepted", "target": "BUILD"},
+        {"op": "handoff", "target": "BUILD", "input_kind": "brief"}
+      ]
+    },
+    {
+      "name": "second-needs-grilling-stops-at-the-cap-then-runs-one-final-pass",
+      "request": "look at #12 and triage it",
+      "just_go": true,
+      "expected": {"path": "completed_no_handoff", "state": "ready-for-human", "child_minted": false, "passes": 3, "record_written": false},
+      "steps": [
+        {"op": "announce", "text": "-> TRIAGE workflow (signals: look at #, triage)"},
+        {"op": "mint", "workflow_type": "TRIAGE", "phase": "triage"},
+        {"op": "agent", "pass": 1, "status": "TRIAGED", "category": "enhancement", "state": "ready-for-human", "verification": "insufficient-detail", "needs_grilling": true, "brief": "none", "brief_exists": false, "questions": 1, "reason": null, "outcome": "ok"},
+        {"op": "gate", "pending_gate": "needs_grilling"},
+        {"op": "grill", "pending_gate": "needs_grilling"},
+        {"op": "answer", "text": "floored", "kind": "grill_answer", "outcome": "grill_answer"},
+        {"op": "design_saved", "path": "docs/plans/2026-11-06-mod-operation-design.md", "captured_in": "results.triage.design_file"},
+        {"op": "pass_dispatched", "pass": 2, "same_workflow": true, "requirements": ["design_path"], "retry": false},
+        {"op": "agent", "pass": 2, "status": "TRIAGED", "category": "enhancement", "state": "ready-for-human", "verification": "insufficient-detail", "needs_grilling": true, "brief": "none", "brief_exists": false, "questions": 1, "reason": null, "outcome": "ok"},
+        {"op": "gate", "pending_gate": "triage_grill_cap"},
+        {"op": "question", "gate": "triage_grill_cap", "text": "I still need your domain answer: is mod floored or truncated? Reply with it, or end."},
+        {"op": "answer", "text": "truncated toward zero", "kind": "domain_answer", "outcome": "final_pass"},
+        {"op": "pass_dispatched", "pass": 3, "same_workflow": true, "requirements": ["domain_answer"], "retry": false},
+        {"op": "agent", "pass": 3, "status": "TRIAGED", "category": "enhancement", "state": "ready-for-human", "verification": "confirmed", "needs_grilling": false, "brief": "valid", "brief_exists": true, "questions": 0, "reason": null, "outcome": "ok"},
+        {"op": "status", "value": "completed", "state": "ready-for-human"},
+        {"op": "memory_task_created"},
+        {"op": "memory_finalized"}
+      ]
+    },
+    {
+      "name": "cap-ended-by-the-user-is-terminal-ready-for-human",
+      "request": "triage incoming issues",
+      "just_go": false,
+      "expected": {"path": "completed_no_handoff", "state": "ready-for-human", "child_minted": false, "passes": 2, "record_written": false},
+      "steps": [
+        {"op": "announce", "text": "-> TRIAGE workflow (signals: triage, incoming issues)"},
+        {"op": "mint", "workflow_type": "TRIAGE", "phase": "triage"},
+        {"op": "agent", "pass": 1, "status": "TRIAGED", "category": "enhancement", "state": "ready-for-human", "verification": "insufficient-detail", "needs_grilling": true, "brief": "none", "brief_exists": false, "questions": 1, "reason": null, "outcome": "ok"},
+        {"op": "gate", "pending_gate": "needs_grilling"},
+        {"op": "grill", "pending_gate": "needs_grilling"},
+        {"op": "answer", "text": "floored", "kind": "grill_answer", "outcome": "grill_answer"},
+        {"op": "design_saved", "path": "docs/plans/2026-11-06-mod-operation-design.md", "captured_in": "results.triage.design_file"},
+        {"op": "pass_dispatched", "pass": 2, "same_workflow": true, "requirements": ["design_path"], "retry": false},
+        {"op": "agent", "pass": 2, "status": "TRIAGED", "category": "enhancement", "state": "ready-for-human", "verification": "insufficient-detail", "needs_grilling": true, "brief": "none", "brief_exists": false, "questions": 1, "reason": null, "outcome": "ok"},
+        {"op": "gate", "pending_gate": "triage_grill_cap"},
+        {"op": "question", "gate": "triage_grill_cap", "text": "I still need your domain answer: is mod floored or truncated? Reply with it, or end."},
+        {"op": "answer", "text": "end", "kind": "end", "outcome": "ended"},
+        {"op": "status", "value": "ended", "state": "ready-for-human"},
+        {"op": "memory_task_created"},
+        {"op": "memory_finalized"}
+      ]
+    },
+    {
+      "name": "a-grill-with-no-design-is-terminal-ready-for-human",
+      "request": "triage the backlog of reports",
+      "just_go": false,
+      "expected": {"path": "completed_no_handoff", "state": "ready-for-human", "child_minted": false, "passes": 1, "record_written": false},
+      "steps": [
+        {"op": "announce", "text": "-> TRIAGE workflow (signals: triage)"},
+        {"op": "mint", "workflow_type": "TRIAGE", "phase": "triage"},
+        {"op": "agent", "pass": 1, "status": "TRIAGED", "category": "enhancement", "state": "ready-for-human", "verification": "insufficient-detail", "needs_grilling": true, "brief": "none", "brief_exists": false, "questions": 1, "reason": null, "outcome": "ok"},
+        {"op": "gate", "pending_gate": "needs_grilling"},
+        {"op": "grill", "pending_gate": "needs_grilling"},
+        {"op": "answer", "text": "I do not know", "kind": "grill_answer", "outcome": "grill_answer"},
+        {"op": "grill_ended_without_design"},
+        {"op": "status", "value": "ended", "state": "ready-for-human"},
+        {"op": "memory_task_created"},
+        {"op": "memory_finalized"}
+      ]
+    },
+    {
+      "name": "a-needs-grilling-answer-to-the-final-pass-is-an-agent-failure",
+      "request": "triage issue #12",
+      "just_go": false,
+      "expected": {"path": "failed", "state": "N/A", "child_minted": false, "passes": 3, "record_written": false},
+      "steps": [
+        {"op": "announce", "text": "-> TRIAGE workflow (signals: triage)"},
+        {"op": "mint", "workflow_type": "TRIAGE", "phase": "triage"},
+        {"op": "agent", "pass": 1, "status": "TRIAGED", "category": "enhancement", "state": "ready-for-human", "verification": "insufficient-detail", "needs_grilling": true, "brief": "none", "brief_exists": false, "questions": 1, "reason": null, "outcome": "ok"},
+        {"op": "gate", "pending_gate": "needs_grilling"},
+        {"op": "grill", "pending_gate": "needs_grilling"},
+        {"op": "answer", "text": "floored", "kind": "grill_answer", "outcome": "grill_answer"},
+        {"op": "design_saved", "path": "docs/plans/2026-11-06-mod-operation-design.md", "captured_in": "results.triage.design_file"},
+        {"op": "pass_dispatched", "pass": 2, "same_workflow": true, "requirements": ["design_path"], "retry": false},
+        {"op": "agent", "pass": 2, "status": "TRIAGED", "category": "enhancement", "state": "ready-for-human", "verification": "insufficient-detail", "needs_grilling": true, "brief": "none", "brief_exists": false, "questions": 1, "reason": null, "outcome": "ok"},
+        {"op": "gate", "pending_gate": "triage_grill_cap"},
+        {"op": "question", "gate": "triage_grill_cap", "text": "I still need your domain answer: is mod floored or truncated? Reply with it, or end."},
+        {"op": "answer", "text": "whatever is natural", "kind": "domain_answer", "outcome": "final_pass"},
+        {"op": "pass_dispatched", "pass": 3, "same_workflow": true, "requirements": ["domain_answer"], "retry": false},
+        {"op": "agent", "pass": 3, "status": "TRIAGED", "category": "enhancement", "state": "ready-for-human", "verification": "insufficient-detail", "needs_grilling": true, "brief": "none", "brief_exists": false, "questions": 1, "reason": null, "outcome": "triage_agent_failed"},
+        {"op": "gate", "pending_gate": "triage_agent_failed"},
+        {"op": "question", "gate": "triage_agent_failed", "text": "The triage agent failed: retry or end?"},
+        {"op": "answer", "text": "end", "kind": "end", "outcome": "ended"},
+        {"op": "status", "value": "failed", "state": "N/A"},
+        {"op": "memory_task_created"},
+        {"op": "memory_finalized"}
+      ]
+    },
+    {
+      "name": "wontfix-enhancement-confirmed-under-just-go-the-router-writes-out-of-scope",
+      "request": "triage issue #12",
+      "just_go": true,
+      "expected": {"path": "completed_no_handoff", "state": "wontfix", "child_minted": false, "passes": 1, "record_written": true},
+      "steps": [
+        {"op": "announce", "text": "-> TRIAGE workflow (signals: triage)"},
+        {"op": "mint", "workflow_type": "TRIAGE", "phase": "triage"},
+        {"op": "agent", "pass": 1, "status": "WONTFIX", "category": "enhancement", "state": "wontfix", "verification": "confirmed", "needs_grilling": false, "brief": "none", "brief_exists": false, "questions": 0, "reason": "out of scope: calc stays integer-only", "outcome": "ok"},
+        {"op": "gate", "pending_gate": "wontfix_confirm"},
+        {"op": "question", "gate": "wontfix_confirm", "text": "Confirm closing this as wontfix: yes or no?"},
+        {"op": "answer", "text": "yes", "kind": "yes", "outcome": "confirmed"},
+        {"op": "out_of_scope_written", "slug": "calc-modulo-operation", "writer": "router", "exists": false},
+        {"op": "status", "value": "completed", "state": "wontfix"},
+        {"op": "memory_task_created"},
+        {"op": "memory_finalized"}
+      ]
+    },
+    {
+      "name": "wontfix-declined-writes-no-record-and-is-ready-for-human",
+      "request": "triage issue #12",
+      "just_go": false,
+      "expected": {"path": "completed_no_handoff", "state": "ready-for-human", "child_minted": false, "passes": 1, "record_written": false},
+      "steps": [
+        {"op": "announce", "text": "-> TRIAGE workflow (signals: triage)"},
+        {"op": "mint", "workflow_type": "TRIAGE", "phase": "triage"},
+        {"op": "agent", "pass": 1, "status": "WONTFIX", "category": "enhancement", "state": "wontfix", "verification": "confirmed", "needs_grilling": false, "brief": "none", "brief_exists": false, "questions": 0, "reason": "out of scope: calc stays integer-only", "outcome": "ok"},
+        {"op": "gate", "pending_gate": "wontfix_confirm"},
+        {"op": "question", "gate": "wontfix_confirm", "text": "Confirm closing this as wontfix: yes or no?"},
+        {"op": "answer", "text": "no", "kind": "no", "outcome": "declined"},
+        {"op": "status", "value": "completed", "state": "ready-for-human"},
+        {"op": "memory_task_created"},
+        {"op": "memory_finalized"}
+      ]
+    },
+    {
+      "name": "wontfix-reask-then-already-implemented-writes-no-record",
+      "request": "triage issue #12",
+      "just_go": false,
+      "expected": {"path": "completed_no_handoff", "state": "wontfix", "child_minted": false, "passes": 1, "record_written": false},
+      "steps": [
+        {"op": "announce", "text": "-> TRIAGE workflow (signals: triage)"},
+        {"op": "mint", "workflow_type": "TRIAGE", "phase": "triage"},
+        {"op": "agent", "pass": 1, "status": "WONTFIX", "category": "enhancement", "state": "wontfix", "verification": "confirmed", "needs_grilling": false, "brief": "none", "brief_exists": false, "questions": 0, "reason": "already-implemented: calc/core.py apply handles every op", "outcome": "ok"},
+        {"op": "gate", "pending_gate": "wontfix_confirm"},
+        {"op": "question", "gate": "wontfix_confirm", "text": "Confirm closing this as wontfix: yes or no?"},
+        {"op": "answer", "text": "maybe later", "kind": "other", "outcome": "re_ask"},
+        {"op": "question", "gate": "wontfix_confirm", "text": "Confirm closing this as wontfix: yes or no?"},
+        {"op": "answer", "text": "yes", "kind": "yes", "outcome": "confirmed"},
+        {"op": "status", "value": "completed", "state": "wontfix"},
+        {"op": "memory_task_created"},
+        {"op": "memory_finalized"}
+      ]
+    },
+    {
+      "name": "wontfix-bug-confirmed-writes-no-record",
+      "request": "triage issue #14",
+      "just_go": false,
+      "expected": {"path": "completed_no_handoff", "state": "wontfix", "child_minted": false, "passes": 1, "record_written": false},
+      "steps": [
+        {"op": "announce", "text": "-> TRIAGE workflow (signals: triage)"},
+        {"op": "mint", "workflow_type": "TRIAGE", "phase": "triage"},
+        {"op": "agent", "pass": 1, "status": "WONTFIX", "category": "bug", "state": "wontfix", "verification": "confirmed", "needs_grilling": false, "brief": "none", "brief_exists": false, "questions": 0, "reason": "duplicate: same as #9", "outcome": "ok"},
+        {"op": "gate", "pending_gate": "wontfix_confirm"},
+        {"op": "question", "gate": "wontfix_confirm", "text": "Confirm closing this as wontfix: yes or no?"},
+        {"op": "answer", "text": "yes", "kind": "yes", "outcome": "confirmed"},
+        {"op": "status", "value": "completed", "state": "wontfix"},
+        {"op": "memory_task_created"},
+        {"op": "memory_finalized"}
+      ]
+    },
+    {
+      "name": "ready-for-agent-under-just-go-asks-once-and-the-non-interactive-host-declines",
+      "request": "triage the issue in ISSUE-12.md",
+      "just_go": true,
+      "expected": {"path": "completed_no_handoff", "state": "ready-for-agent", "child_minted": false, "passes": 1, "record_written": false},
+      "steps": [
+        {"op": "announce", "text": "-> TRIAGE workflow (signals: triage)"},
+        {"op": "mint", "workflow_type": "TRIAGE", "phase": "triage"},
+        {"op": "agent", "pass": 1, "status": "TRIAGED", "category": "enhancement", "state": "ready-for-agent", "verification": "confirmed", "needs_grilling": false, "brief": "valid", "brief_exists": true, "questions": 0, "reason": null, "outcome": "ok"},
+        {"op": "status", "value": "completed", "state": "ready-for-agent"},
+        {"op": "memory_task_created"},
+        {"op": "memory_finalized"},
+        {"op": "offer", "target": "BUILD", "available": false},
+        {"op": "handoff_declined", "reason": "non_interactive", "detail": "tool_unavailable"}
+      ]
+    },
+    {
+      "name": "ready-for-human-has-a-brief-and-no-offer",
+      "request": "triage issue #12",
+      "just_go": false,
+      "expected": {"path": "completed_no_handoff", "state": "ready-for-human", "child_minted": false, "passes": 1, "record_written": false},
+      "steps": [
+        {"op": "announce", "text": "-> TRIAGE workflow (signals: triage)"},
+        {"op": "mint", "workflow_type": "TRIAGE", "phase": "triage"},
+        {"op": "agent", "pass": 1, "status": "TRIAGED", "category": "enhancement", "state": "ready-for-human", "verification": "confirmed", "needs_grilling": false, "brief": "valid", "brief_exists": true, "questions": 0, "reason": null, "outcome": "ok"},
+        {"op": "status", "value": "completed", "state": "ready-for-human"},
+        {"op": "memory_task_created"},
+        {"op": "memory_finalized"}
+      ]
+    },
+    {
+      "name": "ready-for-agent-declined-by-the-user-is-never-reoffered",
+      "request": "triage issue #12",
+      "just_go": false,
+      "expected": {"path": "completed_no_handoff", "state": "ready-for-agent", "child_minted": false, "passes": 1, "record_written": false},
+      "steps": [
+        {"op": "announce", "text": "-> TRIAGE workflow (signals: triage)"},
+        {"op": "mint", "workflow_type": "TRIAGE", "phase": "triage"},
+        {"op": "agent", "pass": 1, "status": "TRIAGED", "category": "enhancement", "state": "ready-for-agent", "verification": "confirmed", "needs_grilling": false, "brief": "valid", "brief_exists": true, "questions": 0, "reason": null, "outcome": "ok"},
+        {"op": "status", "value": "completed", "state": "ready-for-agent"},
+        {"op": "memory_task_created"},
+        {"op": "memory_finalized"},
+        {"op": "offer", "target": "BUILD", "available": true},
+        {"op": "answer", "text": "no", "kind": "no", "outcome": "declined"},
+        {"op": "handoff_declined", "reason": "user_declined", "detail": null}
+      ]
+    },
+    {
+      "name": "a-confirmed-bug-ready-for-agent-offers-debug-and-hands-off",
+      "request": "triage issue #14",
+      "just_go": false,
+      "expected": {"path": "handoff", "state": "ready-for-agent", "child_minted": true, "passes": 1, "record_written": false},
+      "steps": [
+        {"op": "announce", "text": "-> TRIAGE workflow (signals: triage)"},
+        {"op": "mint", "workflow_type": "TRIAGE", "phase": "triage"},
+        {"op": "agent", "pass": 1, "status": "TRIAGED", "category": "bug", "state": "ready-for-agent", "verification": "confirmed", "needs_grilling": false, "brief": "valid", "brief_exists": true, "questions": 0, "reason": null, "outcome": "ok"},
+        {"op": "status", "value": "completed", "state": "ready-for-agent"},
+        {"op": "memory_task_created"},
+        {"op": "memory_finalized"},
+        {"op": "offer", "target": "DEBUG", "available": true},
+        {"op": "answer", "text": "yes", "kind": "yes", "outcome": "accepted"},
+        {"op": "handoff_accepted", "target": "DEBUG"},
+        {"op": "handoff", "target": "DEBUG", "input_kind": "brief"}
+      ]
+    },
+    {
+      "name": "agent-failure-skip-is-reasked-then-retry-redispatches-the-same-pass",
+      "request": "triage issue #12",
+      "just_go": false,
+      "expected": {"path": "completed_no_handoff", "state": "ready-for-human", "child_minted": false, "passes": 1, "record_written": false},
+      "steps": [
+        {"op": "announce", "text": "-> TRIAGE workflow (signals: triage)"},
+        {"op": "mint", "workflow_type": "TRIAGE", "phase": "triage"},
+        {"op": "agent", "pass": 1, "status": "TRIAGED", "category": "enhancement", "state": "ready-for-agent", "verification": "confirmed", "needs_grilling": false, "brief": "outside", "brief_exists": false, "questions": 0, "reason": null, "outcome": "triage_agent_failed"},
+        {"op": "gate", "pending_gate": "triage_agent_failed"},
+        {"op": "question", "gate": "triage_agent_failed", "text": "The triage agent failed: retry or end?"},
+        {"op": "answer", "text": "skip", "kind": "skip", "outcome": "re_ask"},
+        {"op": "question", "gate": "triage_agent_failed", "text": "The triage agent failed: retry or end?"},
+        {"op": "answer", "text": "retry", "kind": "retry", "outcome": "retried"},
+        {"op": "pass_dispatched", "pass": 1, "same_workflow": true, "requirements": [], "retry": true},
+        {"op": "agent", "pass": 1, "status": "TRIAGED", "category": "enhancement", "state": "ready-for-human", "verification": "confirmed", "needs_grilling": false, "brief": "valid", "brief_exists": true, "questions": 0, "reason": null, "outcome": "ok"},
+        {"op": "status", "value": "completed", "state": "ready-for-human"},
+        {"op": "memory_task_created"},
+        {"op": "memory_finalized"}
+      ]
+    },
+    {
+      "name": "agent-failure-ended-by-the-user-is-terminal-failed",
+      "request": "triage issue #12",
+      "just_go": true,
+      "expected": {"path": "failed", "state": "N/A", "child_minted": false, "passes": 1, "record_written": false},
+      "steps": [
+        {"op": "announce", "text": "-> TRIAGE workflow (signals: triage)"},
+        {"op": "mint", "workflow_type": "TRIAGE", "phase": "triage"},
+        {"op": "agent", "pass": 1, "status": "TRIAGED", "category": "enhancement", "state": "ready-for-agent", "verification": "confirmed", "needs_grilling": false, "brief": "valid", "brief_exists": false, "questions": 0, "reason": null, "outcome": "triage_agent_failed"},
+        {"op": "gate", "pending_gate": "triage_agent_failed"},
+        {"op": "question", "gate": "triage_agent_failed", "text": "The triage agent failed: retry or end?"},
+        {"op": "answer", "text": "end", "kind": "end", "outcome": "ended"},
+        {"op": "status", "value": "failed", "state": "N/A"},
+        {"op": "memory_task_created"},
+        {"op": "memory_finalized"}
+      ]
+    },
+    {
+      "name": "a-needs-info-contract-with-no-questions-is-an-agent-failure",
+      "request": "triage the backlog of reports",
+      "just_go": false,
+      "expected": {"path": "failed", "state": "N/A", "child_minted": false, "passes": 1, "record_written": false},
+      "steps": [
+        {"op": "announce", "text": "-> TRIAGE workflow (signals: triage)"},
+        {"op": "mint", "workflow_type": "TRIAGE", "phase": "triage"},
+        {"op": "agent", "pass": 1, "status": "NEEDS_INFO", "category": "bug", "state": "needs-info", "verification": "insufficient-detail", "needs_grilling": false, "brief": "none", "brief_exists": false, "questions": 0, "reason": null, "outcome": "triage_agent_failed"},
+        {"op": "gate", "pending_gate": "triage_agent_failed"},
+        {"op": "question", "gate": "triage_agent_failed", "text": "The triage agent failed: retry or end?"},
+        {"op": "answer", "text": "end", "kind": "end", "outcome": "ended"},
+        {"op": "status", "value": "failed", "state": "N/A"},
+        {"op": "memory_task_created"},
+        {"op": "memory_finalized"}
+      ]
+    },
+    {
+      "name": "a-needs-grilling-retry-of-the-final-pass-is-still-an-agent-failure",
+      "request": "triage issue #12",
+      "just_go": false,
+      "expected": {"path": "failed", "state": "N/A", "child_minted": false, "passes": 3, "record_written": false},
+      "steps": [
+        {"op": "announce", "text": "-> TRIAGE workflow (signals: triage)"},
+        {"op": "mint", "workflow_type": "TRIAGE", "phase": "triage"},
+        {"op": "agent", "pass": 1, "status": "TRIAGED", "category": "enhancement", "state": "ready-for-human", "verification": "insufficient-detail", "needs_grilling": true, "brief": "none", "brief_exists": false, "questions": 1, "reason": null, "outcome": "ok"},
+        {"op": "gate", "pending_gate": "needs_grilling"},
+        {"op": "grill", "pending_gate": "needs_grilling"},
+        {"op": "answer", "text": "floored", "kind": "grill_answer", "outcome": "grill_answer"},
+        {"op": "design_saved", "path": "docs/plans/2026-11-06-mod-operation-design.md", "captured_in": "results.triage.design_file"},
+        {"op": "pass_dispatched", "pass": 2, "same_workflow": true, "requirements": ["design_path"], "retry": false},
+        {"op": "agent", "pass": 2, "status": "TRIAGED", "category": "enhancement", "state": "ready-for-human", "verification": "insufficient-detail", "needs_grilling": true, "brief": "none", "brief_exists": false, "questions": 1, "reason": null, "outcome": "ok"},
+        {"op": "gate", "pending_gate": "triage_grill_cap"},
+        {"op": "question", "gate": "triage_grill_cap", "text": "I still need your domain answer: is mod floored or truncated? Reply with it, or end."},
+        {"op": "answer", "text": "whatever is natural", "kind": "domain_answer", "outcome": "final_pass"},
+        {"op": "pass_dispatched", "pass": 3, "same_workflow": true, "requirements": ["domain_answer"], "retry": false},
+        {"op": "agent", "pass": 3, "status": "TRIAGED", "category": "enhancement", "state": "ready-for-human", "verification": "insufficient-detail", "needs_grilling": true, "brief": "none", "brief_exists": false, "questions": 1, "reason": null, "outcome": "triage_agent_failed"},
+        {"op": "gate", "pending_gate": "triage_agent_failed"},
+        {"op": "question", "gate": "triage_agent_failed", "text": "The triage agent failed: retry or end?"},
+        {"op": "answer", "text": "retry", "kind": "retry", "outcome": "retried"},
+        {"op": "pass_dispatched", "pass": 3, "same_workflow": true, "requirements": [], "retry": true},
+        {"op": "agent", "pass": 3, "status": "TRIAGED", "category": "enhancement", "state": "ready-for-human", "verification": "insufficient-detail", "needs_grilling": true, "brief": "none", "brief_exists": false, "questions": 1, "reason": null, "outcome": "triage_agent_failed"},
+        {"op": "gate", "pending_gate": "triage_agent_failed"},
+        {"op": "question", "gate": "triage_agent_failed", "text": "The triage agent failed: retry or end?"},
+        {"op": "answer", "text": "end", "kind": "end", "outcome": "ended"},
+        {"op": "status", "value": "failed", "state": "N/A"},
+        {"op": "memory_task_created"},
+        {"op": "memory_finalized"}
+      ]
+    },
+    {
+      "name": "a-needs-grilling-after-a-post-cap-needs-info-resume-is-an-agent-failure",
+      "request": "look at #12 and triage it",
+      "just_go": true,
+      "expected": {"path": "failed", "state": "N/A", "child_minted": false, "passes": 4, "record_written": false},
+      "steps": [
+        {"op": "announce", "text": "-> TRIAGE workflow (signals: triage)"},
+        {"op": "mint", "workflow_type": "TRIAGE", "phase": "triage"},
+        {"op": "agent", "pass": 1, "status": "TRIAGED", "category": "enhancement", "state": "ready-for-human", "verification": "insufficient-detail", "needs_grilling": true, "brief": "none", "brief_exists": false, "questions": 1, "reason": null, "outcome": "ok"},
+        {"op": "gate", "pending_gate": "needs_grilling"},
+        {"op": "grill", "pending_gate": "needs_grilling"},
+        {"op": "answer", "text": "floored", "kind": "grill_answer", "outcome": "grill_answer"},
+        {"op": "design_saved", "path": "docs/plans/2026-11-06-mod-operation-design.md", "captured_in": "results.triage.design_file"},
+        {"op": "pass_dispatched", "pass": 2, "same_workflow": true, "requirements": ["design_path"], "retry": false},
+        {"op": "agent", "pass": 2, "status": "TRIAGED", "category": "enhancement", "state": "ready-for-human", "verification": "insufficient-detail", "needs_grilling": true, "brief": "none", "brief_exists": false, "questions": 1, "reason": null, "outcome": "ok"},
+        {"op": "gate", "pending_gate": "triage_grill_cap"},
+        {"op": "question", "gate": "triage_grill_cap", "text": "I still need your domain answer: is mod floored or truncated? Reply with it, or end."},
+        {"op": "answer", "text": "whatever is natural", "kind": "domain_answer", "outcome": "final_pass"},
+        {"op": "pass_dispatched", "pass": 3, "same_workflow": true, "requirements": ["domain_answer"], "retry": false},
+        {"op": "agent", "pass": 3, "status": "NEEDS_INFO", "category": "enhancement", "state": "needs-info", "verification": "insufficient-detail", "needs_grilling": false, "brief": "none", "brief_exists": false, "questions": 1, "reason": null, "outcome": "ok"},
+        {"op": "gate", "pending_gate": "needs_info"},
+        {"op": "question", "gate": "needs_info", "text": "Which rounding do you expect for negative divisors?"},
+        {"op": "answer", "text": "toward zero", "kind": "info", "outcome": "second_pass"},
+        {"op": "pass_dispatched", "pass": 4, "same_workflow": true, "requirements": ["reporter_info"], "retry": false},
+        {"op": "agent", "pass": 4, "status": "TRIAGED", "category": "enhancement", "state": "ready-for-human", "verification": "insufficient-detail", "needs_grilling": true, "brief": "none", "brief_exists": false, "questions": 1, "reason": null, "outcome": "triage_agent_failed"},
+        {"op": "gate", "pending_gate": "triage_agent_failed"},
+        {"op": "question", "gate": "triage_agent_failed", "text": "The triage agent failed: retry or end?"},
+        {"op": "answer", "text": "end", "kind": "end", "outcome": "ended"},
+        {"op": "status", "value": "failed", "state": "N/A"},
+        {"op": "memory_task_created"},
+        {"op": "memory_finalized"}
+      ]
+    },
+    {
+      "name": "wontfix-enhancement-with-an-existing-slug-file-is-kept-and-never-overwritten",
+      "request": "triage issue #12",
+      "just_go": true,
+      "expected": {"path": "completed_no_handoff", "state": "wontfix", "child_minted": false, "passes": 1, "record_written": false},
+      "steps": [
+        {"op": "announce", "text": "-> TRIAGE workflow (signals: triage)"},
+        {"op": "mint", "workflow_type": "TRIAGE", "phase": "triage"},
+        {"op": "agent", "pass": 1, "status": "WONTFIX", "category": "enhancement", "state": "wontfix", "verification": "confirmed", "needs_grilling": false, "brief": "none", "brief_exists": false, "questions": 0, "reason": "out of scope: calc stays integer-only", "outcome": "ok"},
+        {"op": "gate", "pending_gate": "wontfix_confirm"},
+        {"op": "question", "gate": "wontfix_confirm", "text": "Confirm closing this as wontfix: yes or no?"},
+        {"op": "answer", "text": "yes", "kind": "yes", "outcome": "confirmed"},
+        {"op": "out_of_scope_kept", "slug": "calc-modulo-operation"},
+        {"op": "status", "value": "completed", "state": "wontfix"},
+        {"op": "memory_task_created"},
+        {"op": "memory_finalized"}
+      ]
+    }
+  ]
+}

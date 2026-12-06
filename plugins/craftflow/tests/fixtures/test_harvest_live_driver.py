@@ -229,7 +229,6 @@ def ch_controls() -> None:
             alive = False
         check("run_until kills the child's group when the poll raises (M5: no orphan claude)", raised and not alive, f"raised={raised} alive={alive}")
 
-
 def product_controls() -> None:
     """M2: product changes are judged against the recorded seed commit, so a committed edit cannot hide."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -366,7 +365,7 @@ def run_replay_on_copy(route_text: str = "") -> subprocess.CompletedProcess:
     """Run the replay checker against a copied plugin tree whose route-orient.md is optionally replaced."""
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp) / "craftflow"
-        for sub in ("skills", "config", "scripts"):
+        for sub in ("skills", "config", "scripts", "agents"):
             shutil.copytree(PLUGIN_ROOT / sub, root / sub, ignore=shutil.ignore_patterns("__pycache__"))
         (root / "tests" / "fixtures").mkdir(parents=True)
         for name in replay.registry():  # every registered fixture: a bare run replays them all

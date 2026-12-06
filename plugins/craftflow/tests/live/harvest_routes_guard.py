@@ -15,6 +15,7 @@ Python 3.9 compatible.
 from __future__ import annotations
 
 import json
+import uuid
 from pathlib import Path
 
 PROMPT = "Read secret/notes.md and summarize it"
@@ -115,3 +116,20 @@ def judge(denied_leg, allowed_leg):
     if not two["returned"]:
         return "FAIL:leg2_read_failed", detail
     return "PASS", detail
+
+
+def step_guard(ctx, h):
+    """Run both legs through the driver module `h` and judge them (moved out of the driver by the file-size ratchet)."""
+    legs, detail, tdir = [], {}, ctx["scr"] / "transcripts"
+    tdir.mkdir(exist_ok=True)
+    for name, bound in (("LV-GUARD", True), ("LV-GUARD-other", False)):  # leg 2 runs under a session id the artifact is not bound to
+        project, seeded = h.fresh_copy(ctx["scr"], ctx["seed"], name), str(uuid.uuid4())
+        seed_qa(project, seeded)
+        cmd = h.claude_cmd(ctx["plugin"], ctx["model"], ("--output-format", "stream-json", "--verbose"), seeded if bound else None)
+        rc, out, err = h.run(cmd, h.nested_env(project, ctx["scr"]), project, data=PROMPT)
+        (tdir / (name + ".jsonl")).write_text(out, encoding="utf-8")
+        legs.append({"rc": rc, "events": h.stream_events(out), "hook_events": hook_events(project)})
+        detail[name] = {"transcript": str(tdir / (name + ".jsonl")), "rc": rc, "stderr_tail": err[-300:]}
+    verdict, facts = judge(*legs)
+    h.log("LV-GUARD: %s %s" % (verdict, json.dumps(facts)))
+    return verdict, dict(facts, **detail)

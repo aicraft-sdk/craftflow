@@ -242,6 +242,10 @@ An explain or "how does X work" request is routed here, not answered ad hoc: fir
 
 An architecture-health request: first print `-> CODEBASE-HEALTH workflow (signals: ...)`, then `Read()` `skills/_shared/route-codebase-health.md` and `references/codebase-health-workflow.md`.
 
+### TRIAGE pointer
+
+An issue-triage request: first print `-> TRIAGE workflow (signals: ...)`, then `Read()` `skills/_shared/route-triage.md` and `references/triage-workflow.md`.
+
 ## 6. Workflow Task Graphs
 
 ### BUILD task graph

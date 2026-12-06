@@ -43,7 +43,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import Any, List, Optional
+from typing import List, Optional
 
 from craftflow_contract_validate_scanner import uuid_is_safe
 
