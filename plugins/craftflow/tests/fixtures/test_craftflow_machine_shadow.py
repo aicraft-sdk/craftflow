@@ -78,6 +78,59 @@ check("an unmodeled route is logged as unmodeled", rows[0]["agree"] is None and 
 rows = run([("research-agent", "DONE")])
 check("an agent no state names is unmodeled", rows[0]["note"].startswith("unmodeled"), rows[0])
 
+print("[QA: probe and standard machines (ADR-0086 amendment)]")
+check("QA probe", shadow.machine_for("QA", "probe") == "qa-probe")
+check("QA standard", shadow.machine_for("QA", "standard") == "qa-standard")
+check("QA with no qa_scope is standard (the route's default)", shadow.machine_for("QA", None) == "qa-standard")
+check("the QA mode comes from qa.qa_scope", shadow.mode_of({"workflow_type": "QA", "qa": {"qa_scope": "probe"}}) == "probe")
+check("the BUILD mode comes from build_mode", shadow.mode_of({"workflow_type": "BUILD", "build_mode": "fast_path"}) == "fast_path")
+PROBE = [("qa-researcher", "PASS"), ("qa-researcher", "PASS"), ("planner", "PLAN_CREATED"),
+         ("qa-harness-builder", "PASS"), ("qa-harness-builder", "PASS"), ("qa-executor", "FAIL")]
+rows = run(PROBE, workflow_type="QA", build_mode="probe")
+check("a probe QA run that follows the machine agrees at every judged step",
+      [r["agree"] for r in rows] == [None, True, True, True, True, True], rows)
+check("the research fan-out stays in qa-research and the planner lands in qa-plan",
+      [r["state"] for r in rows] == ["qa-research", "qa-research", "qa-plan", "qa-preflight", "qa-build", "qa-execute"], rows)
+check("agent verdicts map to the machine's QA events (PASS->DONE/READY/BUILT, PLAN_CREATED->DONE)",
+      [r["next"] for r in rows] == ["qa-plan", "qa-plan", "qa-test-plan-approval", "qa-build", "qa-execute", "memory-finalize"]
+      and all(r["note"] is None for r in rows), rows)
+rows = run([("qa-researcher", "PASS"), ("planner", "PLAN_CREATED"), ("qa-harness-builder", "BLOCKED"),
+            ("qa-harness-builder", "PASS"), ("qa-harness-builder", "PASS")], workflow_type="QA", build_mode="probe")
+check("a blocked preflight re-dispatches the harness builder after the gate",
+      [r["agree"] for r in rows] == [None, True, True, True, True] and rows[2]["next"] == "qa-preflight-prerequisites", rows)
+rows = run(PROBE, workflow_type="QA", build_mode="standard")
+check("skipping plan review in a standard QA disagrees", rows[3]["agree"] is False and "plan-gap-reviewer" in rows[3]["expected"], rows[3])
+rows = run([("qa-researcher", "PASS"), ("planner", "PLAN_CREATED"), ("plan-gap-reviewer", "PASS"),
+            ("qa-harness-builder", "PASS"), ("qa-harness-builder", "PASS"), ("code-reviewer", "APPROVE"),
+            ("code-reviewer", "APPROVE"), ("silent-failure-hunter", "CLEAN"), ("qa-executor", "PASS")],
+           workflow_type="QA", build_mode="standard")
+check("a standard QA run waits for both review axes and the hunter, then expects the executor",
+      [r["agree"] for r in rows] == [None] + [True] * 8 and [r["next"] for r in rows[5:8]] == [None, None, "qa-execute"], rows)
+rows = run([("qa-researcher", "FAIL")], workflow_type="QA", build_mode="probe")
+check("a QA verdict no state handles stays unmodeled", rows[0]["note"].startswith("unmodeled"), rows[0])
+
+print("[rejudge: rows logged before their route had a machine]")
+rj = Path(tempfile.mkdtemp()) / "hook.log"
+old = [{"ts": f"2026-12-05T10:0{i}:00+00:00", "event": "machine_shadow", "workflow": "wf-qa", "machine": None, "agree": None,
+        "note": "unmodeled route 'QA'", "agent": a, "verdict": v} for i, (a, v) in enumerate(PROBE)]
+old.append({"ts": "2026-12-05T11:00:00+00:00", "event": "machine_shadow", "workflow": "wf-orient", "machine": None,
+            "agree": None, "note": "unmodeled route 'ORIENT'", "agent": "planner", "verdict": "DONE"})
+rj.write_text("".join(json.dumps(r) + "\n" for r in old), encoding="utf-8")
+dry = shadow.rejudge(rj, MACHINES, POLICY)
+check("rejudge is a dry run by default", dry["written_rows"] == 0 and rj.read_text().count("\n") == len(old), dry)
+check("rejudge replays the QA workflow and skips a route that still has no machine",
+      dry["rejudged_workflows"] == 1 and dry["still_unmodeled_workflows"] == 1 and dry["dry_run"]["agree_rows"] == 5
+      and dry["dry_run"]["disagree_rows"] == 0, dry)
+check("a QA workflow with no standard-only agent is replayed as probe", dry["modes"] == {"wf-qa": "probe"}, dry)
+w = shadow.rejudge(rj, MACHINES, POLICY, write=True)
+rep = shadow.report(rj, 1)
+check("written rejudged rows are tagged backfill and count", w["written_rows"] == 6 and rep["clean_workflows"] == 1
+      and rep["backfilled_rows"] == 6, (w, rep))
+check("rejudge never writes a workflow twice", shadow.rejudge(rj, MACHINES, POLICY, write=True)["written_rows"] == 0)
+out = subprocess.run([sys.executable, str(PLUGIN / "scripts/craftflow_machine.py"), "rejudge", "--log", str(rj)],
+                     capture_output=True, text=True)
+check("craftflow_machine.py rejudge prints one JSON line", out.returncode == 0 and "rejudged_workflows" in json.loads(out.stdout), out)
+
 print("[report]")
 log = Path(tempfile.mkdtemp(prefix="shadow-")) / "craftflow-hook-events.log"
 lines = []
