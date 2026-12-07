@@ -8,6 +8,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.50.0] - 2026-12-07
+
+### Features
+
+- TRIAGE route goes live (T2 of the TRIAGE revival)
+- add the triage-agent core, dormant (TRIAGE T1)
+- judge QA workflows in Stage B shadow mode, and rejudge unmodeled rows
+
+### Fixes
+
+- drop the suppression comments the triage port brought in
+
+### Tests
+
+- LV-TRIAGE is no longer pending in the LV-QA harness test
+- LV-TRIAGE seeds CLAUDE.md and reads async hand-backs
+
+### Chores
+
+- T2 budget and baseline edits (H7, ADR-0074 envelope)
+- T1 budget and baseline edits (H7, ADR-0074 envelope)
+
 ## [1.49.0] - 2026-12-06
 
 ### Features
