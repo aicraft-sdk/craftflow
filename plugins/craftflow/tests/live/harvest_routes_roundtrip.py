@@ -194,6 +194,9 @@ def make_seed(scr):
     git(seed, "config", "init.defaultBranch", "main")
     git(seed, "config", "user.name", "live")
     git(seed, "config", "user.email", "live@example.invalid")
+    # no background auto-maintenance: its short-lived objects/maintenance.lock races fresh_copy's copytree
+    git(seed, "config", "maintenance.auto", "false")
+    git(seed, "config", "gc.auto", "0")
     git(seed, "add", "-A")
     git(seed, "commit", "-q", "-m", "seed")
     return seed
