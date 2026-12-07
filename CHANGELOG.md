@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.51.0] - 2026-12-07
+
+### Features
+
+- TRIAGE workflow machine, Stage A and Stage B shadow (T3)
+
 ## [1.50.0] - 2026-12-07
 
 ### Features
