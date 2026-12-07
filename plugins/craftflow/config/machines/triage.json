@@ -1,0 +1,89 @@
+{
+  "id": "triage",
+  "route": "TRIAGE",
+  "version": 1,
+  "initial": "triage",
+  "$comment": "Stage A model of skills/_shared/route-triage.md and references/triage-workflow.md (H7). Every pass (first, after needs_info, after the grill, the final pass after triage_grill_cap, a retry) is one more phase:triage dispatch, so one agent state models them all. GRILL is a TRIAGED result with NEXT_ACTION grill (NEEDS_GRILLING true); the shadow maps it. The grill counter caps grilling at one (const:1, fixed by the route law): a second GRILL goes to triage_grill_cap. A GRILL from the final pass is triage_agent_failed in the law; the router and the triage replay check enforce that, this machine routes it to triage_grill_cap again.",
+  "counters": {
+    "grill": {
+      "cap": "const:1",
+      "on_cap": "triage-grill-cap"
+    }
+  },
+  "states": {
+    "triage": {
+      "phases": [
+        "triage"
+      ],
+      "agent": "triage-agent",
+      "actions": [
+        "dispatch_triage_pass"
+      ],
+      "on": {
+        "TRIAGED": "memory-finalize",
+        "NEEDS_INFO": "needs-info",
+        "WONTFIX": "wontfix-confirm",
+        "GRILL": {
+          "target": "grill",
+          "inc": "grill"
+        },
+        "FAILED": "triage-failed"
+      }
+    },
+    "needs-info": {
+      "type": "gate",
+      "gate": "needs_info",
+      "on": {
+        "USER_REPLY": "triage",
+        "END": "memory-finalize"
+      }
+    },
+    "wontfix-confirm": {
+      "type": "gate",
+      "gate": "wontfix_confirm",
+      "on": {
+        "YES": "memory-finalize",
+        "NO": "memory-finalize",
+        "OTHER": "wontfix-confirm"
+      }
+    },
+    "grill": {
+      "type": "gate",
+      "gate": "needs_grilling",
+      "on": {
+        "DESIGN_SAVED": "triage",
+        "NO_DESIGN": "memory-finalize"
+      }
+    },
+    "triage-grill-cap": {
+      "type": "gate",
+      "gate": "triage_grill_cap",
+      "on": {
+        "USER_REPLY": "triage",
+        "END": "memory-finalize"
+      }
+    },
+    "triage-failed": {
+      "type": "gate",
+      "gate": "triage_agent_failed",
+      "on": {
+        "RETRY": "triage",
+        "END": "memory-finalize"
+      }
+    },
+    "memory-finalize": {
+      "phases": [
+        "memory-finalize"
+      ],
+      "effects": [
+        "finalize_memory"
+      ],
+      "on": {
+        "DONE": "done"
+      }
+    },
+    "done": {
+      "type": "final"
+    }
+  }
+}

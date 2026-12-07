@@ -4,7 +4,7 @@
 Each `config/machines/<name>.json` models one route variant:
 
     {"id", "route", "version", "initial",
-     "counters": {name: {"cap": "policy:<config/policy.json key>" | "plan:phases", "on_cap": <gate state>}},
+     "counters": {name: {"cap": "policy:<config/policy.json key>" | "plan:phases" | "const:<n>", "on_cap": <gate state>}},
      "states": {name: {"type": "step" (default) | "choice" | "gate" | "final", "phases": [phase tokens],
                        "agent": str, "gate": <pending_gate value>, "effects": [str], "actions": [str],
                        "on": {EVENT: target | {"target": str, "inc": counter}}}}}
@@ -48,7 +48,8 @@ TYPES = ("step", "choice", "gate", "final")
 KNOWN_GATES = ("clarification", "scope_selection", "checkpoint_decision", "human_checkpoint", "loop_cap_check_failed",
                "persistence_repair", "policy_invalid", "candidate_choice", "needs_info", "build_transition",
                "qa_test_plan_approval", "qa_grant_needed", "qa_preflight_human_prerequisites", "qa_source_contradiction",
-               "qa_rebuild_cap", "qa_preflight_blocked_cap", "qa_executor_failed")
+               "qa_rebuild_cap", "qa_preflight_blocked_cap", "qa_executor_failed",
+               "needs_grilling", "wontfix_confirm", "triage_grill_cap", "triage_agent_failed")
 FINALIZE = "finalize_memory"
 
 
@@ -81,6 +82,9 @@ def _cap(machine: dict, counter: str, policy: dict) -> Optional[int]:
         except KeyError:  # the key is absent from the policy: no cap value, reported by validate
             return None
         return value if isinstance(value, int) and not isinstance(value, bool) else None
+    if source.startswith("const:"):  # a cap the route law fixes in prose (TRIAGE: one grill), not a tunable policy key
+        digits = source[len("const:"):]
+        return int(digits) if digits.isdigit() and int(digits) > 0 else None
     return None  # plan:phases is known only at run time
 
 
@@ -140,8 +144,10 @@ def validate(machine: dict, policy: dict) -> List[str]:
         cap = spec.get("cap", "")
         if cap.startswith("policy:") and _cap(machine, cname, policy) is None:
             errors.append(f"counter {cname}: cap {cap!r} names no integer key in config/policy.json")
-        elif not cap.startswith(("policy:", "plan:")):
-            errors.append(f"counter {cname}: cap {cap!r} must be policy:<key> or plan:<field>")
+        elif cap.startswith("const:") and _cap(machine, cname, policy) is None:
+            errors.append(f"counter {cname}: cap {cap!r} must be const:<positive integer>")
+        elif not cap.startswith(("policy:", "plan:", "const:")):
+            errors.append(f"counter {cname}: cap {cap!r} must be policy:<key>, plan:<field> or const:<n>")
         if states.get(spec.get("on_cap"), {}).get("type") != "gate":
             errors.append(f"counter {cname}: on_cap {spec.get('on_cap')!r} must be a gate state")
     if errors:
