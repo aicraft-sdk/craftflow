@@ -8,6 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.51.1] - 2026-12-08
+
+### Fixes
+
+- staged check flags only newly added junk, not tracked files
+- take test and build commands from the repo, never commit junk
+
+### Tests
+
+- stop git auto-maintenance in the live driver's seed repo
+
 ## [1.51.0] - 2026-12-07
 
 ### Features
