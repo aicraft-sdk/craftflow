@@ -21,6 +21,14 @@ def main() -> int:
     if data.get("stop_hook_active"):
         return 0
 
+    try:  # per-session cost meter (lean-harness step 1); fail-open
+        from craftflow_hooklib import load_mode
+        from craftflow_session_cost import log_session_usage
+
+        log_session_usage(data, load_mode())
+    except Exception:
+        pass
+
     payload, _, parse_error = read_latest_workflow_state()
     if not payload or parse_error:
         return 0
