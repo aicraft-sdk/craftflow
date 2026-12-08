@@ -8,6 +8,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.52.0] - 2026-12-08
+
+### Features
+
+- per-session cost meter and lean-harness regression benchmark
+
+### Fixes
+
+- shell guard stops denying file writes and commit messages
+
+### Documentation
+
+- add How Craftflow works and refresh READMEs for Claude Code and Cursor (#120)
+
 ## [1.51.1] - 2026-12-08
 
 ### Fixes
