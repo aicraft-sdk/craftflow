@@ -28028,7 +28028,7 @@ def test_safe_shell_strip_heredoc_bodies_unit() -> None:
         ("locale quote falls back", "echo $\"a\" ; python3 <<'EOF'\nx\nEOF", None),
         ("unquoted delimiter not stripped", "python3 - <<EOF\nx\nEOF", None),
         ("bash not stripped", "bash <<'EOF'\n" + _HH3_RM + "\nEOF", None),
-        ("cat not stripped", "cat <<'EOF'\nx\nEOF", None),
+        ("cat data sink stripped", "cat <<'EOF'\nx\nEOF", ("cat <<'EOF'\n", ["x\n"])),
         ("perl not stripped", "perl <<'EOF'\n" + _HH3_BT + _HH3_RM + _HH3_BT + "\nEOF", None),
         ("ruby not stripped", "ruby <<'EOF'\nx\nEOF", None),
         ("node not stripped", "node <<'EOF'\nexecSync(" + _HH3_BT + _HH3_RM + _HH3_BT + ")\nEOF", None),
@@ -28462,7 +28462,7 @@ def test_safe_shell_strip_heredoc_fuzz_matches_strict_shape_oracle() -> None:
         header = pick("prefix") + pick("interp") + " " + pick("flag") + " " + pick("delim") + pick("tail")
         body = "\n".join(pick("body") for _ in range(rng.randint(0, 3)))
         cmd = header + "\n" + (body + "\n" if body else "") + pick("term") + pick("trailer")
-        got = ssg._strip_heredoc_bodies(cmd)
+        got = ssg._strip_python_heredoc(cmd)
         want_strict = _hh3r2_oracle(cmd)
         if want_strict:
             strict_hits += 1

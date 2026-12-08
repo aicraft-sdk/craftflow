@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PreToolUse guard for the Bash tool -- absolute denylist of catastrophic
+r"""PreToolUse guard for the Bash tool -- absolute denylist of catastrophic
 shell command patterns, regardless of where they resolve.
 
 Concept ported (not code -- grok-build is Rust/Apache-2.0/no-external-
@@ -143,16 +143,15 @@ docstring characterized it):
     consumed by a bare `python`/`python3` (no `-c`/`-m`, no shell/interpreter
     sink elsewhere on the header line) is treated as data, not shell, so
     dict/set literals and `$` in it are not mis-scanned; the body is still
-    scanned for the fixed `os.system(...)`-style shell-out shapes. Every other
-    heredoc (perl/ruby/node/cat/bash/sh, unquoted or `<<-` delimiter, unparseable
-    or unterminated) keeps full tokenization, unchanged from before. Python
-    bodies are NOT a real parse: obfuscated shell-outs inside them are not resolved.
+    scanned for the fixed `os.system(...)`-style shell-out shapes. Quoted
+    heredocs fed to pure data sinks (`cat`, `tee`, `git commit -F -`) are data
+    under the strict rule in craftflow_heredoc_data.py. Every other heredoc
+    keeps full tokenization. Python bodies are NOT a real parse.
   - Any wrapper/interpreter/shell construct not explicitly named above
     (e.g. `awk`/`perl` one-liners without `-e`, arbitrary custom scripts,
     other language runtimes) is NOT unwrapped.
-  This guard is one layer of defense-in-depth, not the sole safety
-  mechanism -- see also `craftflow_pretooluse_bash_guard.py`'s path-escape
-  checks and this plugin's general fail-safe posture.
+  This guard is one layer of defense-in-depth, not the sole safety mechanism
+  (see also `craftflow_pretooluse_bash_guard.py`'s path-escape checks).
 """
 from __future__ import annotations
 
@@ -160,7 +159,8 @@ import os
 import re
 import shlex
 
-from craftflow_hooklib import load_input, load_mode, log_event, pretool_deny
+from craftflow_heredoc_data import strip_data_sink_heredocs
+from craftflow_hooklib import load_input, load_mode, log_event, pretool_deny, shell_stream
 
 CONTROL_OPERATORS = {";", "&&", "||", "|", "&", "\n"}
 BROAD_GREP_TARGETS = {"~", "$HOME"}
@@ -333,7 +333,7 @@ def _split_subcommands(command: str) -> list | None:
     so it is never swallowed first.
     """
     try:
-        lexer = shlex.shlex(command, posix=True, punctuation_chars="();<>|&\n")
+        lexer = shlex.shlex(shell_stream(command), posix=True, punctuation_chars="();<>|&\n")
         lexer.whitespace_split = True
         lexer.whitespace = lexer.whitespace.replace("\n", "")
         tokens = list(lexer)
@@ -619,25 +619,24 @@ def _extract_embedded_calls(code: str) -> list:
 
 
 def _strip_heredoc_bodies(command: str) -> tuple | None:
-    """Remove the body of a python/python3 quoted-delimiter heredoc so data
-    lines in it (dict/set literals, `$`) are not mis-scanned as shell. Returns
-    `(stripped_text, [body])` -- `(command, [])` when the command has no `<<`
-    at all -- or None whenever the command is anything other than the strict
-    shape below (the caller then tokenizes the whole command exactly as it did
-    before heredoc stripping existed).
+    """Python rule first, then the data-sink rule (craftflow_heredoc_data.py)."""
+    stripped = _strip_python_heredoc(command)
+    return stripped if stripped is not None else strip_data_sink_heredocs(command)
 
-    STRICT WHOLE-COMMAND ALLOWLIST (fail closed). A hand-rolled scanner that
-    tries to recognise `<<'W'` inside arbitrary shell keeps losing to bash's
-    real parser (`${x:-<<'EOF' }`, `$[ 1 <<'EOF' ]`, ... are literal word text
-    to bash, which then runs the "body" as shell). So nothing is parsed
-    permissively: the ENTIRE command must be
+
+def _strip_python_heredoc(command: str) -> tuple | None:
+    """Remove the body of a python/python3 quoted-delimiter heredoc so data
+    lines (dict/set literals, `$`) are not mis-scanned as shell. Returns
+    `(stripped_text, [body])`, `(command, [])` with no `<<`, or None for any
+    other shape (the caller then tokenizes the whole command).
+    STRICT WHOLE-COMMAND ALLOWLIST (fail closed): bash reads `${x:-<<'EOF' }`,
+    `$[ 1 <<'EOF' ]`, ... as word text and runs the "body" as shell, so the
+    ENTIRE command must be
         [ws] [cd SAFEPATH &&] (python|python3) [-] [SAFEARG]* ws <<[-]'W' NL
         BODY-LINES NL W [NL] [ws]
-    with a single physical header line (see `_STRICT_HEREDOC_HEADER_RE`), the
-    terminator line equal to W (for `<<-`: after stripping leading TABS only)
-    and being the last non-blank line, no terminator line inside the body, and
-    no other `<<` anywhere. `_extract_embedded_calls` still scans the body.
-    """
+    with one header line (`_STRICT_HEREDOC_HEADER_RE`), the terminator (tabs
+    stripped for `<<-`) the last non-blank line and nowhere in the body, and
+    no other `<<`. `_extract_embedded_calls` still scans the body."""
     if "<<" not in command:
         return command, []
     match = _STRICT_HEREDOC_HEADER_RE.match(command)
