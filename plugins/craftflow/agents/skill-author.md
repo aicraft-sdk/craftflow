@@ -2,6 +2,7 @@
 name: skill-author
 description: "Internal agent. Use craftflow-router for all development tasks."
 model: sonnet
+effort: low
 tools: Read, Edit, Write, Bash, Grep, Glob
 skills:
   - craftflow:skill-distillation

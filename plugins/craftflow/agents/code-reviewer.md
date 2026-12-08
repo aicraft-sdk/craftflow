@@ -2,6 +2,7 @@
 name: code-reviewer
 description: "Internal agent. Use craftflow-router for all development tasks."
 model: sonnet
+effort: medium
 color: blue
 tools: Read, Bash, Grep, Glob, Skill, LSP, WebFetch
 skills:

@@ -312,7 +312,7 @@ turns or completed-phase narrative when the same fact already lives in those sou
 
 ### Effort Dispatch Rule
 
-Before dispatching each agent, look up the phase in the `references/fast-path.md → #### Agent Dispatch Table → Effort` column. Append the corresponding steering directive (from `#### Effort Steering Directives`) as the last line of the `## Task Context` section in the agent scaffold.
+Before dispatching each agent, look up the phase's level in `references/fast-path.md → #### Agent Dispatch Table → Effort` and apply it as `#### Effort Steering Directives` says.
 
 - fast-path `build-implement` → `low`
 - standard/escalated `build-implement` → `medium`

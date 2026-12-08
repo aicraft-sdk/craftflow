@@ -2,6 +2,7 @@
 name: doubt-verifier
 description: "Internal agent. Use craftflow-router for all development tasks."
 model: opus
+effort: high
 color: orange
 tools: Read, Bash, Grep, Glob, LSP
 ---

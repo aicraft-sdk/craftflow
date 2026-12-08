@@ -47,16 +47,13 @@ Values:
 
 #### Effort Steering Directives
 
-The router appends a one-line steering directive to each dispatched agent prompt based on the phase's effort profile:
+On Claude Code each agent's usual level is the `effort:` field in its definition: pass `effort` on the dispatch only when the phase's level differs (fast-path `build-implement` is `low`). Hosts without an effort setting (Cursor, Codex) get the directive below as the last line of `## Task Context` instead. It does not change which Router Contract fields are required.
 
-| Effort | Directive appended to agent prompt |
+| Effort | Directive for hosts without an effort setting |
 |--------|-----------------------------------|
-| low | `Note: Be terse. Skip exploratory narration. Output only required contract fields.` |
-| medium | `Note: Reason at medium depth. Surface key risks but keep prose tight.` |
-| high | `Note: Reason fully before concluding. Surface all edge cases and alternatives. Do not abbreviate.` |
-
-Steering is appended as a new line at the end of the `## Task Context` section in the agent scaffold.
-Steering is informational — it does not change which fields are required in the Router Contract.
+| low | `Note: Be terse. Output only required contract fields.` |
+| medium | `Note: Surface key risks; keep prose tight.` |
+| high | `Note: Cover edge cases and alternatives.` |
 
 #### Learn-Distill Gate
 

@@ -2,6 +2,7 @@
 name: doc-syncer
 description: "Sync documentation to reflect the current diff — updates business, technical, and audit doc layers, then reports what changed."
 model: sonnet
+effort: low
 color: cyan
 tools: Read, Edit, Write, Bash, Grep, Glob
 skills:
