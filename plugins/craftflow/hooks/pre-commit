@@ -1,18 +1,31 @@
 #!/bin/bash
-# craftflow pre-commit gate — blocks commit if tests fail.
+# craftflow pre-commit gate — refuses staged junk, then runs the repo's OWN test command.
 # Install: cp plugins/craftflow/hooks/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
+# Set CRAFTFLOW_SCRIPTS to the plugin's scripts/ folder to use craftflow_repo_commands.py and
+# craftflow_staged_files_check.py; without it the hook reads package.json scripts.test itself.
+# It never assumes a test tool: no test command in the repo means the test step is skipped, never guessed.
 
-# Detect test runner and run tests
-if [ -f package.json ]; then
-  if grep -q '"vitest"' package.json 2>/dev/null; then
-    CI=true npx vitest run || { echo "craftflow: Tests must pass before commit (vitest)"; exit 1; }
-  elif grep -q '"jest"' package.json 2>/dev/null; then
-    CI=true npx jest --passWithNoTests || { echo "craftflow: Tests must pass before commit (jest)"; exit 1; }
-  elif grep -q '"test"' package.json 2>/dev/null; then
-    CI=true npm test || { echo "craftflow: Tests must pass before commit"; exit 1; }
-  fi
-elif [ -f pyproject.toml ] || [ -f setup.py ]; then
-  python -m pytest -q || { echo "craftflow: Tests must pass before commit (pytest)"; exit 1; }
+SCRIPTS="${CRAFTFLOW_SCRIPTS:-}"
+
+if [ -n "$SCRIPTS" ] && [ -f "$SCRIPTS/craftflow_staged_files_check.py" ]; then
+  python3 "$SCRIPTS/craftflow_staged_files_check.py" --root . || {
+    echo "craftflow: staged junk (node_modules, caches, build output); unstage it before committing"; exit 1; }
 fi
 
+if [ -n "$SCRIPTS" ] && [ -f "$SCRIPTS/craftflow_repo_commands.py" ]; then
+  TEST_CMD="$(python3 "$SCRIPTS/craftflow_repo_commands.py" --root . --kind test 2>/dev/null)"
+elif [ -f package.json ]; then
+  TEST_CMD="$(python3 -c 'import json,sys
+s=(json.load(open("package.json")).get("scripts") or {}).get("test") or ""
+sys.stdout.write("npm test" if s.strip() and "no test specified" not in s else "")' 2>/dev/null)"
+elif [ -f pyproject.toml ] && grep -q '^\[tool\.pytest' pyproject.toml 2>/dev/null; then
+  TEST_CMD="python -m pytest -q"
+fi
+
+if [ -z "${TEST_CMD:-}" ]; then
+  echo "craftflow: no test command found in this repository; test step skipped"
+  exit 0
+fi
+
+CI=true $TEST_CMD || { echo "craftflow: Tests must pass before commit ($TEST_CMD)"; exit 1; }
 exit 0

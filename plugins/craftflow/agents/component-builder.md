@@ -33,12 +33,9 @@ skills:
 **Problem:** Test runners (Vitest, Jest) default to watch mode, leaving processes hanging indefinitely.
 
 **Mandatory Rules:**
-1. **Always use run mode** — Never invoke watch mode:
-   - Vitest: `npx vitest run` (NOT `npx vitest`)
-   - Jest: `CI=true npx jest` or `npx jest --watchAll=false`
-   - npm scripts: `CI=true npm test` or `npm test -- --run`
-2. **Prefer CI=true prefix** for all test commands: `CI=true npm test`
-3. **Timeout guard (belt-and-suspenders):** If uncertain whether CI=true is respected, prefix with `timeout 60s`: `timeout 60s npx vitest run`. This ensures the Bash tool never hangs indefinitely if watch mode is accidentally entered.
+1. **Repo commands only:** `python3 <plugin-root>/scripts/craftflow_repo_commands.py --kind test|build|lint|typecheck`. Exit 3 = none: report SKIPPED; never run a tool the repo does not use (`npx vitest` on a `node --test` repo leaves caches).
+2. **Run mode, CI=true** — never watch mode.
+3. **Timeout guard (belt-and-suspenders):** If unsure CI=true is respected, prefix `timeout 60s`.
 4. **After TDD cycle complete**, verify no orphaned processes:
    `pgrep -f "vitest|jest" || echo "Clean"`
 5. **Kill if found**: `pkill -f "vitest" 2>/dev/null || true`
@@ -223,6 +220,8 @@ not.
 
 **If non-blocking issues found requiring follow-up:**
 → Do NOT create a task. Include in output `### Findings` section and in Memory Notes under `**Deferred:**`.
+
+**Never `git add -A`/`.`;** stage planned files by name and run `craftflow_staged_files_check.py --include-untracked`; report junk it lists.
 
 **Optional coverage gate:** If `coverage-thresholds.json` exists in the project root, run coverage (`CI=true npm test -- --run --coverage` or equivalent) and compare output against thresholds. If any threshold is not met: STATUS=FAIL, REMEDIATION_REASON="Coverage below thresholds in coverage-thresholds.json". Skip this check if the file does not exist.
 

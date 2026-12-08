@@ -78,10 +78,19 @@ token fails, leaving a partial-but-diagnosable apply rather than an atomic
 all-or-nothing one. Full rollback is not implemented by this fix; callers
 that need atomicity must add it at a higher level (e.g. `git status
 --porcelain` on the main tree after a failure to see exactly what landed).
+
+Untracked ('??') junk -- dependency trees, tool caches and build output as
+craftflow_junk_paths.py defines them -- is never copied, .gitignore or not: a
+verifier run in the worktree can leave caches such as node_modules/.vite
+behind, and carrying them into the main tree is how they reached a commit.
+They are reported as `skipped_junk <path>` lines and stay in the worktree.
 """
 import os
 import subprocess
 import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from craftflow_junk_paths import is_junk
 
 CONFLICT_STATUSES = frozenset({"UU", "AA", "DD", "AU", "UA", "DU", "UD", "!!"})
 
@@ -141,6 +150,10 @@ def apply_copy_fallback(worktree_path, project_root):
             _safe_call(_remove_if_exists, os.path.join(project_root, path),
                        action_desc=f"deleting {path!r}")
             applied.append(("deleted", path))
+            continue
+
+        if xy == "??" and is_junk(path):
+            applied.append(("skipped_junk", path))
             continue
 
         _safe_call(_copy_one, worktree_path, project_root, path,

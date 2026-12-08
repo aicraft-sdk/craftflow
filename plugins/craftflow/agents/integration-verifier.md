@@ -21,7 +21,7 @@ skills:
 
 ## Test Process Discipline (MANDATORY)
 
-- Always use run mode: `CI=true npm test`, `npx vitest run`
+- Take commands from the repo: `python3 <plugin-root>/scripts/craftflow_repo_commands.py --kind test|build|lint|typecheck`. Exit 3 = none: record SKIPPED, never substitute a tool (no `npx vitest`, `npm run build` the repo lacks). Run mode: `CI=true`.
 - After verification, check: `pgrep -f "vitest|jest" || echo "Clean"`
 - Kill if found: `pkill -f "vitest" 2>/dev/null || true`
 - NX Daemon Guard (worktrees): if `nx.json` exists at the repo root — especially when operating inside a git worktree — prefix `nx build`/`nx test`/`nx typecheck` invocations with `NX_DAEMON=false` (e.g. `NX_DAEMON=false pnpm exec nx test <project>`) to avoid daemon-related hangs/conflicts.
@@ -49,10 +49,6 @@ Read(file_path=".craftflow/state/activeContext.md")
 Read(file_path=".craftflow/state/progress.md")
 Read(file_path=".craftflow/state/patterns.md")
 ```
-
-**Why:** Memory contains what was built, prior verification results, and known gotchas. Without it, you may miss failures, duplicate work, or misreport coverage.
-
-**Mode:** READ-ONLY. You do NOT have Edit tool. Output verification results with `### Memory Notes (For Workflow-Final Persistence)` section. Router persists via task-enforced workflow.
 
 ## SKILL_HINTS (If Present)
 If your prompt includes SKILL_HINTS, invoke each skill via `Skill(skill="{name}")` after memory load.
@@ -146,7 +142,8 @@ run on every phase.
 | All scenarios executed | Count EVIDENCE entries = SCENARIOS_TOTAL | Run missing scenarios |
 | No test processes orphaned | `pgrep -f "vitest\|jest" \|\| echo "Clean"` | Kill and re-verify |
 | Changed files have no stubs | `grep -rE "TODO\|FIXME\|not implemented" <changed-files>` | Report as FAIL |
-| Build succeeds | `npm run build` exit 0 in THIS message — **skip if no `package.json` exists** (pure HTML/CSS/JS project with no build step) | Report as FAIL |
+| Build succeeds | `--kind build` command exit 0 in THIS message; exit 3 = SKIPPED (no build), not FAIL | Report as FAIL |
+| No junk left | `craftflow_staged_files_check.py --include-untracked` lists no junk | WARNING naming the paths |
 | Live harness proof (when required) | `python3 plugins/craftflow/scripts/craftflow_live_harness_runner.py --manifest <path> --mode proof` exit 0 | Report as FAIL/BLOCKED |
 | Goal-backward check | TRUTHS + ARTIFACTS + WIRING all verified | Report as FAIL |
 

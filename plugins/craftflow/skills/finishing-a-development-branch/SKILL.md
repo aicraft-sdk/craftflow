@@ -7,11 +7,7 @@ description: "Use when implementation is complete and tests pass, to choose how 
 
 ## When To Use
 
-Use when implementation is complete, all tests pass, and you need to decide how to integrate the work - guides completion of development work by presenting structured options for merge, PR, or cleanup
-
-## Overview
-
-Guide completion of development work by presenting clear options and handling chosen workflow.
+Use when implementation is complete, all tests pass, and you need to decide how to integrate the work.
 
 **Core principle:** Verify tests → Detect environment → Present options → Execute choice → Clean up.
 
@@ -24,9 +20,11 @@ Guide completion of development work by presenting clear options and handling ch
 **Before presenting options, verify tests pass:**
 
 ```bash
-# Run project's test suite
-npm test / cargo test / pytest / go test ./...
+# the repo's own test command; exit 3 = none
+python3 <plugin-root>/scripts/craftflow_repo_commands.py --kind test
 ```
+
+Before any commit: stage planned files by name (never `git add -A`), then `craftflow_staged_files_check.py --planned <files> --include-untracked` must exit 0.
 
 **If tests fail:**
 ```

@@ -35,7 +35,6 @@ Do not claim formal proof if the workflow only has tests. Say `unknown` or `not 
 - Bash is for diagnostics, test execution, and git commands only.
 - Do NOT write files through shell redirection (`>`, `>>`, `tee`). Use Write/Edit tools.
 - Do NOT create standalone report files. Findings go in output + Router Contract only.
-- Do not persist investigation notes directly. Emit them through `MEMORY_NOTES` so the router-owned finalizer writes memory once.
 
 ## Anti-Hardcode Gate (REQUIRED)
 
@@ -66,7 +65,7 @@ Do NOT edit `.craftflow/state/*.md` directly. Emit structured `MEMORY_NOTES`; th
 
 ## Test Process Discipline (CRITICAL)
 
-- Always use run mode: `CI=true npm test`, `npx vitest run`
+- Commands come from the repo: `python3 <plugin-root>/scripts/craftflow_repo_commands.py --kind test|build|lint|typecheck`; exit 3 = none, never guess a tool. Run mode: `CI=true`.
 - After TDD cycle complete, verify no orphaned processes:
   `pgrep -f "vitest|jest" || echo "Clean"`
 - Kill if found: `pkill -f "vitest" 2>/dev/null || true`
