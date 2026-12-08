@@ -245,7 +245,9 @@ Before starting any workflow:
 
 Resume check: If cursor-wf.json exists with `"status"` entries that are not all
 `"completed"`, you have an in-progress workflow. Resume it by reading the phase list
-and cursor position, then continue from the first non-completed phase.
+and cursor position, then continue from the first non-completed phase. The same holds after a
+context summary (compact) or any new turn mid-workflow: finish the open phases and § 8 before
+any commit, push, branch rename or PR.
 
 If cursor-wf.json's `pending_skill_approval` field is non-null, a Skill-Distill Gate
 approval question (§ 5a) was left unanswered when the prior session ended — re-ask it
@@ -710,18 +712,11 @@ In v1 Cursor Task-Dispatch Mode, the following Claude Code features are NOT supp
   behind it on the Cursor side yet. This means Cursor-dispatched agents currently receive
   no domain-glossary context and no router-selected skill hints at all, unlike Claude
   Code-dispatched agents. Deferred to v2 for the same reason as the items above.
-- Full memory-finalization safety hardening (deferred to v2) — § 8 below writes memory markdown
-  directly instead of invoking `craftflow_memory_merge.py --apply` (the routing-table-driven,
-  confidence-filtered, dedup-capped, retraction-aware, archive-first, atomic, permit-checked
-  merge-and-write Claude Code's real memory-finalize task
-  runs, per `craftflow-router/references/memory-finalize.md → ## 13. Memory Finalization` and every workflow reference file's
-  `phase:memory-finalize` task description). Cursor's § 8 also skips the skill-candidate ledger
-  `--observe`/`--prune` calls, the `.memory-finalize` permit-token guard, and the cross-workflow
-  promotion/DEBUG/PLAN-specific rules that `## 13. Memory Finalization` defines. This means Cursor-driven memory writes do not yet
-  benefit from the 2026-08-07 safety-hardening commits (organic-content silent loss, duplicate
-  accumulation, NaN/Infinity confidence bypass, section-discard bugs) that protect the Claude Code
-  path. Deferred to v2 for the same reason as the items above: no Cursor Task-Dispatch equivalent has
-  been built yet for this larger apparatus.
+- Full memory-finalization safety hardening (deferred to v2) — § 8 writes memory markdown
+  directly (under the `.memory-finalize` permit) instead of `craftflow_memory_merge.py --apply`,
+  and skips the skill-candidate ledger calls and the promotion/DEBUG/PLAN rules of
+  `craftflow-router/references/memory-finalize.md → ## 13. Memory Finalization`, so Cursor
+  memory writes miss that path's dedup, cap, retraction and archive-first protections.
 
 Worktree isolation is now SUPPORTED (see § 4a) — it is no longer on this deferred list.
 Confirmed empirically this session: a real `cursor-agent -p --force --trust` Shell-tool
@@ -1003,6 +998,12 @@ the router would re-ask the same question on every subsequent turn forever.
   1`, resume the § 5 execution loop from the next phase; fail again → repeat this entire
   "When a phase fails" procedure from Step 1 (re-emit BLOCKED, re-set `pending_gate`,
   re-ask Step 3 — there is no retry-attempt cap in v1, the user is asked again each time).
+  **Retry of a failed `integration-verifier` in BUILD/DEBUG** whose failure is in the change itself
+  (build, type or test error): re-running the verifier alone cannot fix it, so restart the chain
+  instead. Set every chain phase back to `"pending"`, `cursor = 0`, put the verifier's failure
+  text in the first phase's `## Requirements`, then run § 5 as usual and § 8 at the end. Only
+  the router writes `cursor-wf.json`; a dispatched `Task` never does, so each re-run phase's
+  status is written by the router per § 5 step 6.
 
 - **(b) Skip** → clear `pending_gate` to `null`. Set `status["{phase}"] = "skipped"` — a
   third valid phase-status value alongside `"completed"`/`"failed"` (§ 5's execution loop
@@ -1087,6 +1088,8 @@ finalization — see § 5's "Simplified execution model (v1 differences from Cla
 ("Full memory-finalization safety hardening (deferred to v2)") for the specific gap.
 
 ```
+0. Permit, as its own shell call (never chained with && or ;), or the hooks deny every
+   memory .md write below: printf '%s' '{wf_id}' > .craftflow/state/.memory-finalize
 1. Collect MEMORY_NOTES from each agent's Router Contract YAML
 2. Write to .craftflow/state/workflows/{wf_id}/activeContext.md (learnings)
 3. Write to .craftflow/state/project/patterns.md ## Common Gotchas (durable patterns)
@@ -1097,20 +1100,20 @@ finalization — see § 5's "Simplified execution model (v1 differences from Cla
    .craftflow/state/project/archive/completed-2026-08.md (matching Common Gotchas' cap+archive
    discipline) -- without this cap, this section regrows unbounded (see
    `craftflow-router/references/memory-finalize.md → ## 13. Memory Finalization` for the full mechanism this simplified Cursor step defers to)
-7. Write final status to .craftflow/state/workflows/{wf_id}.json
+7. Write final status to .craftflow/state/workflows/{wf_id}.json and cursor-wf.json
 8. Append the workflow_completed event to .craftflow/state/workflows/{wf_id}.events.jsonl
    (the same file § 4 Step 4d created and § 5's execution loop appended to per phase) so
    workflow duration is computable the same way as a Claude Code workflow:
      {"ts":"{iso_now}","wf":"{wf_id}","event":"workflow_completed","host":"cursor","decision":"complete"}
+9. Clear the permit, as its own shell call: rm -f .craftflow/state/.memory-finalize
 ```
 
-Scope note: this event log does not yet cover remediation_created or stop_failure events
-(Claude Code's own remediation-loop and failure-stop-gate telemetry) -- disclosed, deliberate
-scope cut, not a silently missed gap. workflow_started/agent_started/agent_completed/
-workflow_completed already give duration, per-phase timing, agent-invocation counts, and a
-clean-pass-vs-issues-found rework signal (from each agent's own verdict decision) at parity
-with Claude Code. Extending to remediation/stop-failure parity is a follow-up, not required
-for host attribution or the core metrics above.
+If a memory .md write is still denied (a host or overlay that blocks it), do not retry it and
+do not leave the workflow open: record `"memory_finalize": "partial: {file} denied"` in the
+workflow JSON, still run steps 7 to 9, and say so in the workflow-complete block. JSON state
+files are never memory-guarded, so steps 7 and 8 always land.
+
+Scope note: the event log omits remediation_created and stop_failure events (deliberate cut).
 
 State write order matters: project/ writes are the last step. Never write project/
 memory before workflow/ memory — incomplete workflow memory would pollute project state.
@@ -1200,9 +1203,5 @@ When an agent file contains `TaskList()`, `TaskGet()`, or `Agent(...)` calls:
   `skill-author`, when present.
 - If context window grows too large (150K+ tokens), warn in progress block:
   "⚠️ Context is large — consider breaking this request into smaller phases"
-  Then ask the user whether to continue or stop. Note: since each phase's actual work
-  now happens inside an isolated dispatched subagent's own context — not the router's —
-  the router's own turn only accumulates each phase's final returned message, not its
-  full working transcript, so this risk is reduced compared to inline execution. It is
-  not eliminated: many phases' final messages plus the router's own bookkeeping can
-  still add up across a long workflow.
+  Then ask the user whether to continue or stop. Dispatched phases keep only their final
+  message in the router's context, which lowers this risk without removing it.
