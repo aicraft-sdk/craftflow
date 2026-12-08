@@ -39,6 +39,7 @@
     {"file": "skills/craftflow-router/references/build-graph-fast.md", "class": "start", "workflows": ["BUILD"], "trigger": "build_mode fast_path", "happy_path": true, "variant": "fast_path"},
     {"file": "skills/craftflow-router/references/build-fast-path-escalation.md", "class": "stage", "workflows": ["BUILD"], "trigger": "fast-path verifier FAIL", "happy_path": false, "variant": "fast_path"},
     {"file": "skills/craftflow-router/references/plan-bakeoff.md", "class": "stage", "workflows": ["PLAN"], "trigger": "bake-off qualifies (decision_rfc or critical_path)", "happy_path": false},
+    {"file": "skills/_shared/route-direct.md", "class": "stage", "workflows": ["BUILD", "DEBUG"], "trigger": "DIRECT lane taken", "happy_path": false},
     {"file": "skills/_shared/route-orient.md", "class": "start", "workflows": ["ORIENT"], "trigger": "ORIENT routed", "happy_path": true},
     {"file": "skills/_shared/route-triage.md", "class": "start", "workflows": ["TRIAGE"], "trigger": "TRIAGE preparation", "happy_path": true},
     {"file": "skills/_shared/route-codebase-health.md", "class": "start", "workflows": ["CODEBASE-HEALTH"], "trigger": "CODEBASE-HEALTH preparation", "happy_path": true},
