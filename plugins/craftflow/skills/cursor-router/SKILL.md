@@ -154,6 +154,7 @@ Route by the shared doc's `## Intent Routing` table and rules (already read abov
 - `Read()` `tools/craftflow-plugin/plugins/craftflow/skills/_shared/route-orient.md` when ORIENT is routed.
 - `Read()` `tools/craftflow-plugin/plugins/craftflow/skills/_shared/route-qa.md` when QA is routed.
 - `Read()` `tools/craftflow-plugin/plugins/craftflow/skills/_shared/route-triage.md` when TRIAGE is routed.
+- `Read()` `tools/craftflow-plugin/plugins/craftflow/skills/_shared/route-direct.md` when the DIRECT lane is taken.
 - `Read()` `tools/craftflow-plugin/plugins/craftflow/skills/_shared/route-codebase-health.md` when CODEBASE-HEALTH is routed.
 - `Read()` `tools/craftflow-plugin/plugins/craftflow/skills/_shared/route-advisory.md` at a TRIAGE, CODEBASE-HEALTH or QA pause or terminal state.
 - `Read()` `tools/craftflow-plugin/plugins/craftflow/skills/cursor-router/references/routes.md` when ORIENT, QA, TRIAGE or CODEBASE-HEALTH is routed (the Cursor binding).
