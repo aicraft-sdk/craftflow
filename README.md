@@ -23,33 +23,35 @@ Craftflow turns every development request into a **tracked, verified workflow**.
 | **Memory that survives** | Workflow and project state are written to files, protected by hooks, and rehydrated after compaction or a new session. |
 | **Safe by construction** | BUILD runs in an isolated git worktree. Hooks confine writes, block catastrophic shell patterns and protect memory files. |
 
+**New to Craftflow?** Start with [How Craftflow works](docs/how-it-works.md): the request path, every route, the hooks, the state machine, Claude Code versus Cursor, and when it pays off.
+
 **Contents:** [How it works](#how-it-works) · [Architecture](#architecture) · [A BUILD run, step by step](#a-build-run-step-by-step) · [Agents](#agents) · [Quality and safety](#quality-and-safety) · [Install](#install) · [Benchmarks](#benchmarks) · [State and layout](#state-and-layout) · [Releases](#releases)
 
 ---
 
 ## How it works
 
-The router reads your request and picks the first matching workflow. Each workflow is a fixed agent chain that ends in memory finalization.
-
-<p align="center">
-  <img src="docs/images/workflow-lanes.svg" alt="The four craftflow workflows: PLAN, BUILD, DEBUG and REVIEW, each with its agent chain" width="100%">
-</p>
+The router reads your request, nominates workflows by keyword, and lets the request's primary deliverable decide. Each workflow is a fixed agent chain that ends in memory finalization.
 
 | Priority | Signal | Workflow | Chain |
 |---|---|---|---|
 | 1 | error, bug, fix, broken, crash, debug | **DEBUG** | bug-investigator → code-reviewer → integration-verifier (+ fix-verify) |
 | 2 | plan, design, architect, spec, brainstorm | **PLAN** | brainstorming → planner → bounded fresh review loop |
-| 3 | review, audit, analyze, assess | **REVIEW** | code-reviewer (read-only, advisory) |
-| 4 | everything else | **BUILD** | fast path: builder → verifier → memory. Full chain: builder → reviewer ‖ hunter → verifier → memory |
+| 3 | review, audit, analyze, assess | **REVIEW** | code-reviewer on two axes, spec and standards (read-only, advisory) |
+| 4 | explain, how does X work, walk me through | **ORIENT** | inline answer, no agents, no files |
+| 5 | test plan, e2e, regression, prove it works, QA | **QA** | qa-researcher fan-out → reviewed test plan → harness build and review → qa-executor (advisory: bugs become a DEBUG offer) |
+| 6 | triage, look at #N | **TRIAGE** | triage-agent → optional grill → agent-ready brief (read-only) |
+| 7 | codebase health, shallow modules, architecture audit | **CODEBASE-HEALTH** | architecture-scanner → HTML report → you pick → PLAN handoff |
+| 8 | everything else | **BUILD** | fast path: builder → verifier → memory. Full chain: builder → reviewer ‖ hunter → verifier → doc sync → memory |
 
-BUILD takes the **fast path** when the request has no risk keywords. Words such as `auth`, `password`, `migration`, `payment` or `secret` switch it to the **full chain** with the extra review and hunt phases.
+BUILD takes the **fast path** when the request has no risk keywords. Words such as `auth`, `password`, `migration`, `payment` or `secret` switch it to the **full chain** with the extra review and hunt phases. Advisory workflows (REVIEW, ORIENT, TRIAGE, CODEBASE-HEALTH) and QA never change product code; moving into BUILD, DEBUG or PLAN takes a handoff you accept. All eight workflows run in both Claude Code and Cursor.
 
 ## Architecture
 
 ```mermaid
 flowchart LR
     U([Your request]) --> R[craftflow-router]
-    R -->|dispatch| A[18 specialist agents]
+    R -->|dispatch| A[19 specialist agents]
     R -.->|loads on demand| S[38 skills]
     A -->|BUILD only| W[(isolated git worktree)]
     R <-->|read / write| ST[(.craftflow/state)]
@@ -118,9 +120,9 @@ A per-dispatch `model` parameter overrides the pin. Cursor cannot select custom 
 
 ## Quality and safety
 
-**Gates the router enforces:** plan trust, phase exit, failure stop and memory sync. Remediation is capped at three cycles before a human checkpoint, and a verifier PASS needs scenario totals that reconcile with the evidence.
+**Gates the router enforces:** plan trust, phase exit, failure stop and memory sync. Remediation is capped at three cycles before a human checkpoint, and a verifier PASS needs scenario totals that reconcile with the evidence. Agents run the repository's own test, build, lint and typecheck commands (`craftflow_repo_commands.py`) and report a check as `SKIPPED` when the repository defines none, instead of guessing a tool. Before a commit, `craftflow_staged_files_check.py` refuses newly added junk such as dependency trees and tool caches, and flags staged files the plan did not name.
 
-**Hooks (29 bindings across 11 lifecycle events):**
+**Hooks (33 bindings across 11 lifecycle events in Claude Code; Cursor gets a mapped subset, see [How Craftflow works](docs/how-it-works.md#claude-code-and-cursor)):**
 
 | Hook family | What it does |
 |---|---|
@@ -183,6 +185,8 @@ Add these entries to the `permissions` array:
 
 **4. Restart Claude Code.** Craftflow is now active on every development task.
 
+**Cursor:** from a checkout of this repository, run `bash plugins/craftflow/install-cursor.sh` inside each project. It installs the always-on rule, links the `cursor-router`, `retro`, `status` and `failure-digest` skills, and writes the project's `.cursor/hooks.json`. Details, including the curl-piped install, are in the [plugin reference](plugins/craftflow/README.md#install--cursor-ai).
+
 **Update:** `claude plugin update craftflow`
 
 ## Benchmarks
@@ -221,7 +225,7 @@ State lives in `.craftflow/state/` at the project root:
 plugins/craftflow/
 ├── agents/       # 19 agent definitions
 ├── skills/       # 38 skills, each with SKILL.md and on-demand references/
-├── scripts/      # 80 Python and shell scripts: hooks, validators, benchmarks
+├── scripts/      # about 160 Python and shell scripts: hooks, validators, benchmarks
 ├── hooks/        # hook bindings for Claude Code
 ├── hooks.json    # hook bindings for Cursor
 ├── config/       # hook mode, model prices, optional-feature settings
@@ -244,6 +248,7 @@ Do not hand-edit released `CHANGELOG.md` sections or any version field. CI owns 
 
 ## Documentation
 
+- [How Craftflow works](docs/how-it-works.md): the explainer, with diagrams
 - [Plugin reference](plugins/craftflow/README.md): install for Cursor, optional features, statusline, workflow status
 - [Changelog](CHANGELOG.md)
 - [Agent guardrails](AGENT_CRITICAL_GUARDRAILS.md)

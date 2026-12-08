@@ -105,6 +105,41 @@ The shipped runtime hooks are intentionally minimal. Most hooks operate in audit
 - log API failures and instruction file loads for telemetry
 - optionally ask TypeSafe AI's Jev classifier for a routing/skill hint via the `UserPromptSubmit` hook before each prompt (opt-in, off by default; sends prompt text off-machine only when enabled; never blocks)
 
+## Hook script index
+
+Every script that `hooks/hooks.json` (Claude Code) binds, the events that run it, and whether the Cursor template
+(`../hooks.json`) maps it too. `craftflow_docs_rot.py` checks that each bound script is named here.
+
+| Script | What it does | Claude Code events | Cursor events |
+|---|---|---|---|
+| `craftflow_pretooluse_guard.py` | Write confinement, protected memory writes, destructive-command guard, state-read compaction, EnterPlanMode policy | PreToolUse (Edit, Write)<br>PreToolUse (Read)<br>PreToolUse (EnterPlanMode)<br>PreToolUse (Bash) | preToolUse |
+| `craftflow_qa_guard.py` | QA isolation: denied reads and planning-phase writes while a QA workflow is live | PreToolUse (Read, Grep, Glob, Edit, Write, MultiEdit, NotebookEdit, Bash) | preToolUse |
+| `craftflow_triage_guard.py` | triage-agent write and Bash scope | PreToolUse (Edit, Write, MultiEdit, NotebookEdit, Bash) | not mapped |
+| `craftflow_sdd_cache_pre.py` | Serve a cached copy of a fetched spec URL | PreToolUse (WebFetch) | preToolUse |
+| `craftflow_pretooluse_bash_guard.py` | Policy guard: plan-artifact commits and merges into a dirty main tree | PreToolUse (Bash) | preToolUse |
+| `craftflow_safe_shell_guard.py` | Absolute denylist of catastrophic shell commands | PreToolUse (Bash) | preToolUse |
+| `craftflow_jev_risk_gate.py` | Optional Jev risk advisory (off by default) | PreToolUse (Bash, Write, Edit) | not mapped |
+| `craftflow_context_migration.py` | Migrate older state layouts at session start | SessionStart (startup) | sessionStart |
+| `craftflow_sessionstart_context.py` | Inject the live workflow so a session resumes where it stopped | SessionStart (startup, resume, compact) | sessionStart |
+| `craftflow_hook_selfcheck.py` | Check that every hook script still imports | SessionStart (startup, resume, compact) | sessionStart |
+| `craftflow_jev_session_check.py` | Optional Jev consent and canary (off by default) | SessionStart (startup, resume, compact) | not mapped |
+| `craftflow_context_nudge.py` | Context-size nudge (audit only); --reset clears it after compaction | SessionStart (compact)<br>UserPromptSubmit | not mapped |
+| `craftflow_profile_context.py` | Inject the active role profile | SessionStart (startup, resume, compact) | not mapped |
+| `craftflow_posttooluse_artifact_guard.py` | Audit workflow artifact integrity after a write | PostToolUse (Edit, Write) | afterFileEdit |
+| `craftflow_memory_protect_restore.py` | Restore memory placeholders an agent damaged | PostToolUse (Edit, Write)<br>SubagentStop<br>Stop | postToolUse |
+| `craftflow_sdd_cache_post.py` | Store a fetched spec URL in the cache | PostToolUse (WebFetch) | postToolUse |
+| `craftflow_posttooluse_repeat_guard.py` | Throttle repeated identical tool calls | PostToolUse | postToolUse |
+| `craftflow_task_completed_guard.py` | Validate CRAFTFLOW task metadata (block mode) | TaskCompleted | subagentStop |
+| `craftflow_postcompact_context.py` | Record the compaction and re-inject workflow context | PostCompact | not mapped |
+| `craftflow_subagent_stop_audit.py` | Audit each returned agent: contract, usage, and the state machine shadow row | SubagentStop | subagentStop |
+| `craftflow_precompact_state.py` | Snapshot workflow state before compaction | PreCompact | preCompact |
+| `craftflow_stop_persist.py` | Snapshot workflow state when the session stops | Stop | stop |
+| `craftflow_stop_verify.py` | Optional verify command before a stop (off by default) | Stop | stop |
+| `craftflow_stop_gate.py` | Optional stop gate: shadow log, or armed continue (off by default) | Stop | not mapped |
+| `craftflow_stop_failure_log.py` | Log API failures | StopFailure | not mapped |
+| `craftflow_instructions_loaded_audit.py` | Audit which instruction files loaded | InstructionsLoaded | sessionStart |
+| `craftflow_jev_prompt_hint.py` | Optional Jev routing hint (off by default) | UserPromptSubmit | not mapped |
+
 ## Internal Publication Audit
 
 The plugin also ships an internal drift check:

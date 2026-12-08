@@ -4,7 +4,7 @@
 
 # Craftflow
 
-Router-first AI development orchestration for Claude Code and Cursor AI. This is the full plugin reference; the [project overview](../../README.md) has the short version.
+Router-first AI development orchestration for Claude Code and Cursor AI. This is the full plugin reference; the [project overview](../../README.md) has the short version, and [How Craftflow works](../../docs/how-it-works.md) explains the design with diagrams.
 
 Every build, debug, review, and plan task routes through a single entry point that dispatches the right agent chain, tracks workflow state, and enforces quality gates before marking anything complete.
 
@@ -15,8 +15,10 @@ Every build, debug, review, and plan task routes through a single entry point th
 - **Routes all dev tasks** — one router (`craftflow-router`) classifies intent and dispatches to the right agent chain automatically
 - **Agent chain** — 19 specialized agents: planner, component-builder, bug-investigator, code-reviewer, silent-failure-hunter, integration-verifier, and more
 - **38 skills** — planning patterns, TDD, code generation, debugging, diff-driven docs, workflow status, workflow retrospectives, and others; the large ones keep a small core and load detail from `references/` on demand
-- **Hook system** — 32 hook bindings across 11 lifecycle events (Python) for memory protection, write guards, URL caching, and session continuity
+- **Hook system** — 33 hook bindings across 11 lifecycle events (Python) for memory protection, write guards, URL caching, and session continuity
 - **Shared state** — `.craftflow/state/` is readable by both Claude Code and Cursor
+- **Repository-aware checks** — agents run the repository's own test, build, lint and typecheck commands, detected by `craftflow_repo_commands.py` from `package.json`, a Makefile, Python, Cargo or Go config; a kind the repository does not define is reported as `SKIPPED`, never replaced by a guessed tool. `craftflow_staged_files_check.py` refuses newly added junk (dependency trees, tool caches, build output) and flags unplanned files before a commit
+- **Workflow state machines** — every route variant is also modelled in `config/machines/*.json` and checked by `craftflow_machine.py validate`; in shadow mode the SubagentStop hook logs whether each real agent return matches the machine, without changing routing
 - **Feature-named workflows** — workflow folders, files, and worktrees are named after the feature (`wf-auth-refactor-20260706-d4e5f6a7`) so you can identify them at a glance
 - **Live statusline progress** — a `⚡ feature-name 60% · 🟢 phase_2` segment appended to claude-hud, updates every ~300ms without interrupting the running agent
 - **Cursor support** — each workflow phase dispatched via a real, isolated Cursor `Task` call (`subagent_type: generalPurpose`), with code-reviewer and silent-failure-hunter dispatched in parallel; progress blocks appear in Cursor chat at each phase transition
@@ -60,10 +62,6 @@ Precedence: a per-dispatch `model` parameter > the frontmatter pin > `CLAUDE_COD
 
 ## Workflow types
 
-<p align="center">
-  <img src="../../docs/images/workflow-lanes.svg" alt="the craftflow workflows" width="100%">
-</p>
-
 | Signal | Workflow | Agent chain |
 |--------|----------|-------------|
 | error, bug, fix, crash | DEBUG | bug-investigator → code-reviewer → integration-verifier (+ doubt-verifier fix-verify) |
@@ -71,11 +69,11 @@ Precedence: a per-dispatch `model` parameter > the frontmatter pin > `CLAUDE_COD
 | review, audit | REVIEW | code-reviewer (advisory, read-only) |
 | zoom out, explain, how does X work, walk me through | ORIENT | inline answer from read-only exploration, no agents, no artifact |
 | test plan, e2e, integration test, test coverage, regression, QA | QA | qa-researcher (fan-out) → qa-plan → plan-gap-reviewer → qa-preflight → qa-harness-builder → code-reviewer ‖ silent-failure-hunter → qa-executor (advisory: bug candidates go to a DEBUG offer) |
-| triage, incoming issues, look at #N | TRIAGE | triage-agent → optional grill → agent-ready brief *(pending: available from a later release; until then routed by the pre-harvest order)* |
+| triage, incoming issues, look at #N | TRIAGE | triage-agent → optional grill → agent-ready brief (read-only; a `wontfix` close or a grill asks you first) |
 | codebase health, improve architecture, deepening, shallow modules | CODEBASE-HEALTH | architecture-scanner → HTML report → user picks → grill → PLAN handoff |
 | everything else (build, implement, create) | BUILD | **fast path** (no risk keywords): component-builder → integration-verifier. **Full chain** (risk keywords such as auth, schema, payment, secret): component-builder → code-reviewer ‖ silent-failure-hunter → integration-verifier → doc-syncer |
 
-A keyword only nominates a workflow; the request's primary deliverable decides, and a genuine tie goes to the lower priority number (error, plan, review, orient, QA, triage, codebase-health, then BUILD). Every chain ends with inline memory finalization.
+A keyword only nominates a workflow; the request's primary deliverable decides, and a genuine tie goes to the lower priority number (error, plan, review, orient, QA, triage, codebase-health, then BUILD). Every chain ends with inline memory finalization. All eight workflows run on both Claude Code and Cursor.
 
 ---
 
@@ -215,7 +213,7 @@ It is read-only and router-exempt: it creates no tasks and writes nothing.
 
 ```bash
 claude plugin marketplace add aicraft-sdk/craftflow
-claude plugin install craftflow
+claude plugin install craftflow@craftflow --scope user
 ```
 
 Then add to `~/.claude/CLAUDE.md`:
@@ -285,6 +283,17 @@ User request
 ```
 
 There is no real task-tracking system in Cursor (no `TaskCreate`/`TaskUpdate`/`TaskList`/`TaskGet`) — phase-state tracking is self-managed via `cursor-wf.json`.
+
+### What differs between the hosts
+
+| | Claude Code | Cursor |
+|---|---|---|
+| Agent models | each agent's pinned `model:` | the session model for every agent |
+| Task tracking | native Task tools | `.craftflow/state/cursor-wf.json` |
+| Hooks | 33 bindings on 11 events from `hooks/hooks.json` | 22 entries on 7 Cursor events, written per project into `.cursor/hooks.json` by `install-cursor.sh` from the root `hooks.json` |
+| Not on Cursor | | TRIAGE scope guard, stop gate, Jev hints and risk gate, context nudge, role-profile injection (Cursor gets generated `.cursor/rules/profile-*.mdc` instead), PostCompact, StopFailure |
+
+The SubagentStop audit, including the state machine's shadow check, runs on both hosts.
 
 Progress blocks appear inline in Cursor chat at each phase transition:
 
