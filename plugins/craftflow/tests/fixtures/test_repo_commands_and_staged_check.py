@@ -171,6 +171,16 @@ def test_staged_check() -> None:
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         init_repo(root)
+        write(root / "build/release.sh", "echo v1\n")
+        git(root, "add", "build/release.sh")
+        git(root, "commit", "-q", "-m", "tracked build script")
+        write(root / "build/release.sh", "echo v2\n")
+        git(root, "add", "build/release.sh")
+        proc = cli(STAGED_CHECK, "--root", tmp, "--format", "json")
+        check("an already tracked file under build/ is not junk", proc.returncode == 0, proc.stdout)
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        init_repo(root)
         write(root / "node_modules/a.js")
         check("untracked junk ignored by default", cli(STAGED_CHECK, "--root", tmp).returncode == 0)
         proc = cli(STAGED_CHECK, "--root", tmp, "--include-untracked", "--format", "json")

@@ -2,8 +2,8 @@
 """Check the staged files before a commit: nothing junk, nothing unplanned.
 
 Run it after `git add` and before `git commit`. It reads `git diff --cached --name-only` and reports:
-  - junk: dependency trees, tool caches and build output (craftflow_junk_paths.py), always, whether or not the
-    repository has a .gitignore;
+  - junk: newly added dependency trees, tool caches and build output (craftflow_junk_paths.py), whether or not the
+    repository has a .gitignore (a path HEAD already tracks is never junk);
   - unplanned: staged paths that are not in the planned change set, when one is given with --planned/--planned-file;
   - with --include-untracked, untracked non-ignored junk too (`untracked_junk`), which a later `git add -A` would stage.
     It is reported, never deleted, and --fix leaves it alone.
@@ -40,8 +40,8 @@ def _z_paths(root: Path, *args: str) -> List[str]:
     return [p for p in proc.stdout.decode("utf-8", errors="surrogateescape").split("\x00") if p]
 
 
-def staged_paths(root: Path) -> List[str]:
-    return _z_paths(root, "diff", "--cached", "--name-only", "-z", "--no-renames", "--diff-filter=ACMRT")
+def staged_paths(root: Path, diff_filter: str = "ACMRT") -> List[str]:
+    return _z_paths(root, "diff", "--cached", "--name-only", "-z", "--no-renames", f"--diff-filter={diff_filter}")
 
 
 def untracked_junk(root: Path) -> List[dict]:
@@ -76,8 +76,9 @@ def _is_planned(path: str, planned: Set[str]) -> bool:
 def check(root: Path, planned: Optional[Set[str]], include_untracked: bool = False) -> dict:
     junk, unplanned = [], []
     staged = staged_paths(root)
+    added = set(staged_paths(root, "A"))  # a file the repo already tracks (say under build/) is source, not junk
     for path in staged:
-        reason = junk_reason(path)
+        reason = junk_reason(path) if path in added else None
         if reason:
             junk.append({"path": path, "reason": reason})
         elif planned is not None and not _is_planned(path, planned):
