@@ -27,6 +27,14 @@ Read("~/.cursor/skills/cursor-router/SKILL.md")
 
 Do not improvise. The router skill file is the complete orchestration contract.
 
+## Active Workflow (also after a context summary)
+
+Before ANY action — a new message, a turn that continues after the context was summarized or
+compacted, or a commit, push, branch rename or PR — read `.craftflow/state/cursor-wf.json`. If it
+exists and any phase status is not `completed`/`skipped`, or a `pending_*` field is non-null, a
+Craftflow workflow is still open: re-read the router skill file named in Step 1 and resume it
+per its § 3 resume check, through § 8 Memory Finalization, before doing anything else.
+
 ## Trigger Keywords
 
 Invoke the Craftflow router when the user's message contains ANY of these:

@@ -102,6 +102,9 @@ Excluded tests. `tests/fixtures/router_test_enumerate.py` flags a test when its 
 - Not listed: hook::test_split_skill_cores_stay_within_budget_and_references_resolve — byte budgets of the verification, code-generation and TDD skill cores, not the router.
 - Not listed: fx::test_craftflow_conductor_inspection.py::test_text — reads `cursor-router/SKILL.md` or the router-exempt inspection skills, which no phase moves.
 - Not listed: fx::test_craftflow_conductor_inspection.py::test_oneliner — reads `cursor-router/SKILL.md` or the router-exempt inspection skills, which no phase moves.
+- Not listed: fx::test_cursor_workflow_close.py::test_section8 — reads `cursor-router/SKILL.md` § 8, which no phase moves.
+- Not listed: fx::test_cursor_workflow_close.py::test_retry — reads `cursor-router/SKILL.md` § 6, which no phase moves.
+- Not listed: fx::test_cursor_workflow_close.py::test_compact — reads `cursor-router/SKILL.md` § 3 and the Cursor `.mdc` rule, which no phase moves.
 - Not listed: fx::test_craftflow_conductor_inspection.py::test_nested_cwd — reads `cursor-router/SKILL.md` or the router-exempt inspection skills, which no phase moves.
 - Not listed: fx::test_craftflow_conductor_inspection.py::test_quoted_expression_safe_in_hostile_path — reads `cursor-router/SKILL.md` or the router-exempt inspection skills, which no phase moves.
 - Not listed: fx::test_craftflow_conductor_inspection.py::test_router — reads `cursor-router/SKILL.md` or the router-exempt inspection skills, which no phase moves.
@@ -284,7 +287,7 @@ P1 test-net limits (P1 REM-FIX 5; also recorded in ADR-0073, section "P1 test-ne
 5. Pre-existing vacuity (not P1). `test_craftflow_router_documents_state_read_compaction_self_heal` has markers that also occur at SKILL.md:88-94; the P0 rule-inventory gate covers it.
 6. The enumerator misses sibling-module constants, subprocess and rglob reads and class-attribute reads, and the drills are not cumulative (both already stated above).
 
-Rows: 150 (C=35, K=63, F=52).
+Rows: 151 (C=35, K=64, F=52).
 
 Paths are relative to the plugin root (`tools/craftflow-plugin/plugins/craftflow/`). Test paths use the short form `hook::` for `scripts/craftflow_hook_unit_tests.py`, `fx::` for `tests/fixtures/` and `scripts::<file>::<binding>` for a hand row about a router check inside a plugin script (the stale-row check accepts a name the script binds).
 
@@ -440,3 +443,4 @@ Paths are relative to the plugin root (`tools/craftflow-plugin/plugins/craftflow
 | fx::test_craftflow_route_types.py::test_headings_and_type | C | the joined router corpus (`craftflow_router_corpus`): every heading text occurs once, checked through `router_relocation_drills.heading_problems` | none |
 | fx::test_craftflow_route_types.py::test_sizes | F | every `references/qa-*.md` and `_shared/route-*.md` is at most 18,500 B (per-file size) | none (the cap holds for every harvest route file) |
 | fx::test_craftflow_route_types.py::test_attribution | F | every file under the plugin root: the attribution-name grep stays inside the pinned allowlist (counts per file); a control copy with one extra hit fails | none |
+| fx::test_craftflow_direct_lane.py::test_router_wiring | K | `_shared/router-protocol.md` holds the pointer to `skills/_shared/route-direct.md`; `route-direct.md` names the lane script calls, the staged-files check, the announce line and escalation; `config/router-readmap.json` lists `route-direct.md` for BUILD and DEBUG | the phase that moves the DIRECT lane rule or `route-direct.md` |

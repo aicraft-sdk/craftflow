@@ -55,6 +55,7 @@ Generated from `config/router-readmap.json` by `scripts/craftflow_router_readset
 | start | build_mode fast_path | `references/build-graph-fast.md` | BUILD | fast_path | yes |
 | stage | fast-path verifier FAIL | `references/build-fast-path-escalation.md` | BUILD | fast_path | no |
 | stage | bake-off qualifies (decision_rfc or critical_path) | `references/plan-bakeoff.md` | PLAN | - | no |
+| stage | DIRECT lane taken | `_shared/route-direct.md` | BUILD, DEBUG | - | no |
 | start | ORIENT routed | `_shared/route-orient.md` | ORIENT | - | yes |
 | start | TRIAGE preparation | `_shared/route-triage.md` | TRIAGE | - | yes |
 | start | CODEBASE-HEALTH preparation | `_shared/route-codebase-health.md` | CODEBASE-HEALTH | - | yes |
