@@ -15,7 +15,8 @@ still checked as usual. A later line that runs a written file (`bash x.sh`)
 is no different from a Write call followed by that Bash call, which this
 guard also allows; it only ever matched catastrophic commands written inline.
 
-Fail closed on anything else. Every line outside the bodies must:
+Fail closed on anything else. Text after the last body is kept and scanned by
+the guard as usual (bash has read every body by then). Every line before it must:
   - use only `[A-Za-z0-9_./:@%+,=-]`, spaces/tabs, `&|;>` and `$NAME` or
     `${NAME}`: no quotes, `$(`, backticks, `#`, `\`, parens, braces, globs or
     `<`, so bash cannot read a `<<` as word text, a comment or arithmetic;
@@ -89,6 +90,11 @@ def strip_data_sink_heredocs(command: str) -> tuple | None:
         line = lines[i]
         if "<<" not in line:
             if not _safe_text(line):
+                # The tail after the last body: bash has read every body before it reads this
+                # text, so it cannot turn a body into shell. Keep it; the guard scans it as usual.
+                if bodies and not any("<<" in rest for rest in lines[i:]):
+                    kept.extend(lines[i:])
+                    break
                 return None
             kept.append(line)
             i += 1
