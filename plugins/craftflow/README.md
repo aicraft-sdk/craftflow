@@ -15,7 +15,7 @@ Every build, debug, review, and plan task routes through a single entry point th
 - **Routes all dev tasks** — one router (`craftflow-router`) classifies intent and dispatches to the right agent chain automatically
 - **Agent chain** — 19 specialized agents: planner, component-builder, bug-investigator, code-reviewer, silent-failure-hunter, integration-verifier, and more
 - **38 skills** — planning patterns, TDD, code generation, debugging, diff-driven docs, workflow status, workflow retrospectives, and others; the large ones keep a small core and load detail from `references/` on demand
-- **Hook system** — 33 hook bindings across 11 lifecycle events (Python) for memory protection, write guards, URL caching, and session continuity
+- **Hook system** — 34 hook bindings across 12 lifecycle events (Python) for memory protection, write guards, URL caching, and session continuity
 - **Shared state** — `.craftflow/state/` is readable by both Claude Code and Cursor
 - **Repository-aware checks** — agents run the repository's own test, build, lint and typecheck commands, detected by `craftflow_repo_commands.py` from `package.json`, a Makefile, Python, Cargo or Go config; a kind the repository does not define is reported as `SKIPPED`, never replaced by a guessed tool. `craftflow_staged_files_check.py` refuses newly added junk (dependency trees, tool caches, build output) and flags unplanned files before a commit
 - **Workflow state machines** — every route variant is also modelled in `config/machines/*.json` and checked by `craftflow_machine.py validate`; in shadow mode the SubagentStop hook logs whether each real agent return matches the machine, without changing routing
@@ -74,6 +74,8 @@ Precedence: a per-dispatch `model` parameter > the frontmatter pin > `CLAUDE_COD
 | everything else (build, implement, create) | BUILD | **fast path** (no risk keywords): component-builder → integration-verifier. **Full chain** (risk keywords such as auth, schema, payment, secret): component-builder → code-reviewer ‖ silent-failure-hunter → integration-verifier → doc-syncer |
 
 A keyword only nominates a workflow; the request's primary deliverable decides, and a genuine tie goes to the lower priority number (error, plan, review, orient, QA, triage, codebase-health, then BUILD). Every chain ends with inline memory finalization. All eight workflows run on both Claude Code and Cursor.
+
+A BUILD or DEBUG that is small and clear (no risk keywords, one behavior or defect, about three source files, no dependency, CI, migration or shared-state changes) takes the **DIRECT lane** (`skills/_shared/route-direct.md`): it runs inline with a failing test first, a fresh run of the project's tests and the staged-files check, and creates no artifact and dispatches no agents. `craftflow_direct_lane.py scope` decides when it has outgrown the lane, and it then escalates to the normal route. When nobody can answer (a non-interactive host, or Cursor under `AUTO_PROCEED`), a failed phase is retried once (Cursor) or up to the remediation cap (Claude Code) and then stops BLOCKED with memory finalized and no PR. All features at a glance: [feature index](../../docs/features.md).
 
 ---
 
@@ -211,6 +213,8 @@ It is read-only and router-exempt: it creates no tasks and writes nothing.
 
 ## Install — Claude Code
 
+The step-by-step guide, with the permissions block, checks, Windows notes and a limitations table per host, is [docs/install.md](../../docs/install.md). In short:
+
 ```bash
 claude plugin marketplace add aicraft-sdk/craftflow
 claude plugin install craftflow@craftflow --scope user
@@ -222,7 +226,11 @@ Then add to `~/.claude/CLAUDE.md`:
 [Craftflow]|entry: craftflow:craftflow-router
 ```
 
+Update with `claude plugin marketplace update craftflow`, then `claude plugin update craftflow@craftflow`, then restart Claude Code.
+
 ## Install — Cursor AI
+
+For Cursor Cloud Agent and other setups that provision Cursor for you, see [Cursor Cloud Agent and other overlays](../../docs/install.md#cursor-cloud-agent-and-other-overlays): the rules, router path and hooks must come from the repository there.
 
 If you have a local checkout of this plugin, run the script directly — it wires up the MDC rules **and** symlinks the `cursor-router`, `retro`, `status` and `failure-digest` skills into `~/.cursor/skills/` automatically (idempotent; backs up any stale content it finds there):
 
@@ -290,8 +298,9 @@ There is no real task-tracking system in Cursor (no `TaskCreate`/`TaskUpdate`/`T
 |---|---|---|
 | Agent models | each agent's pinned `model:` | the session model for every agent |
 | Task tracking | native Task tools | `.craftflow/state/cursor-wf.json` |
-| Hooks | 33 bindings on 11 events from `hooks/hooks.json` | 22 entries on 7 Cursor events, written per project into `.cursor/hooks.json` by `install-cursor.sh` from the root `hooks.json` |
-| Not on Cursor | | TRIAGE scope guard, stop gate, Jev hints and risk gate, context nudge, role-profile injection (Cursor gets generated `.cursor/rules/profile-*.mdc` instead), PostCompact, StopFailure |
+| Hooks | 34 bindings on 12 events from `hooks/hooks.json` | 22 entries on 7 Cursor events, written per project into `.cursor/hooks.json` by `install-cursor.sh` from the root `hooks.json` |
+| Not on Cursor | | TRIAGE scope guard, skill-shell guard (Cursor has no skill-injected commands), stop gate, Jev hints and risk gate, context nudge, role-profile injection (Cursor gets generated `.cursor/rules/profile-*.mdc` instead), PostCompact (the always-on rule's "Active Workflow" section resumes instead), StopFailure, statusline; the doubt-verify, doc-sync and learn-distill phases are deferred |
+| Unattended failure | up to 3 remediation cycles, then stop BLOCKED on a non-interactive host | retry once under `AUTO_PROCEED`, then stop BLOCKED |
 
 The SubagentStop audit, including the state machine's shadow check, runs on both hosts.
 

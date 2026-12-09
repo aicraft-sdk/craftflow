@@ -221,9 +221,9 @@ def test_docs() -> None:
     docs = DOCS_CRAFTFLOW.read_text(encoding="utf-8")
     check("docs_craftflow_no_gap_note", "have no Cursor wiring yet" not in docs,
           "docs/craftflow.md still says status/failure-digest have no Cursor wiring")
-    line = next((ln for ln in docs.splitlines() if "All 35 skills" in ln), "")
+    line = next((ln for ln in docs.splitlines() if "`retro`, `status` and `failure-digest` run" in ln), "")
     check("docs_craftflow_lists_three", "run router-exempt in Cursor" in line,
-          "All 35 skills line lacks 'run router-exempt in Cursor'")
+          "docs/craftflow.md Cursor section lacks '`retro`, `status` and `failure-digest` run router-exempt in Cursor'")
     readme = README_PLUGIN.read_text(encoding="utf-8")
     check("readme_install_lists_four",
           "symlinks the `cursor-router`, `retro`, `status` and `failure-digest` skills" in readme,
