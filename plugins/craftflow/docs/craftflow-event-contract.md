@@ -47,7 +47,8 @@ The 11 event names below are Claude Code's native hook event vocabulary
 (which keeps its 10 members): `craftflow_jev_prompt_hint.py` does not use the `TypedDict`s or any
 event-typed helper, and `craftflow_hooklib.py` is frozen for that feature. `pnpm run
 verify:event-contract` reads this table, not the Literal, so this table is the registered-event
-vocabulary and the Literal is the typed subset.
+vocabulary and the Literal is the typed subset. `PreSkillShellCommand` is left out of the Literal for
+the same reason: `craftflow_skill_shell_guard.py` prints its own decision and uses no typed helper.
 
 ## Request shape (`load_input()`)
 
