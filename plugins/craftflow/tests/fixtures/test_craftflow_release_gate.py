@@ -280,8 +280,8 @@ check("dirty tree: the refusal message is printed",
 
 ci_job = CI.split("\n  release-gate:\n", 1)[1] if "\n  release-gate:\n" in CI else ""
 check("craftflow-ci has a release-gate job", bool(ci_job), True)
-check("release-gate job: self-hosted runner (ubuntu-latest when CI_RUNNER=hosted), python 3.12, node from .nvmrc, pinned claude CLI, full history",
-      all(s in ci_job for s in ("""runs-on: ${{ vars.CI_RUNNER == 'hosted' && 'ubuntu-latest' || fromJSON('["self-hosted","linux","x64"]') }}""","python-version: '3.12'", "node-version-file: .nvmrc",
+check("release-gate job: VPS runner unless HEAVY_RUNNER=any (ubuntu-latest when CI_RUNNER=hosted), python 3.12, node from .nvmrc, pinned claude CLI, full history",
+      all(s in ci_job for s in ("""runs-on: ${{ vars.CI_RUNNER == 'hosted' && 'ubuntu-latest' || fromJSON(vars.HEAVY_RUNNER == 'any' && '["self-hosted","linux","x64"]' || '["self-hosted","linux","vps"]') }}""","python-version: '3.12'", "node-version-file: .nvmrc",
                                "@anthropic-ai/claude-code@2.1.311", "fetch-depth: 0")), True)
 check("release-gate job: configures the CI git identity before the gate",
       "git config --global user.name craftflow-ci" in ci_job
