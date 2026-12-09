@@ -148,6 +148,19 @@ if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
     link_cursor_skill "$SKILL_NAME"
   done
 
+  # The plugin root at a fixed Cursor path: cursor-router names agent briefs, shared skills and
+  # scripts as {CF}/..., and resolves {CF} to this link first. Other skills stay unlinked on
+  # purpose (they are internal to the router), so they are reached through it.
+  CRAFTFLOW_ROOT_LINK="${CURSOR_CRAFTFLOW_LINK:-$CURSOR_HOME/craftflow}"
+  if [ -L "$CRAFTFLOW_ROOT_LINK" ] || [ ! -e "$CRAFTFLOW_ROOT_LINK" ]; then
+    mkdir -p "$(dirname "$CRAFTFLOW_ROOT_LINK")"
+    rm -f "$CRAFTFLOW_ROOT_LINK"
+    ln -s "$PLUGIN_ROOT" "$CRAFTFLOW_ROOT_LINK"
+    echo "  ✓ linked $CRAFTFLOW_ROOT_LINK -> $PLUGIN_ROOT"
+  else
+    echo "  ⚠ $CRAFTFLOW_ROOT_LINK exists and is not a link; left as is ({CF} falls back to the skill's real path)" >&2
+  fi
+
   echo ""
   echo "→ Craftflow write-guard hooks (hooks.json) for the current project..."
 

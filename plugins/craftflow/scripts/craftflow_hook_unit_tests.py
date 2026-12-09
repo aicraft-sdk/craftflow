@@ -18659,7 +18659,7 @@ def test_cursor_router_wires_skill_distill_gate() -> None:
             fail(name, f"Skill-Distill Gate section (§ 5a) missing expected marker: {marker!r}")
             return
 
-    if "| skill-author | `tools/craftflow-plugin/plugins/craftflow/agents/skill-author.md` |" not in content:
+    if "| skill-author | `{CF}/agents/skill-author.md` |" not in content:
         fail(name, "cursor-router SKILL.md Agent File Paths table missing skill-author row")
         return
 

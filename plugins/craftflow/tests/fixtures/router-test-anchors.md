@@ -106,6 +106,7 @@ Excluded tests. `tests/fixtures/router_test_enumerate.py` flags a test when its 
 - Not listed: fx::test_cursor_workflow_close.py::test_retry — reads `cursor-router/SKILL.md` § 6, which no phase moves.
 - Not listed: fx::test_cursor_workflow_close.py::test_unattended_retry — reads `cursor-router/SKILL.md` § 6 and asserts one phrase anywhere in `remediation-and-research.md`, which a move would keep.
 - Not listed: fx::test_cursor_workflow_close.py::test_compact — reads `cursor-router/SKILL.md` § 3 and the Cursor `.mdc` rule, which no phase moves.
+- Not listed: fx::test_cursor_host_gaps.py::test_paths — reads the `{CF}` path convention of `cursor-router/SKILL.md` and its `references/routes.md`, which no phase moves.
 - Not listed: fx::test_craftflow_conductor_inspection.py::test_nested_cwd — reads `cursor-router/SKILL.md` or the router-exempt inspection skills, which no phase moves.
 - Not listed: fx::test_craftflow_conductor_inspection.py::test_quoted_expression_safe_in_hostile_path — reads `cursor-router/SKILL.md` or the router-exempt inspection skills, which no phase moves.
 - Not listed: fx::test_craftflow_conductor_inspection.py::test_router — reads `cursor-router/SKILL.md` or the router-exempt inspection skills, which no phase moves.

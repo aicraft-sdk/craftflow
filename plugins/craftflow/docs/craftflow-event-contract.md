@@ -115,6 +115,29 @@ response — this is not a distinct shape, it's simply skipping the optional wri
 | Event-name mapping | 1:1 — `hooks.json` matcher keys are the `hook_event_name` values | Not always 1:1: e.g. Cursor's `afterFileEdit` and `postToolUse` hooks both invoke their target with `--event PostToolUse`; Cursor's `subagentStop` hook invokes `craftflow_task_completed_guard.py` with `--event TaskCompleted` and `craftflow_subagent_stop_audit.py` with `--event SubagentStop` — the adapter's `--event` flag is the source of truth, not the Cursor-side hook key name |
 | Response shape on the wire | `HookResponse` directly, read natively by Claude Code | Target script's `HookResponse` stdout is read by `translate_output()`: `permissionDecision == "deny"` → Cursor exit code 2; anything else → exit 0, with `additionalContext` (if present) passed through on stdout |
 | Target script | invoked directly (`python3 .../craftflow_*.py`) | invoked as a subprocess of `craftflow_cursor_adapter.py .../craftflow_*.py --tool ... --event ...` — the same script binary, unmodified |
+| Tool names | `Bash`, `Edit`, `Write`, ... | Cursor's `Shell` is mapped to `Bash` by `normalize_input()` (`CURSOR_TOOL_ALIASES`), so `--tool Bash` filters and the Bash guards match it |
+| Stop continuation | `decision: "block"` | a top-level `followup_message` in the script's stdout is passed through as Cursor's own `{"followup_message": ...}` (one more agent turn); only `craftflow_cursor_stop_resume.py` emits it |
+
+### What Cursor does not run (unsupported, by design or for lack of a Cursor event)
+
+Checked against the second Cursor Cloud Agent report (2026-12-09). Each row is either
+unsupported on Cursor or covered another way; none is a silent failure.
+
+| Claude Code hook or feature | On Cursor |
+|---|---|
+| `PostCompact` (`craftflow_postcompact_context.py`) | No Cursor event. Covered by `preCompact` (`craftflow_precompact_state.py`), the always-on rule's Active Workflow section, and `craftflow_cursor_stop_resume.py` on `stop`, which sends an `AUTO_PROCEED` agent back to an open workflow once per turn. |
+| `UserPromptSubmit` (`craftflow_context_nudge.py`, `craftflow_jev_prompt_hint.py`) | Cursor's `beforeSubmitPrompt` can only allow or block, not add context. The routing reminder is the always-on `.mdc` rule plus `sessionStart`; the per-prompt nudge and the jev prompt hint are unsupported. |
+| `InstructionsLoaded` (`craftflow_instructions_loaded_audit.py`) | Runs once on `sessionStart` instead of per load. |
+| `StopFailure` (`craftflow_stop_failure_log.py`) | No Cursor event; API-error stops are not logged. |
+| `Stop` stop gate (`craftflow_stop_gate.py`, Stage B shadow) | Claude Code only: Stage B counts Claude Code workflows. |
+| `TaskCompleted` | Mapped onto `subagentStop`. |
+| jev (`craftflow_jev_session_check.py`, `craftflow_jev_risk_gate.py`) | Claude Code only (optional feature). |
+| TRIAGE write guard (`craftflow_triage_guard.py`) | Not wired: it reads the Claude Code workflow artifact, not `cursor-wf.json`. TRIAGE on Cursor is prompt-only. |
+| `EnterPlanMode` guard | Claude Code tool only; nothing to guard on Cursor. |
+| Profile context (`craftflow_profile_context.py`) | Not wired; role profiles are Claude Code only for now. |
+| Read-only agents (code-reviewer, silent-failure-hunter, integration-verifier, ...) | Claude Code limits their tools. A Cursor `Task` (`generalPurpose`) always has Write, so read-only is prompt-only there. |
+| Memory merge (`craftflow_memory_merge.py --apply`: dedup, cap, retraction, archive-first) | cursor-router § 8 writes memory directly under the `.memory-finalize` permit, with only the Completed-list cap. Run the merge on a Claude Code host to compact Cursor-written memory. |
+| Skills | Only `cursor-router`, `retro`, `status` and `failure-digest` are linked into `~/.cursor/skills/`; the rest are internal and are read through `{CF}` (`~/.cursor/craftflow`, linked by `install-cursor.sh`). |
 
 **A third host** implementing this contract needs: (1) a way to invoke a Python
 subprocess with the `HookRequest` shape on stdin (or, like the Cursor adapter, a small
@@ -482,6 +505,17 @@ The permit record the pretooluse guard already logs for a finalize-permitted mem
 
 ```json
 {"ts": "2026-12-01T12:00:00+00:00", "event": "qa_guard_denied", "tool": "Read", "code": "qa-denied-read", "reason": "qa-denied-read: secret/notes.md is under the Denied reads path secret/", "wf": "wf-qa-example", "phase": "qa-plan", "mode": "block", "host": "claude", "session_id": "11111111-2222-3333-4444-555555555555"}
+```
+
+### Log event: `cursor_stop_resume`
+
+- Emitter: `scripts/craftflow_cursor_stop_resume.py` (`main`), Cursor `stop` hook only.
+- Trigger: the first normal stop of a turn under `AUTO_PROCEED: true`, while `cursor-wf.json` (updated in the last 24 hours, no `pending_gate`, no `pending_skill_approval`) has an open phase and no failed one, or has no `workflow_completed` event yet.
+- Effect: Cursor gets `followup_message` and runs one more turn to resume or finalize the workflow. Fail-open: any error emits nothing.
+- Payload: `decision` (`followup`), `reason` (the message, at most 300 characters).
+
+```json
+{"ts": "2026-12-09T12:00:00+00:00", "event": "cursor_stop_resume", "decision": "followup", "reason": "Craftflow: workflow wf-example is still open: phase `integration-verifier` is still pending. ..."}
 ```
 
 ### Log event: `qa_guard_skipped`
