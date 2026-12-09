@@ -90,7 +90,7 @@ SUITES = [
     ("test_craftflow_jev_heuristic", ""), ("test_craftflow_jev_remfix_scope", ""), ("test_craftflow_jev_replay", ""),
     ("test_craftflow_jev_report", "slow"), ("test_craftflow_jev_risk_gate", ""), ("test_craftflow_jev_session_cache", ""),
     ("test_craftflow_jev_session_check", ""), ("test_craftflow_jev_setup", ""), ("test_craftflow_local_gate", ""),
-    ("test_craftflow_lvr5_script", ""), ("test_craftflow_model_report", ""), ("test_craftflow_session_cost", ""), ("test_craftflow_direct_lane", ""), ("test_craftflow_no_syntax_warnings", ""), ("test_craftflow_heredoc_data", ""), ("test_craftflow_heredoc_tail", ""), ("test_craftflow_retro", ""), ("test_craftflow_retro_v2", ""), ("test_craftflow_retro_wiring", ""),
+    ("test_craftflow_lvr5_script", ""), ("test_craftflow_model_report", ""), ("test_craftflow_session_cost", ""), ("test_craftflow_direct_lane", ""), ("test_craftflow_no_syntax_warnings", ""), ("test_craftflow_heredoc_data", ""), ("test_craftflow_heredoc_tail", ""), ("test_craftflow_scratchpad_windows", ""), ("test_plan_commit_heredoc_consumer", ""), ("test_craftflow_retro", ""), ("test_craftflow_retro_v2", ""), ("test_craftflow_retro_wiring", ""),
     ("test_craftflow_review_package", ""), ("test_craftflow_route_types", ""), ("test_craftflow_status_chains", ""),
     ("test_craftflow_stop_gate", "slow"), ("test_craftflow_stop_gate_act", "root"),
     ("test_craftflow_suppression_ratchet", ""), ("test_craftflow_subagent_stop_message", ""), ("test_craftflow_transcript_usage", ""),

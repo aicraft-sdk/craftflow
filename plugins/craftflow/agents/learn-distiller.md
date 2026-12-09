@@ -2,6 +2,7 @@
 name: learn-distiller
 description: "Internal agent. Use craftflow-router for all development tasks."
 model: sonnet
+effort: low
 tools: Read, Bash, Grep, Glob
 user-invocable: false
 ---

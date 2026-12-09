@@ -15,18 +15,26 @@ still checked as usual. A later line that runs a written file (`bash x.sh`)
 is no different from a Write call followed by that Bash call, which this
 guard also allows; it only ever matched catastrophic commands written inline.
 
+`python`/`python3 [-] <<'EOF'` bodies are python, not shell: the guard still
+scans them for shell-outs (os.system, subprocess, ...), as its own strict rule
+does, but this rule also accepts commands after the terminator (2026-12-09
+benchmark: edit scripts followed by `git diff` or a test run were denied).
+
 Fail closed on anything else. Text after the last body is kept and scanned by
 the guard as usual (bash has read every body by then). Every line before it must:
-  - use only `[A-Za-z0-9_./:@%+,=-]`, spaces/tabs, `&|;>` and `$NAME` or
-    `${NAME}`: no quotes, `$(`, backticks, `#`, `\`, parens, braces, globs or
-    `<`, so bash cannot read a `<<` as word text, a comment or arithmetic;
+  - use only `[A-Za-z0-9_./:@%+,=-]`, spaces/tabs, `&|;>`, `$NAME` or
+    `${NAME}`, and one-line quoted words bash does not expand (`'...'` with
+    no `\`, `"..."` with no `$`, backtick, `\` or `!`; never `$'...'`, never
+    a command name): no `$(`, bare backticks, `#`, `\`, parens, braces,
+    globs or `<`, so bash cannot read a `<<` as word text, a comment or
+    arithmetic;
   - not start a segment with a command that changes how a later `cat`,
     `tee` or `git` resolves or parses (`RESOLUTION_COMMANDS`: alias, hash,
     eval, source, shopt, ...), nor assign a resolution variable (`PATH`, ...).
 Each header line holds exactly one `<<`, ends at the delimiter, and the body
 ends at the first line equal to the delimiter (tabs stripped for `<<-`), as
-in bash. A missing terminator returns None. Python heredocs keep their own
-strict rule in craftflow_safe_shell_guard.py.
+in bash. A missing terminator returns None. The guard tries its own strict
+python rule (craftflow_safe_shell_guard.py) first.
 """
 from __future__ import annotations
 
@@ -40,6 +48,7 @@ _HEADER = re.compile(
     r"cat(?:[ \t]*>>?[ \t]*" + _WORD + r")?"
     r"|tee(?:[ \t]+-a)?[ \t]+" + _WORD + r"(?:[ \t]*>[ \t]*/dev/null)?"
     r"|git[ \t]+commit(?:[ \t]+(?:-q|-s|--quiet|--signoff|--no-verify|--allow-empty))*[ \t]+(?:-F|--file)[ \t]+-"
+    r"|python3?(?:[ \t]+-)?"
     r")[ \t]+<<(?P<dash>-)?[ \t]*(?P<q>['\"])(?P<word>[A-Za-z_][A-Za-z0-9_]*)(?P=q)[ \t]*"
 )
 RESOLUTION_COMMANDS = frozenset({
@@ -53,6 +62,8 @@ RESOLUTION_VARS = frozenset({
     "GIT_CONFIG_GLOBAL", "GIT_CONFIG_PARAMETERS", "GIT_WORK_TREE",
 })
 _SEGMENT_SPLIT = re.compile(r"\|\||&&|[;|&]")
+# One-line quoted words with nothing bash expands: '...' (no ' or \) and "..." (no $ ` \ " !).
+_QUOTED = re.compile(r"'[^'\\\n]*'|\"[^\"$`\\!\n]*\"")
 
 
 def _is_assignment(token: str) -> bool:
@@ -61,7 +72,10 @@ def _is_assignment(token: str) -> bool:
 
 
 def _safe_text(text: str) -> bool:
-    if "<<" in text or not _SAFE.fullmatch(_VAR.sub("v", text)):
+    if "<<" in text or "$'" in text or '$"' in text:
+        return False
+    text = _QUOTED.sub("_q_", text)
+    if not _SAFE.fullmatch(_VAR.sub("v", text)):
         return False
     for segment in _SEGMENT_SPLIT.split(text.replace("2>&1", " ")):
         tokens = segment.split()
@@ -74,7 +88,7 @@ def _safe_text(text: str) -> bool:
                 return False
         while tokens and _is_assignment(tokens[0]):
             tokens.pop(0)
-        if tokens and tokens[0] in RESOLUTION_COMMANDS:
+        if tokens and (tokens[0] in RESOLUTION_COMMANDS or "_q_" in tokens[0]):
             return False
     return True
 

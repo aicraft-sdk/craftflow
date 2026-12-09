@@ -44,9 +44,10 @@ TAIL_ALLOWED = [
 
 # Still not stripped: unsafe text before a body, or between two bodies.
 NOT_STRIPPED = [
-    ("quote before first body", "echo \"a\"\ncat > f <<'EOF'\nit's\nEOF"),
+    # Simple one-line quoted words are allowed (PR 124); quotes bash expands or that span lines are not.
+    ("quote before first body", "echo \"a$x\"\ncat > f <<'EOF'\nit's\nEOF"),
     ("subst before first body", "cd \"$(mktemp -d)\" && cat > f <<'EOF'\nx\nEOF"),
-    ("quote between bodies", "cat > a <<'EOF'\nx\nEOF\necho \"a\"\ncat > b <<'EOF'\ny\nEOF"),
+    ("quote between bodies", "cat > a <<'EOF'\nx\nEOF\necho $'a'\ncat > b <<'EOF'\ny\nEOF"),
     ("unquoted heredoc in tail", "cat > a <<'EOF'\nx\nEOF\necho \"a\"\ncat <<EOF\n$(" + RM + ")\nEOF"),
 ]
 
