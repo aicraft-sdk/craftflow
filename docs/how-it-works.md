@@ -2,8 +2,8 @@
 
 An introduction for engineers who have never used Craftflow. It covers what the plugin is, how a request moves
 through it, what each moving part does, how it differs between Claude Code and Cursor, and when it is worth the
-cost. For install steps and configuration, see the [project README](../README.md) and the
-[plugin reference](../plugins/craftflow/README.md).
+cost. For install steps and per-host limitations, see [Install](install.md); for a map of every feature, see the
+[feature index](features.md); for configuration, see the [plugin reference](../plugins/craftflow/README.md).
 
 **Contents:** [What it is](#what-it-is) · [The path of a request](#the-path-of-a-request) ·
 [Routes](#routes) · [BUILD: fast path and full chain](#build-fast-path-and-full-chain) · [Agents](#agents) ·
@@ -31,7 +31,7 @@ Three ideas carry the design:
 | Routes | 8 | `skills/_shared/router-protocol.md` |
 | Agents | 19 | `agents/*.md` |
 | Skills | 38 | `skills/*/SKILL.md` |
-| Hook bindings (Claude Code) | 33 on 11 events | `hooks/hooks.json` |
+| Hook bindings (Claude Code) | 34 on 12 events | `hooks/hooks.json` |
 | Workflow state machines | 8 | `config/machines/*.json` |
 
 The source lives in the `aicraft-sdk/ai-craft` monorepo under `tools/craftflow-plugin`. Each release is published to
@@ -99,6 +99,13 @@ flowchart LR
     end
 ```
 
+Before either path, a small and clear BUILD or DEBUG can take the **DIRECT lane**: one behavior or one defect, about
+three source files, no risk words, no dependency, CI or migration changes. It runs inline the way a plain session
+would, keeping only a failing test first, a fresh run of the project's tests and the staged-files check. No agents
+run and no workflow artifact is written. If the change grows, a risk word turns up in the code, or the tests still
+fail after two attempts, it moves to the normal route and keeps the work done so far. Diagram:
+[feature index](features.md#routing-routes-direct-lane-fast-path).
+
 On the fast path the verifier has no earlier findings to lean on, so it runs its own scenarios. If it fails, the run
 escalates into the reviewers and hunter before the fix.
 
@@ -107,7 +114,9 @@ Rules that hold on both paths:
 - The builder works test-first (red, then green) inside an isolated git worktree. The worktree is merged back under a
   lock only after the final verification passes.
 - Larger plans run one phase at a time. A phase only exits when its checks pass.
-- A failing verifier starts a fix-and-recheck loop capped at three rounds. After that, a person decides.
+- A failing verifier starts a fix-and-recheck loop capped at three rounds. After that, a person decides. When no
+  person can answer (a non-interactive run, or Cursor under `AUTO_PROCEED`, which retries a failed phase once), the
+  run stops as BLOCKED, saves memory and opens no pull request.
 - Agents run the repository's own commands. `craftflow_repo_commands.py` reads `package.json` scripts, the Makefile,
   Python, Cargo and Go config, and reports a check as `SKIPPED` when the repository defines none, instead of guessing a
   tool such as `vitest` or `npm run build`.
@@ -134,13 +143,14 @@ patterns) and load only when a step needs them, which keeps each agent's context
 
 ## Hooks
 
-Claude Code runs hook scripts at fixed moments in a session. Craftflow registers 33 of them across 11 events. Each
-is set to *block* or *audit* in `config/hook-mode.json`. They fail open: a hook that crashes lets the session go on
-rather than locking you out.
+Claude Code runs hook scripts at fixed moments in a session. Craftflow registers 34 of them across 12 events. Each
+is set to *block* or *audit* in `config/hook-mode.json`. Most fail open: a hook that crashes lets the session go on
+rather than locking you out. The skill-shell guard is the exception and fails closed.
 
 | Event | What Craftflow does there |
 |---|---|
 | PreToolUse | Confine writes to the session folder or the workflow's worktree, block catastrophic shell patterns, protect memory files, redirect oversized state reads, keep QA and TRIAGE read-only, cache fetched specs |
+| PreSkillShellCommand | Check the shell commands a skill embeds, which never reach PreToolUse (Claude Code 2.1.332+) |
 | PostToolUse | Validate workflow artifacts after edits, undo damage to protected memory, throttle repeated identical calls |
 | SubagentStop | Audit each returned agent: usage, contract, and the state machine's shadow check |
 | Stop, StopFailure, TaskCompleted | Persist state, verify completion claims, log failures; an optional stop gate (off by default) can continue to the next approved phase |
@@ -212,11 +222,13 @@ hooks exist.
 | Agent dispatch | `Agent(agentType="craftflow:<agent>")`, each with its pinned model | `Task(subagent_type: generalPurpose)` with the agent's role in the prompt; every agent uses the session model |
 | Parallel review | Reviewers and hunter in parallel | Reviewers and hunter in parallel (two `Task` calls in one message) |
 | Task tracking | Native `TaskCreate` / `TaskUpdate` | Self-managed in `.craftflow/state/cursor-wf.json` |
-| Hooks | 33 bindings on 11 events, from the plugin | A subset mapped by `install-cursor.sh` into each project's `.cursor/hooks.json` (22 entries on 7 Cursor events): session resume and self-check, write guards, QA guard, shell guards, artifact audit, repeat guard, SubagentStop audit with the task check, PreCompact and Stop. Not mapped: the TRIAGE guard, stop gate, routing hints, context nudge, role profiles, PostCompact, StopFailure |
+| Hooks | 34 bindings on 12 events, from the plugin | A subset mapped by `install-cursor.sh` into each project's `.cursor/hooks.json` (22 entries on 7 Cursor events): session resume and self-check, write guards, QA guard, shell guards, artifact audit, repeat guard, SubagentStop audit with the task check, PreCompact and Stop. Not mapped: the TRIAGE guard, skill-shell guard, stop gate, routing hints, context nudge, role profiles, PostCompact (the rule resumes the workflow instead), StopFailure |
+| Phases not run | | doubt-verify, doc sync and learn-distill are deferred |
 | Install | `claude plugin install craftflow@craftflow` | `install-cursor.sh` from a checkout (also links the `retro`, `status` and `failure-digest` skills) |
 
 Hooks belong to the host, not the model. A host with no hooks at all gets the router's instructions but none of the
-enforcement above.
+enforcement above. The full limitations table, including Cursor Cloud Agent and Windows notes, is in
+[Install](install.md#limitations-by-host).
 
 ## Releases
 
@@ -232,7 +244,9 @@ made in the monorepo: a commit made only in `aicraft-sdk/craftflow` would block 
 
 An independent evaluation on a real repository found that on small, well-specified tasks Craftflow cost **3 to 6
 times more** than plain Claude Code for the same quality. The extra agents, verification and state writes are pure
-overhead when the task was never going to go wrong.
+overhead when the task was never going to go wrong. Craftflow's own benchmark agrees (about 6 times on four small
+tasks, about 2 times on larger ones, same hidden-test results), and the DIRECT lane was added to close that gap: it
+cut the mean cost per small task by 36% with every hidden check still passing.
 
 | Use it for | Skip it for |
 |---|---|

@@ -120,6 +120,7 @@ Every script that `hooks/hooks.json` (Claude Code) binds, the events that run it
 | `craftflow_pretooluse_bash_guard.py` | Policy guard: plan-artifact commits and merges into a dirty main tree | PreToolUse (Bash) | preToolUse |
 | `craftflow_safe_shell_guard.py` | Absolute denylist of catastrophic shell commands | PreToolUse (Bash) | preToolUse |
 | `craftflow_jev_risk_gate.py` | Optional Jev risk advisory (off by default) | PreToolUse (Bash, Write, Edit) | not mapped |
+| `craftflow_skill_shell_guard.py` | Check shell commands a skill embeds; fails closed (Claude Code 2.1.332+) | PreSkillShellCommand (Bash, PowerShell) | not mapped (no skill-injected commands) |
 | `craftflow_context_migration.py` | Migrate older state layouts at session start | SessionStart (startup) | sessionStart |
 | `craftflow_sessionstart_context.py` | Inject the live workflow so a session resumes where it stopped | SessionStart (startup, resume, compact) | sessionStart |
 | `craftflow_hook_selfcheck.py` | Check that every hook script still imports | SessionStart (startup, resume, compact) | sessionStart |

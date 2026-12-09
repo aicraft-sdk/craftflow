@@ -23,9 +23,9 @@ Craftflow turns every development request into a **tracked, verified workflow**.
 | **Memory that survives** | Workflow and project state are written to files, protected by hooks, and rehydrated after compaction or a new session. |
 | **Safe by construction** | BUILD runs in an isolated git worktree. Hooks confine writes, block catastrophic shell patterns and protect memory files. |
 
-**New to Craftflow?** Start with [How Craftflow works](docs/how-it-works.md): the request path, every route, the hooks, the state machine, Claude Code versus Cursor, and when it pays off.
+**New to Craftflow?** Start with [How Craftflow works](docs/how-it-works.md): the request path, every route, the hooks, the state machine, Claude Code versus Cursor, and when it pays off. Then [install it](docs/install.md) for Claude Code or Cursor, and use the [feature index](docs/features.md) to find any feature (routes, DIRECT lane, autocompaction, caching, guards, shadow logging) with its diagram.
 
-**Contents:** [How it works](#how-it-works) · [Architecture](#architecture) · [A BUILD run, step by step](#a-build-run-step-by-step) · [Agents](#agents) · [Quality and safety](#quality-and-safety) · [Install](#install) · [Benchmarks](#benchmarks) · [State and layout](#state-and-layout) · [Releases](#releases)
+**Contents:** [Install guide](docs/install.md) · [Feature index](docs/features.md) · [How it works](#how-it-works) · [Architecture](#architecture) · [A BUILD run, step by step](#a-build-run-step-by-step) · [Agents](#agents) · [Quality and safety](#quality-and-safety) · [Install](#install) · [Benchmarks](#benchmarks) · [State and layout](#state-and-layout) · [Releases](#releases)
 
 ---
 
@@ -45,6 +45,8 @@ The router reads your request, nominates workflows by keyword, and lets the requ
 | 8 | everything else | **BUILD** | fast path: builder → verifier → memory. Full chain: builder → reviewer ‖ hunter → verifier → doc sync → memory |
 
 BUILD takes the **fast path** when the request has no risk keywords. Words such as `auth`, `password`, `migration`, `payment` or `secret` switch it to the **full chain** with the extra review and hunt phases. Advisory workflows (REVIEW, ORIENT, TRIAGE, CODEBASE-HEALTH) and QA never change product code; moving into BUILD, DEBUG or PLAN takes a handoff you accept. All eight workflows run in both Claude Code and Cursor.
+
+A small, clear BUILD or DEBUG with no risk keywords (one behavior or one defect, about three files, no dependency, CI or migration changes) takes the **DIRECT lane**: the work runs inline with a failing test first, a fresh test run and the staged-files check, and no agents or workflow artifact. It moves to the normal route as soon as the change outgrows it. See the [feature index](docs/features.md#routing-routes-direct-lane-fast-path).
 
 ## Architecture
 
@@ -122,11 +124,12 @@ A per-dispatch `model` parameter overrides the pin. Cursor cannot select custom 
 
 **Gates the router enforces:** plan trust, phase exit, failure stop and memory sync. Remediation is capped at three cycles before a human checkpoint, and a verifier PASS needs scenario totals that reconcile with the evidence. Agents run the repository's own test, build, lint and typecheck commands (`craftflow_repo_commands.py`) and report a check as `SKIPPED` when the repository defines none, instead of guessing a tool. Before a commit, `craftflow_staged_files_check.py` refuses newly added junk such as dependency trees and tool caches, and flags staged files the plan did not name.
 
-**Hooks (33 bindings across 11 lifecycle events in Claude Code; Cursor gets a mapped subset, see [How Craftflow works](docs/how-it-works.md#claude-code-and-cursor)):**
+**Hooks (34 bindings across 12 lifecycle events in Claude Code; Cursor gets a mapped subset, see [How Craftflow works](docs/how-it-works.md#claude-code-and-cursor)):**
 
 | Hook family | What it does |
 |---|---|
 | `PreToolUse` | Confines writes to the session folder or workflow worktree, blocks catastrophic shell patterns, protects memory files, redirects oversized state reads |
+| `PreSkillShellCommand` | Checks the shell commands a skill embeds before they run (Claude Code 2.1.332+, fails closed) |
 | `PostToolUse` | Validates workflow artifacts, throttles repeated identical calls |
 | `SessionStart`, `PreCompact`, `PostCompact` | Resumes workflow context and keeps state across compaction |
 | `Stop`, `SubagentStop`, `TaskCompleted` | Completion gates and per-agent usage audit |
@@ -143,7 +146,7 @@ A per-dispatch `model` parameter overrides the pin. Cursor cannot select custom 
 
 ## Install
 
-Requires the Claude Code CLI. Cursor is covered in the [plugin reference](plugins/craftflow/README.md).
+The full guide is [docs/install.md](docs/install.md): Claude Code, Cursor, Cursor Cloud Agent and other overlays, cloud and CI containers, Windows notes, troubleshooting, and a limitations table per host. The quick version for Claude Code (needs Python 3.9+ as `python3` on `PATH`):
 
 **1. Install the plugin**
 
@@ -185,9 +188,9 @@ Add these entries to the `permissions` array:
 
 **4. Restart Claude Code.** Craftflow is now active on every development task.
 
-**Cursor:** from a checkout of this repository, run `bash plugins/craftflow/install-cursor.sh` inside each project. It installs the always-on rule, links the `cursor-router`, `retro`, `status` and `failure-digest` skills, and writes the project's `.cursor/hooks.json`. Details, including the curl-piped install, are in the [plugin reference](plugins/craftflow/README.md#install--cursor-ai).
+**Cursor:** from a checkout of this repository, run `bash plugins/craftflow/install-cursor.sh` inside each project. It installs the always-on rule, links the `cursor-router`, `retro`, `status` and `failure-digest` skills, and writes the project's `.cursor/hooks.json`. Details, including the curl-piped install and Cursor Cloud Agent, are in the [install guide](docs/install.md#cursor).
 
-**Update:** `claude plugin update craftflow`
+**Update:** run `claude plugin marketplace update craftflow`, then `claude plugin update craftflow@craftflow`, then restart Claude Code.
 
 ## Benchmarks
 
@@ -210,6 +213,8 @@ python3 plugins/craftflow/scripts/craftflow_worldclass_benchmark.py  # full suit
 ```
 
 The first two score craftflow on its own. These are structural signals measured against the plugin's own contract, not a claim of absolute superiority.
+
+**Cost against plain Claude Code.** A separate harness in the ai-craft monorepo (`tools/craftflow-bench`) runs plain Claude Code and Craftflow on the same tasks and scores them with hidden tests and a blind rubric judge. On four small tasks with Opus 5.5, Craftflow 1.51.1 cost about 6 times a plain run for the same hidden-test result; the DIRECT lane cut Craftflow's mean cost per task by 36% (p = 0.02) with every hidden check still passing. On larger tasks the gap was about 2 times. See the [feature index](docs/features.md#benchmark-and-judge).
 
 ## State and layout
 
@@ -249,6 +254,8 @@ Do not hand-edit released `CHANGELOG.md` sections or any version field. CI owns 
 ## Documentation
 
 - [How Craftflow works](docs/how-it-works.md): the explainer, with diagrams
+- [Install](docs/install.md): Claude Code, Cursor, Cursor Cloud Agent, containers, Windows, limitations by host
+- [Feature index](docs/features.md): every feature with its host support and diagrams
 - [Plugin reference](plugins/craftflow/README.md): install for Cursor, optional features, statusline, workflow status
 - [Changelog](CHANGELOG.md)
 - [Agent guardrails](AGENT_CRITICAL_GUARDRAILS.md)
