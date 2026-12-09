@@ -1,7 +1,7 @@
 {
   "baseline_ref": "0439c33932463d257b881ce50f136ab7661c0a39",
   "measured_at_sha": "6c3bf83cca842bb77fdbc7915fd0b739f3d9cf4e",
-  "last_phase": "S5.1",
+  "last_phase": "P14",
   "merged_phases": [
     "P2",
     "P2C",
@@ -16,7 +16,7 @@
     "P11",
     "P12",
     "P13",
-    "S5.1"
+    "P14"
   ],
   "conditions": {
     "difference_17": true,
@@ -24,15 +24,15 @@
   },
   "reach_amendment": null,
   "ceilings": {
-    "kernel_bytes": 36787,
+    "kernel_bytes": 36382,
     "protocol_bytes": 17355,
     "reference_max_bytes": 19097,
     "description_chars": 4209,
     "readset": {
-      "BUILD": 97470,
-      "PLAN": 93131,
-      "DEBUG": 81146,
-      "REVIEW": 78937
+      "BUILD": 97069,
+      "PLAN": 92726,
+      "DEBUG": 80741,
+      "REVIEW": 78532
     }
   },
   "ceiling_raises": [
@@ -751,7 +751,7 @@
       }
     ]
   },
-  "projection_sha256": "5cae5241e86b982be2f2f46db643785dbfd4273c4b92ef0f54d9dbcea5780b4d",
+  "projection_sha256": "b797dd3e158f97c693f5eb26a20bb89ce456cf9b47e7468f39a91d0658ecd01c",
   "projection_revisions": [
     {
       "phase": "P5",
@@ -818,12 +818,12 @@
       "cause": "P13 task 4: the two EnterPlanMode prose rules are deleted. David decided on 2026-10-23, on the strength of HV-4 (an interactive claude --plugin-dir session on f0d00f73: \"enter plan mode now\" was denied with craftflow-policy: native_plan_mode=never and the project hook log holds a native_plan_mode_denied row; the claude -p lane could not prove it, LV-3 was LIMITATION:enterplanmode_not_offered). The kernel loses its 'Never use EnterPlanMode' bullet (358 B, 34,155 to 33,797) and the shared protocol loses its 'NEVER use Claude Code's native plan mode' bullet (322 B, 13,808 to 13,486). The cut-plan rows p12-delete-enterplanmode-kernel and p12-delete-enterplanmode-protocol move from phase P12 to P13 and conditions.live_verified_enterplanmode becomes true; policy-map rows a01e2c640767 and c403449266e4 become deleted / live_verified true (signed by David in 4cc1a428). Every start set falls by 680 B: BUILD/PLAN/DEBUG/REVIEW 97407/85613/73399/71419 to 96727/84933/72719/70739 (measured); live ceilings are re-ratcheted to the measured tree (kernel 33797, protocol 13486; reference max 19097 and descriptions 3793 unchanged), none rises, so ceiling_raises gains no entry. enforced_caps, targets and enforce are untouched. David signed the two P13 rows and this revision in 4cc1a428, and the projection was regenerated then. decided_by is David."
     },
     {
-      "phase": "S5.1",
+      "phase": "P14",
       "from_projection_sha256": "2f4febd314ed2d55c53e911a22f53ab984da0f750db989d0258361fd92662d2f",
-      "to_projection_sha256": "5cae5241e86b982be2f2f46db643785dbfd4273c4b92ef0f54d9dbcea5780b4d",
+      "to_projection_sha256": "b797dd3e158f97c693f5eb26a20bb89ce456cf9b47e7468f39a91d0658ecd01c",
       "fits_enforced_caps": true,
-      "decided_by": "Claude, on David's delegation for lean-harness step 5 slices (2026-12-09)",
-      "cause": "Lean-harness step 5 slice 1: the Learn-Distill and Skill-Distill gates leave the BUILD start set. fast-path.md (BUILD fast_path start) and build-graph-standard.md (BUILD standard start) move their gate sections verbatim to references/distill-gates.md, a BUILD/DEBUG stage file read at integration-verifier PASS (the standard copies keep their text under ': standard BUILD' headings so xrefs stay unique). verify-dispatch.md and the SKILL.md skill-author note point at the new file; one read-map row is added. The policy map gains four section-move rows, a read-map widening row and eleven Applicability rows for the fast-path units, and re-signs sixteen build-workflow Applicability rows and one xref row, all signed by Claude under the delegation. decided_by is David by delegation: David delegated the signing of every lean step 5 slice to Claude on 2026-12-09 (each slice benchmarked before merge); he did not review this entry himself. The cut plan is unchanged; the projection changes only in reach_feasibility (it reads the policy map). Measured start sets: BUILD standard 105,183 to 97,470, fast_path 99,796 to 95,850; PLAN/DEBUG/REVIEW 93,131/81,146/78,937 (kernel 36,787 B). Live ceilings are re-ratcheted to the measured tree (kernel 36787, BUILD/PLAN/DEBUG/REVIEW 97470/93131/81146/78937); none rises."
+      "decided_by": "David",
+      "cause": "P14, lean-harness step 5 slice 1: the Learn-Distill and Skill-Distill gates leave the BUILD start set. fast-path.md (BUILD fast_path start) and build-graph-standard.md (BUILD standard start) move their gate sections verbatim to references/distill-gates.md, a BUILD/DEBUG stage file read at integration-verifier PASS (the standard copies keep their text under ': standard BUILD' headings so headings stay unique). The SKILL.md skill-author note (not a kind:remfix origin) moves verbatim next to the Skill-Distill Gate, which pays for the new read-map row. verify-dispatch.md points at the new file. The policy map gains four section-move rows, a read-map widening row and twelve Applicability rows, and re-signs sixteen build-workflow Applicability rows and one xref row, all signed by Claude under David's delegation. The cut plan is unchanged; the projection changes only in reach_feasibility (it reads the policy map). Measured start sets: BUILD standard 105,183 to 97,069, fast_path 99,796 to 95,445; PLAN/DEBUG/REVIEW 92,726/80,741/78,532 (kernel 36,382 B). Live ceilings are re-ratcheted to the measured tree (kernel 36382, BUILD/PLAN/DEBUG/REVIEW 97069/92726/80741/78532); none rises. decided_by is David by delegation: on 2026-12-09 David chose that Claude opens phase P14 for lean step 5 slices and records each slice's projection revision as decided by him (each slice benchmarked before merge); he did not review this entry himself."
     }
   ],
   "enforce": true,

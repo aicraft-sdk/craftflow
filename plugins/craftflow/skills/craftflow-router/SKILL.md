@@ -286,12 +286,6 @@ An issue-triage request: first print `-> TRIAGE workflow (signals: ...)`, then `
 against a registered subagent type using the `craftflow:` name directly — no host-specific
 resolution step needed here, unlike Cursor's `## Agent File Paths` literal-path mapping.
 
-`skill-author` is deliberately NOT a `kind:remfix` origin. A `skill-distill` task returning
-`STATUS: FAIL` (or never returning) is not a code defect for `component-builder` to fix — it
-is a proposal-authoring/availability issue. See `## 6.` and `distill-gates.md → #### Skill-Distill Gate`
-for the exact non-blocking handling: no REM-FIX is created, the chain is never stalled
-waiting on this agent.
-
 ### Prompt scaffold for every agent
 
 **(shared) `_shared/router-protocol.md` § "Dispatch

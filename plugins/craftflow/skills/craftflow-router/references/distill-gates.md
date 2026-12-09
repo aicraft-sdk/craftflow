@@ -26,6 +26,12 @@ Fast-path note: fast-path BUILD with a clean verifier pass never enters the gate
 
 Runs identically on standard BUILD, both fast-path variants (clean and escalated) and DEBUG — the gate check has no fast-path-specific behavior, unlike Learn-Distill's `remediation_history` dependency.
 
+`skill-author` is deliberately NOT a `kind:remfix` origin. A `skill-distill` task returning
+`STATUS: FAIL` (or never returning) is not a code defect for `component-builder` to fix — it
+is a proposal-authoring/availability issue. See `## 6.` and `distill-gates.md → #### Skill-Distill Gate`
+for the exact non-blocking handling: no REM-FIX is created, the chain is never stalled
+waiting on this agent.
+
 #### Learn-Distill Gate: standard BUILD
 
 `learn-distill` runs at the end of BUILD (standard and fast-path) ONLY when `remediation_history` in the workflow artifact is non-empty (at least one remediation cycle already ran this workflow).

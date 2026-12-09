@@ -53,7 +53,7 @@ TaskUpdate({ taskId: doc_sync_task_id, addBlockedBy: [verifier_task_id] })
 
 Track `chain_tail_task_id` starting as `doc_sync_task_id` (or `verifier_task_id` directly if `DIFF_DRIVEN_DOCS: skip` skipped doc-sync entirely per the opt-out check above). Both gates below update it in place before Memory Update is created.
 
-#### Distill gates
+#### Distill gate step
 
 After the doc-sync task, run the Learn-Distill and Skill-Distill gates in `references/distill-gates.md` (`#### Learn-Distill Gate: standard BUILD` and `#### Skill-Distill Gate: standard BUILD`, read at verifier PASS).
 
