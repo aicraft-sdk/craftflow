@@ -8,6 +8,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.55.0] - 2026-12-09
+
+### Features
+
+- guard skill-injected shell commands; rubric judge for the bench
+- set agent effort through the host setting, not prose
+
+### Fixes
+
+- safe-shell guard keeps text after the last data heredoc
+- keep PreSkillShellCommand out of the typed HookEventName subset
+- calibrate the judge against reference plus tests, relative bar
+- plan_commit reads a heredoc's consumer from its own command
+- stop false guard denials on quoted heredocs and the Windows scratchpad
+
+### Documentation
+
+- install guide per host, feature index with diagrams, refresh stale docs
+- regenerate architecture graph for the PreSkillShellCommand hook
+
+### Tests
+
+- anchor the Cursor exempt-skills docs check on the rewritten docs/craftflow.md
+- strict-shape case for the heredoc tail rule from #128
+
+### CI
+
+- add capped VPS runners and let jobs run on NAS or VPS (#129)
+
 ## [1.54.0] - 2026-12-09
 
 ### Features
