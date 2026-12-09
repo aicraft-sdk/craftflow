@@ -1358,7 +1358,7 @@ def test_stage_files_have_triggers() -> None:
 
 
 P11_SHARED = {"router-protocol-multirepo.md", "skill-distill-approval.md", "verifier-handoff.md"}
-HARVEST_SHARED = {"route-orient.md", "route-advisory.md", "route-triage.md", "route-codebase-health.md", "route-qa.md"}
+HARVEST_SHARED = {"route-orient.md", "route-advisory.md", "route-triage.md", "route-codebase-health.md", "route-qa.md", "route-direct.md"}
 
 
 def test_cursor_pointers_cover_shared_files() -> None:

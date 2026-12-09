@@ -448,6 +448,48 @@
       "to": 78593,
       "at_sha": "fa71312c2ac7cae0837470c08d2ba735eb11bb6e",
       "from": 78414
+    },
+    {
+      "phase": "H12",
+      "key": "kernel_bytes",
+      "to": 36813,
+      "at_sha": "c6b98fbfc9ab8f1789b91e7b80d1899dfdcb8626",
+      "from": 36731
+    },
+    {
+      "phase": "H12",
+      "key": "protocol_bytes",
+      "to": 17355,
+      "at_sha": "c6b98fbfc9ab8f1789b91e7b80d1899dfdcb8626",
+      "from": 17067
+    },
+    {
+      "phase": "H12",
+      "key": "readset.BUILD",
+      "to": 105341,
+      "at_sha": "c6b98fbfc9ab8f1789b91e7b80d1899dfdcb8626",
+      "from": 104971
+    },
+    {
+      "phase": "H12",
+      "key": "readset.PLAN",
+      "to": 93157,
+      "at_sha": "c6b98fbfc9ab8f1789b91e7b80d1899dfdcb8626",
+      "from": 92787
+    },
+    {
+      "phase": "H12",
+      "key": "readset.DEBUG",
+      "to": 81172,
+      "at_sha": "c6b98fbfc9ab8f1789b91e7b80d1899dfdcb8626",
+      "from": 80802
+    },
+    {
+      "phase": "H12",
+      "key": "readset.REVIEW",
+      "to": 78963,
+      "at_sha": "c6b98fbfc9ab8f1789b91e7b80d1899dfdcb8626",
+      "from": 78593
     }
   ]
 }
