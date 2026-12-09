@@ -31,7 +31,7 @@ Three ideas carry the design:
 | Routes | 8 | `skills/_shared/router-protocol.md` |
 | Agents | 19 | `agents/*.md` |
 | Skills | 38 | `skills/*/SKILL.md` |
-| Hook bindings (Claude Code) | 34 on 12 events | `hooks/hooks.json` |
+| Hook bindings (Claude Code) | 35 on 12 events | `hooks/hooks.json` |
 | Workflow state machines | 8 | `config/machines/*.json` |
 
 The source lives in the `aicraft-sdk/ai-craft` monorepo under `tools/craftflow-plugin`. Each release is published to
@@ -144,7 +144,7 @@ patterns) and load only when a step needs them, which keeps each agent's context
 
 ## Hooks
 
-Claude Code runs hook scripts at fixed moments in a session. Craftflow registers 34 of them across 12 events. Each
+Claude Code runs hook scripts at fixed moments in a session. Craftflow registers 35 of them across 12 events. Each
 is set to *block* or *audit* in `config/hook-mode.json`. Most fail open: a hook that crashes lets the session go on
 rather than locking you out. The skill-shell guard is the exception and fails closed.
 
@@ -223,7 +223,7 @@ hooks exist.
 | Agent dispatch | `Agent(agentType="craftflow:<agent>")`, each with its pinned model | `Task(subagent_type: generalPurpose)` with the agent's role in the prompt; every agent uses the session model |
 | Parallel review | Reviewers and hunter in parallel | Reviewers and hunter in parallel (two `Task` calls in one message) |
 | Task tracking | Native `TaskCreate` / `TaskUpdate` | Self-managed in `.craftflow/state/cursor-wf.json` |
-| Hooks | 34 bindings on 12 events, from the plugin | A subset mapped by `install-cursor.sh` into each project's `.cursor/hooks.json` (26 entries on 7 Cursor events): session resume and self-check, write guards, memory restore, QA guard, shell guards (Cursor's Shell tool is mapped to Bash), artifact audit, repeat guard, SubagentStop audit with the task check, PreCompact, and Stop, including a hook that resumes an open `AUTO_PROCEED` workflow once per turn. Not mapped: the TRIAGE guard, skill-shell guard, stop gate, routing hints, context nudge, role profiles, PostCompact (the rule resumes the workflow instead), StopFailure |
+| Hooks | 35 bindings on 12 events, from the plugin | A subset mapped by `install-cursor.sh` into each project's `.cursor/hooks.json` (26 entries on 7 Cursor events): session resume and self-check, write guards, memory restore, QA guard, shell guards (Cursor's Shell tool is mapped to Bash), artifact audit, repeat guard, SubagentStop audit with the task check, PreCompact, and Stop, including a hook that resumes an open `AUTO_PROCEED` workflow once per turn. Not mapped: the TRIAGE guard, skill-shell guard, stop gate, routing hints, context nudge, role profiles, PostCompact (the rule resumes the workflow instead), StopFailure |
 | Phases not run | | doubt-verify, doc sync and learn-distill are deferred |
 | Install | `claude plugin install craftflow@craftflow` | `install-cursor.sh` from a checkout (also links the `retro`, `status` and `failure-digest` skills) |
 

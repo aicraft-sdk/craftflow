@@ -15,7 +15,7 @@ Every build, debug, review, and plan task routes through a single entry point th
 - **Routes all dev tasks** — one router (`craftflow-router`) classifies intent and dispatches to the right agent chain automatically
 - **Agent chain** — 19 specialized agents: planner, component-builder, bug-investigator, code-reviewer, silent-failure-hunter, integration-verifier, and more
 - **38 skills** — planning patterns, TDD, code generation, debugging, diff-driven docs, workflow status, workflow retrospectives, and others; the large ones keep a small core and load detail from `references/` on demand
-- **Hook system** — 34 hook bindings across 12 lifecycle events (Python) for memory protection, write guards, URL caching, and session continuity
+- **Hook system** — 35 hook bindings across 12 lifecycle events (Python) for memory protection, write guards, URL caching, and session continuity
 - **Shared state** — `.craftflow/state/` is readable by both Claude Code and Cursor
 - **Repository-aware checks** — agents run the repository's own test, build, lint and typecheck commands, detected by `craftflow_repo_commands.py` from `package.json`, a Makefile, Python, Cargo or Go config; a kind the repository does not define is reported as `SKIPPED`, never replaced by a guessed tool. `craftflow_staged_files_check.py` refuses newly added junk (dependency trees, tool caches, build output) and flags unplanned files before a commit
 - **Workflow state machines** — every route variant is also modelled in `config/machines/*.json` and checked by `craftflow_machine.py validate`; in shadow mode the SubagentStop hook logs whether each real agent return matches the machine, without changing routing
@@ -298,7 +298,7 @@ There is no real task-tracking system in Cursor (no `TaskCreate`/`TaskUpdate`/`T
 |---|---|---|
 | Agent models | each agent's pinned `model:` | the session model for every agent |
 | Task tracking | native Task tools | `.craftflow/state/cursor-wf.json` |
-| Hooks | 34 bindings on 12 events from `hooks/hooks.json` | 26 entries on 7 Cursor events (Cursor's Shell tool is mapped to Bash so the Bash guards fire), written per project into `.cursor/hooks.json` by `install-cursor.sh` from the root `hooks.json` |
+| Hooks | 35 bindings on 12 events from `hooks/hooks.json` | 26 entries on 7 Cursor events (Cursor's Shell tool is mapped to Bash so the Bash guards fire), written per project into `.cursor/hooks.json` by `install-cursor.sh` from the root `hooks.json` |
 | Not on Cursor | | TRIAGE scope guard, skill-shell guard (Cursor has no skill-injected commands), stop gate, Jev hints and risk gate, context nudge, role-profile injection (Cursor gets generated `.cursor/rules/profile-*.mdc` instead), PostCompact (the always-on rule's "Active Workflow" section resumes instead), StopFailure, statusline; the doubt-verify, doc-sync and learn-distill phases are deferred |
 | Unattended failure | up to 3 remediation cycles, then stop BLOCKED on a non-interactive host | retry once under `AUTO_PROCEED`, then stop BLOCKED |
 
@@ -418,6 +418,23 @@ the router's Intent Routing table always win over any Jev hint (see `router-prot
 - Thresholds live in `config/context-nudge.json` (`warnTokens`, `criticalTokens`, `assumedWindow`). Defaults assume a 200k window; on a 1M window raise `assumedWindow` and both thresholds.
 - Phase-boundary `/compact` prompt: after each BUILD phase exit (and at PLAN hand-off) the router runs the check (`skills/craftflow-router/references/context-boundary.md`). A `warn` is informational; a `critical` makes the router persist the workflow artifact and pause so you can run `/compact` and say "continue".
 - Every decision is logged as the `context_nudge` event (see `docs/craftflow-event-contract.md`); per-session state is kept under `.craftflow/state/context-nudge/`.
+
+## Optional: per-role model and effort
+
+`craftflow_model_override.py` is a `PreToolUse` hook on `Agent|Task`. It sets the `model` and `effort` of Craftflow subagent dispatches from a settings file that survives plugin updates. It does nothing unless a config file exists.
+
+- User config: `~/.claude/craftflow/models.json` (`CRAFTFLOW_MODELS_USER_CONFIG` points at another file). Project config: `<project>/.craftflow/models.json`.
+- Schema: `{"roles": {"build": {"model": "haiku", "effort": "low"}}, "agents": {"planner": {"model": "opus"}}}`. Both `model` and `effort` are optional.
+- Roles: `plan`, `build`, `review`, `verify`, `debug`, `research`, `docs`, `qa`. Each agent belongs to exactly one role (table `ROLE_OF_AGENT` in the script).
+- Models are aliases only (`sonnet`, `opus`, `haiku`, `fable`); full model ids are rejected. Effort is `low`, `medium`, `high`, `xhigh` or `max`.
+- Precedence, per field (first hit wins): a `model`/`effort` already on the dispatch (for example the router's plan bake-off candidates) > project agents > project roles > user agents > user roles > agent frontmatter > `CLAUDE_CODE_SUBAGENT_MODEL`. `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` and `CLAUDE_CODE_EFFORT_LEVEL` beat everything. The hook only fills fields the dispatch leaves out.
+- Only fully qualified `craftflow:<agent>` dispatches are touched; a bare name such as `code-reviewer` may be your own agent and is never rewritten.
+- The project file is found via `CLAUDE_PROJECT_DIR` when set, else the nearest parent directory of the session's cwd that holds `.craftflow/models.json` (the search stops at a `.git` directory).
+- The user file location falls back from `HOME` to `USERPROFILE` to the OS home directory.
+- The hook returns `permissionDecision: "allow"` only for `craftflow:*` dispatches whose input it actually changes (auto mode would otherwise deny a changed input). Your `deny` and `ask` rules and other hooks' denies still apply.
+- Bad entries (unknown role, agent or key, bad value) are ignored and warned about on each dispatch until you fix them; the hook never blocks and fails open (a one-line `craftflow_model_override: skipped (<error>)` goes to stderr on an internal error). A `CRAFTFLOW_MODELS_USER_CONFIG` that names a missing file is also warned about; a missing default file is silent.
+- Cursor: Cursor runs every phase as a `generalPurpose` subagent on the editor's model and has no hook that can change a subagent's model, so `models.json` is not honored there. Codex and other hosts behave the same.
+- `config/hook-mode.json` key `modelOverride`: `apply` (default), `audit` (only reports what would change), `off`.
 
 ## Optional: Stop gate (shadow, plus armed continue)
 

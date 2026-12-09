@@ -91,6 +91,17 @@
         ]
       },
       {
+        "matcher": "Agent|Task",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/craftflow_model_override.py\"",
+            "timeout": 5,
+            "statusMessage": "CRAFTFLOW per-role model/effort override (config/hook-mode.json modelOverride; inert without models.json)"
+          }
+        ]
+      },
+      {
         "matcher": "Bash|Write|Edit",
         "hooks": [
           {

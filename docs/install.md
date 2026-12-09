@@ -120,6 +120,11 @@ An update replaces the plugin folder, so edits made inside it are lost, includin
 `~/.claude/craftflow/` (`context-nudge.json`, `stop-gate.json`), which updates never touch. The `craftflow:update`
 skill runs a guarded upgrade that keeps local changes.
 
+To choose the model or effort per role (plan, build, review, ...) or per agent, put them in
+`~/.claude/craftflow/models.json` (user level) or `<project>/.craftflow/models.json` (project level, wins over the
+user file). Both survive updates. Claude Code only: Cursor and other hosts cannot change a subagent's model, so they
+ignore the file. Schema and precedence are in the [plugin reference](../plugins/craftflow/README.md#optional-per-role-model-and-effort).
+
 ### Remove
 
 ```bash
@@ -265,7 +270,7 @@ where the host runs Craftflow's hooks.
 | Agent dispatch | Real subagents, each with its pinned model and effort | `Task` calls with the role in the prompt; every agent uses the session model | Same as Cursor | Inline only |
 | Doubt-verify, doc-sync and learn-distill phases | Yes | Deferred: not run | Deferred: not run | No |
 | Task tracking | Native task tools | `.craftflow/state/cursor-wf.json` | Same as Cursor | Artifact phase status |
-| Hooks | 34 entries on 12 events | 26 entries on 7 events (Cursor's Shell tool is mapped to Bash, so the Bash guards fire) | Only what the repo or setup step provides | None |
+| Hooks | 35 entries on 12 events | 26 entries on 7 events (Cursor's Shell tool is mapped to Bash, so the Bash guards fire) | Only what the repo or setup step provides | None |
 | Write confinement, memory protection, shell guards, QA guard | Yes | Yes | If hooks are installed | No |
 | Skill-shell guard (commands a skill embeds) | Yes, Claude Code 2.1.332+ | Not needed: Cursor has no skill-injected commands | Not needed | No |
 | TRIAGE scope guard | Yes | No: TRIAGE stays read-only by instruction only | No | No |
