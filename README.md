@@ -146,7 +146,31 @@ A per-dispatch `model` parameter overrides the pin. Cursor cannot select custom 
 
 ## Install
 
-The full guide is [docs/install.md](docs/install.md): Claude Code, Cursor, Cursor Cloud Agent and other overlays, cloud and CI containers, Windows notes, troubleshooting, and a limitations table per host. The quick version for Claude Code (needs Python 3.9+ as `python3` on `PATH`):
+The full guide is [docs/install.md](docs/install.md): Claude Code, Cursor, Cursor Cloud Agent and other overlays, cloud and CI containers, Windows notes, troubleshooting, and a limitations table per host.
+
+### Let your agent install it
+
+Paste this prompt into Claude Code or Cursor (agent mode), opened in the project you want Craftflow in. Depending on your permission settings the agent may ask before each command; restart the editor or CLI when it is done.
+
+```text
+Install the Craftflow plugin for me. Follow https://github.com/aicraft-sdk/craftflow/blob/main/docs/install.md and change nothing beyond what it says.
+
+1. Tell me which host you are (Claude Code or Cursor) and which OS I am on. Run `python3 --version`: it must print Python 3.9 or newer. If it fails or opens the Microsoft Store, stop and point me to the guide's Windows notes.
+2. If you are Claude Code:
+   a. Run `claude plugin marketplace add aicraft-sdk/craftflow`, then `claude plugin install craftflow@craftflow --scope user`.
+   b. If ~/.claude/CLAUDE.md has no line starting with `[Craftflow]|entry:`, append the "Craftflow Orchestration (Always On)" block from the guide's step 2, exactly as written there.
+   c. Merge the six `.craftflow` permission entries from the guide's step 3 into `permissions.allow` in ~/.claude/settings.json. Keep every existing entry, skip ones already present, and check the file is still valid JSON afterwards.
+   d. Run `claude plugin list` and confirm craftflow@craftflow is enabled.
+3. If you are Cursor:
+   a. Clone https://github.com/aicraft-sdk/craftflow.git to ~/craftflow, or run `git pull` there if it already exists.
+   b. From this project's root, run `bash ~/craftflow/plugins/craftflow/install-cursor.sh`. Answer "n" to the optional CLI permission allowlist unless I say otherwise.
+   c. Confirm ~/.cursor/rules/core/craftflow-router.mdc, ~/.cursor/skills/cursor-router/SKILL.md and .cursor/hooks.json exist.
+4. Show me every file you created or changed, with the lines you added, and list anything that failed. Then tell me to restart the editor or CLI.
+```
+
+### Install by hand
+
+The quick version for Claude Code (needs Python 3.9+ as `python3` on `PATH`):
 
 **1. Install the plugin**
 

@@ -9,6 +9,9 @@ feature, read the [feature index](features.md).
 [Cloud and CI containers](#cloud-and-ci-containers) · [Windows notes](#windows-notes) ·
 [Limitations by host](#limitations-by-host) · [Troubleshooting](#troubleshooting)
 
+**Rather have your agent do it?** The [README](../README.md#let-your-agent-install-it) has a copy-paste prompt that
+makes Claude Code or Cursor follow this guide for you.
+
 ## Pick your host
 
 ```mermaid
