@@ -28365,7 +28365,7 @@ def test_safe_shell_unit_strict_shape_strip_results() -> None:
             return
     nones = [
         ("alias before python", "alias python3=bash\npython3 - <<'EOF'\nx\nEOF\ny"),
-        ("terminator early dup, eval after", "python3 - <<'EOF'\nEOF\neval x\nEOF"),
+        ("eval before an early-terminated body", "eval x\npython3 - <<'EOF'\nEOF\nx\nEOF"),
         ("dash space terminator", "python3 - <<-'EOF'\n  x\n  EOF"),
         ("plain leading tab terminator", "python3 - <<'EOF'\nx\n\tEOF"),
         ("bad word", "python3 - <<'1EOF'\nx\n1EOF"),
