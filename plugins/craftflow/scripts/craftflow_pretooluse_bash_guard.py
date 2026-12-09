@@ -2508,7 +2508,7 @@ def _scan_shell(command: str) -> tuple:
     pending: list = []
     live_terms: list = []
     consumer_lines: dict = {}
-    problem, line_start, arith, test, let_line, steps = "", 0, 0, 0, False, 0
+    problem, line_start, seg_start, arith, test, let_line, steps = "", 0, 0, 0, 0, False, 0
     started = time.monotonic()
 
     def hide(ch: str) -> str:
@@ -2576,23 +2576,23 @@ def _scan_shell(command: str) -> tuple:
                 if len(pending) >= _MAX_PENDING_HEREDOCS:
                     problem = problem or "heredoc"
                 else:
-                    if line_start not in consumer_lines:
+                    if seg_start not in consumer_lines:  # the heredoc's own command and its pipeline, not the whole line
                         eol = command.find("\n", pos)
-                        consumer_lines[line_start] = bool(_HEREDOC_CONSUMER.search(command[line_start: size if eol < 0 else eol]))
-                    pending.append((delim, tabs, quoted, consumer_lines[line_start]))
+                        consumer_lines[seg_start] = bool(_HEREDOC_CONSUMER.search(command[seg_start: size if eol < 0 else eol]))
+                    pending.append((delim, tabs, quoted, consumer_lines[seg_start]))
                     pos, word_start = probe, True
                     continue
         if ch == "\n":
             lex.append(ch)
             pos += 1
-            line_start, let_line = pos, False
+            line_start, seg_start, let_line = pos, pos, False
             if live_terms and pos < size:
                 end = command.find("\n", pos)
                 line = command[pos: size if end < 0 else end]
                 if (line.lstrip("\t") if live_terms[0][1] else line) == live_terms[0][0]:
                     live_terms.pop(0)
                     pos = size if end < 0 else end + 1
-                    line_start = pos
+                    line_start = seg_start = pos
             if pending and any(item[3] for item in pending):
                 live_terms.extend((item[0], item[1]) for item in pending)  # executed bodies stay in the lexed text
                 pending.clear()
@@ -2613,7 +2613,7 @@ def _scan_shell(command: str) -> tuple:
                     break
                 if not quoted and ("$(" in body or "`" in body):
                     problem = problem or "heredoc"
-                pos = line_start = after
+                pos = line_start = seg_start = after
             word_start = True
             continue
         if word_start and ch == "l" and command.startswith("let", pos) and (pos + 3 >= size or command[pos + 3] in " \t"):
@@ -2627,7 +2627,7 @@ def _scan_shell(command: str) -> tuple:
         elif ch == "]" and test and command.startswith("]]", pos):
             test -= 1
         lex.append(ch)
-        pos += 1
+        pos, seg_start = pos + 1, (pos + 1 if ch == ";" or (ch == "&" and command[pos - 1: pos] not in "<>" and command[pos + 1: pos + 2] != ">") or (ch == "|" and "|" in command[max(pos - 1, 0): pos] + command[pos + 1: pos + 2]) else seg_start)
         word_start = ch.isspace() or ch in ";&|(<>"
     if pending:
         problem = problem or "heredoc"  # a heredoc opened on the last line: unterminated
