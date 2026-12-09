@@ -8,6 +8,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.56.0] - 2026-12-09
+
+### Features
+
+- per-role model and effort settings that survive updates
+- lean step 5 slice 1, distill gates leave the BUILD start set
+
+### Documentation
+
+- copy-paste prompt that lets an agent install Craftflow
+- README benchmark always shows the latest full run
+- Cursor hook count 26, {CF} link and stop-resume hook, agent effort
+
+### Tests
+
+- run model-override tests without pytest, drop new suppressions
+- point the A7b doubt test at distill-gates.md
+- retarget the distill-gate hook unit pins to distill-gates.md
+
+### CI
+
+- run the slowest jobs on the VPS runners
+
+### Other
+
+- lean step 5 slice 1, distill gates to a stage file
+
 ## [1.55.1] - 2026-12-09
 
 ### Fixes
