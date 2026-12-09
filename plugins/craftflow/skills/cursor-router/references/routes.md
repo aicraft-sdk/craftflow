@@ -1,6 +1,6 @@
 ### ORIENT
 
-Announce `-> ORIENT workflow (signals: {matched keywords})`, then `Read()` `tools/craftflow-plugin/plugins/craftflow/skills/_shared/route-orient.md` and answer inline with the read-only tools you already have (search, read, symbol or reference lookup).
+Announce `-> ORIENT workflow (signals: {matched keywords})`, then `Read()` `{CF}/skills/_shared/route-orient.md` and answer inline with the read-only tools you already have (search, read, symbol or reference lookup).
 
 - No `cursor-wf.json` is written: ORIENT creates no workflow state.
 - No `Task` dispatch, no subagent, no todo list and no Memory Update.
@@ -8,7 +8,7 @@ Announce `-> ORIENT workflow (signals: {matched keywords})`, then `Read()` `tool
 
 ### CODEBASE-HEALTH
 
-Announce `-> CODEBASE-HEALTH workflow (signals: {matched keywords})`, then `Read()` `tools/craftflow-plugin/plugins/craftflow/skills/_shared/route-codebase-health.md` and `tools/craftflow-plugin/plugins/craftflow/skills/_shared/route-advisory.md`. Write `cursor-wf.json` as at any workflow start, with type `CODEBASE-HEALTH` and `phase:codebase-health`. The chain is advisory: it never edits product code.
+Announce `-> CODEBASE-HEALTH workflow (signals: {matched keywords})`, then `Read()` `{CF}/skills/_shared/route-codebase-health.md` and `{CF}/skills/_shared/route-advisory.md`. Write `cursor-wf.json` as at any workflow start, with type `CODEBASE-HEALTH` and `phase:codebase-health`. The chain is advisory: it never edits product code.
 
 1. Scanner: invoke `Task` once (`subagent_type: generalPurpose`, foreground) with the `architecture-scanner` agent brief (the file in this skill's Agent File Paths table), Task Phase `codebase-health` and the request in `## Requirements`. Validate the returned Router Contract by the route file's `### CODEBASE-HEALTH contract validation`; a failure sets `pending_gate: architecture_scanner_failed`.
 2. Report: print the project-relative `REPORT_PATH`. Do not open it.
@@ -19,9 +19,9 @@ Announce `-> CODEBASE-HEALTH workflow (signals: {matched keywords})`, then `Read
 
 ### QA (Cursor chain)
 
-Announce `-> QA workflow (signals: {matched keywords})`, then `Read()` `tools/craftflow-plugin/plugins/craftflow/skills/_shared/route-qa.md` and `tools/craftflow-plugin/plugins/craftflow/skills/_shared/route-advisory.md`. Write `cursor-wf.json` as at any workflow start, with type `QA` and `phase_cursor: qa`. The chain is advisory: it never edits product code and never edits the tests of the code under test.
+Announce `-> QA workflow (signals: {matched keywords})`, then `Read()` `{CF}/skills/_shared/route-qa.md` and `{CF}/skills/_shared/route-advisory.md`. Write `cursor-wf.json` as at any workflow start, with type `QA` and `phase_cursor: qa`. The chain is advisory: it never edits product code and never edits the tests of the code under test.
 
-- One `Task` per agent (`subagent_type: generalPurpose`, foreground), with the agent brief from this skill's Agent File Paths table. Each brief says to `Read()` `tools/craftflow-plugin/plugins/craftflow/skills/qa-strategy/SKILL.md` first, because a `generalPurpose` Task does not load an agent's `skills:` frontmatter.
+- One `Task` per agent (`subagent_type: generalPurpose`, foreground), with the agent brief from this skill's Agent File Paths table. Each brief says to `Read()` `{CF}/skills/qa-strategy/SKILL.md` first, because a `generalPurpose` Task does not load an agent's `skills:` frontmatter.
 - Stamp `phase_cursor` and the phase status in `cursor-wf.json` before each Task, and set the Task Phase to the stamped value. `qa-preflight` is stamped as itself, never left at `qa`.
 - Order: `qa-research` (one Task per source), grants negotiation, `qa-plan`, `qa-plan-review` (`qa-re-plan` and `qa-plan-review-2` only on findings), `qa_test_plan_approval`, `qa-preflight`, `qa-build`, `qa-review` and `qa-hunt`, `qa-execute` by the `qa-executor` agent (`re-qa-execute` after a DEBUG fix). The probe scope skips the review, hunt and plan-review tasks. The stage law is the `qa-*.md` files named by `references/qa-workflow.md`.
 - Every Task carries `Denied reads:` and the `## Grants` block. A returned contract is validated by `### Cursor QA contracts`; a failed contract sets `pending_gate` to `{agent}_failed`.
@@ -39,7 +39,7 @@ These rows are the contract checks the QA chain applies. A Cursor `generalPurpos
 
 ### TRIAGE
 
-Announce `-> TRIAGE workflow (signals: {matched keywords})`, then `Read()` `tools/craftflow-plugin/plugins/craftflow/skills/_shared/route-triage.md` and `tools/craftflow-plugin/plugins/craftflow/skills/_shared/route-advisory.md`. Write `cursor-wf.json` as at any workflow start, with type `TRIAGE` and `phase:triage`. The chain is advisory: it never edits product code and never posts to an issue tracker.
+Announce `-> TRIAGE workflow (signals: {matched keywords})`, then `Read()` `{CF}/skills/_shared/route-triage.md` and `{CF}/skills/_shared/route-advisory.md`. Write `cursor-wf.json` as at any workflow start, with type `TRIAGE` and `phase:triage`. The chain is advisory: it never edits product code and never posts to an issue tracker.
 
 1. Agent: invoke `Task` once (`subagent_type: generalPurpose`, foreground) with the `triage-agent` agent brief (the file in this skill's Agent File Paths table), Task Phase `triage` and the issue reference or text in `## Requirements`. Validate the returned Router Contract by the route file's `### TRIAGE contract validation`; a failure, or a `NEEDS_GRILLING` from the final pass or any pass after it, sets `pending_gate` to `triage_agent_failed`.
 2. Result: `TRIAGED` shows the brief path and the draft comment and is terminal. `NEEDS_INFO` asks the questions in plain text, sets `pending_gate: needs_info` and stops; JUST_GO still pauses. `WONTFIX` shows the reason and the draft comment, asks "yes" or "no" in plain text, sets `pending_gate: wontfix_confirm` and stops. `NEEDS_GRILLING` sets `pending_gate` to `needs_grilling` and runs `craftflow:brainstorming` inline in your own turn (never dispatched), seeded with `NEEDS_INFO_QUESTIONS`; the gate stays until the design is saved in `results.triage.design_file`, and a grill that ends with no design file is terminal with state `ready-for-human`. A second `NEEDS_GRILLING` sets `pending_gate: triage_grill_cap`, runs no third grill, asks for the domain answer in plain text and stops.
@@ -50,10 +50,10 @@ Announce `-> TRIAGE workflow (signals: {matched keywords})`, then `Read()` `tool
 
 ### Advisory handoff (Cursor)
 
-`Read()` `tools/craftflow-plugin/plugins/craftflow/skills/_shared/route-advisory.md` for the matrix, timing and never-re-offer law; this section is only the Cursor binding. A Cursor parent is finalized by `workflow_completed`, so every handoff call passes `--host cursor`:
+`Read()` `{CF}/skills/_shared/route-advisory.md` for the matrix, timing and never-re-offer law; this section is only the Cursor binding. A Cursor parent is finalized by `workflow_completed`, so every handoff call passes `--host cursor`:
 
 ```text
-python3 tools/craftflow-plugin/plugins/craftflow/scripts/craftflow_workflow_handoff.py --host cursor --project . --parent {parent_wf} --target {PLAN|BUILD|DEBUG|QA} --input {path} --input-kind {design|brief} --source-route {ROUTE}
+python3 {CF}/scripts/craftflow_workflow_handoff.py --host cursor --project . --parent {parent_wf} --target {PLAN|BUILD|DEBUG|QA} --input {path} --input-kind {design|brief} --source-route {ROUTE}
 ```
 
 `--task-tools-available` is inherited from the parent artifact; pass it only to override.

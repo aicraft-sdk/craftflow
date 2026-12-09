@@ -95,7 +95,7 @@ SUITES = [
     ("test_craftflow_stop_gate", "slow"), ("test_craftflow_stop_gate_act", "root"),
     ("test_craftflow_suppression_ratchet", ""), ("test_craftflow_subagent_stop_message", ""), ("test_craftflow_transcript_usage", ""),
     ("test_craftflow_untangle_rules", ""), ("test_craftflow_workflow_handoff", ""),
-    ("test_craftflow_workflow_handoff_2", "slow"), ("test_cursor_routing_pointer", ""), ("test_cursor_workflow_close", ""), ("test_gate_check", ""),
+    ("test_craftflow_workflow_handoff_2", "slow"), ("test_cursor_routing_pointer", ""), ("test_cursor_workflow_close", ""), ("test_cursor_host_gaps", ""), ("test_gate_check", ""),
     ("test_learn_scan", ""), ("test_memory_merge", ""),
     ("test_reliability_gates", ""), ("test_route_law_static", ""), ("test_route_replay_ch", "slow"),
     ("test_route_replay_handoff", "slow"), ("test_router_relocation_drills", ""), ("test_router_test_anchors", "slow"),

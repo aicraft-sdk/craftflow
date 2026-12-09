@@ -22,6 +22,9 @@ from craftflow_hooklib import log_event
 # shared event log.
 _MAX_LOGGED_STDERR_CHARS = 2000
 
+# Cursor tool name -> the Claude Code name the guards match on.
+CURSOR_TOOL_ALIASES = {"Shell": "Bash"}
+
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Craftflow Cursor adapter shim")
@@ -99,6 +102,9 @@ def normalize_input(cursor_payload, event_override):
     if "toolName" in cursor_payload:
         normalized["tool_name"] = cursor_payload["toolName"]
     normalized.setdefault("tool_name", "")
+    # Cursor names its shell tool "Shell"; the guards (and the --tool filters in hooks.json)
+    # say "Bash", so without this every Bash guard was a silent no-op on Cursor.
+    normalized["tool_name"] = CURSOR_TOOL_ALIASES.get(normalized["tool_name"], normalized["tool_name"])
 
     # tool_input: remap from Cursor's "toolInput"
     if "toolInput" in cursor_payload:
@@ -167,6 +173,11 @@ def translate_output(result, target_script):
         # Non-JSON stdout: pass through as-is and exit 0
         if result.stdout:
             print(result.stdout, end="")
+        return 0
+
+    # Cursor-native stop output: a followup_message auto-submits one more agent turn.
+    if output.get("followup_message"):
+        print(json.dumps({"followup_message": output["followup_message"]}), end="")
         return 0
 
     hook_out = output.get("hookSpecificOutput", {})

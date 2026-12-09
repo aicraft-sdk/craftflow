@@ -23,6 +23,7 @@ PLUGIN_ROOT = Path(__file__).resolve().parents[1]
 SKILL = "skills/craftflow-router/SKILL.md"
 CURSOR = "skills/cursor-router/SKILL.md"
 REPO_PREFIX = "tools/craftflow-plugin/plugins/craftflow/"
+CF_PREFIX = "{CF}/"  # cursor-router's plugin-root placeholder
 ROUTER_DIRS = ("skills/craftflow-router", "skills/_shared")
 
 
@@ -301,6 +302,8 @@ def _lookup(target: str, corpus: Dict[str, str], loader) -> Optional[str]:
     t = target.replace("\\", "/")
     if t.startswith(REPO_PREFIX):
         t = t[len(REPO_PREFIX):]
+    # cursor-router writes `{CF}/skills/...`; PATH stops at the brace, leaving `/skills/...`
+    t = t.removeprefix(CF_PREFIX).lstrip("/")
     for cand in ("skills/craftflow-router/" + t, "skills/craftflow-router/references/" + t, "skills/_shared/" + t, t,
                  "skills/" + t):
         if cand in corpus:

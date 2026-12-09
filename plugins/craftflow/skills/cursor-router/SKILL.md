@@ -5,8 +5,12 @@ description: "Craftflow router for Cursor agent mode; loaded by the Cursor rule,
 
 # Craftflow Router — Cursor Task-Dispatch Mode
 
+Paths: `{CF}` is the craftflow plugin root. Resolve it once per session to an absolute path:
+`~/.cursor/craftflow` (linked by `install-cursor.sh`), else two folders above this file's real
+path, else `tools/craftflow-plugin/plugins/craftflow` in the ai-craft monorepo.
+
 Mandatory reference read: before routing (§ 1) or dispatching any agent, read
-`tools/craftflow-plugin/plugins/craftflow/skills/_shared/router-protocol.md` once per
+`{CF}/skills/_shared/router-protocol.md` once per
 session if not already read. It holds host-agnostic protocol content this file and
 Claude Code's `craftflow-router/SKILL.md` both draw from (backlog item 8's
 hooks-as-bridge redesign) — see § 10's Hard Rules for the explicit carve-out permitting
@@ -73,23 +77,23 @@ with that project as the current directory.
 ## Agent File Paths
 
 All agent .md files live under:
-`tools/craftflow-plugin/plugins/craftflow/agents/`
+`{CF}/agents/`
 
 | Agent role | File path |
 |-----------|-----------|
-| component-builder | `tools/craftflow-plugin/plugins/craftflow/agents/component-builder.md` |
-| bug-investigator | `tools/craftflow-plugin/plugins/craftflow/agents/bug-investigator.md` |
-| code-reviewer | `tools/craftflow-plugin/plugins/craftflow/agents/code-reviewer.md` |
-| silent-failure-hunter | `tools/craftflow-plugin/plugins/craftflow/agents/silent-failure-hunter.md` |
-| integration-verifier | `tools/craftflow-plugin/plugins/craftflow/agents/integration-verifier.md` |
-| planner | `tools/craftflow-plugin/plugins/craftflow/agents/planner.md` |
-| plan-gap-reviewer | `tools/craftflow-plugin/plugins/craftflow/agents/plan-gap-reviewer.md` |
-| skill-author | `tools/craftflow-plugin/plugins/craftflow/agents/skill-author.md` |
-| architecture-scanner | `tools/craftflow-plugin/plugins/craftflow/agents/architecture-scanner.md` |
-| qa-researcher | `tools/craftflow-plugin/plugins/craftflow/agents/qa-researcher.md` |
-| qa-harness-builder | `tools/craftflow-plugin/plugins/craftflow/agents/qa-harness-builder.md` |
-| qa-executor | `tools/craftflow-plugin/plugins/craftflow/agents/qa-executor.md` |
-| triage-agent | `tools/craftflow-plugin/plugins/craftflow/agents/triage-agent.md` |
+| component-builder | `{CF}/agents/component-builder.md` |
+| bug-investigator | `{CF}/agents/bug-investigator.md` |
+| code-reviewer | `{CF}/agents/code-reviewer.md` |
+| silent-failure-hunter | `{CF}/agents/silent-failure-hunter.md` |
+| integration-verifier | `{CF}/agents/integration-verifier.md` |
+| planner | `{CF}/agents/planner.md` |
+| plan-gap-reviewer | `{CF}/agents/plan-gap-reviewer.md` |
+| skill-author | `{CF}/agents/skill-author.md` |
+| architecture-scanner | `{CF}/agents/architecture-scanner.md` |
+| qa-researcher | `{CF}/agents/qa-researcher.md` |
+| qa-harness-builder | `{CF}/agents/qa-harness-builder.md` |
+| qa-executor | `{CF}/agents/qa-executor.md` |
+| triage-agent | `{CF}/agents/triage-agent.md` |
 
 ## 1. Intent Routing
 
@@ -142,7 +146,7 @@ that row's skill file and follow it exactly, then stop. This path overrides § 2
 this before routing" does not apply: nothing is routed) and the § 10 ALWAYS-write rules:
 Do not create a workflow artifact, do not write `cursor-wf.json`, do not dispatch any `Task`, no
 memory finalization. Each skill is read-only. Only these three skills are exempt. If the row's skill directory under `~/.cursor/skills/` is missing,
-read the workspace copy `tools/craftflow-plugin/plugins/craftflow/skills/<skill>/SKILL.md` instead,
+read the workspace copy `{CF}/skills/<skill>/SKILL.md` instead,
 under the workspace root from `git rev-parse --show-toplevel` (write it as the quoted expression `"$(git rev-parse --show-toplevel || pwd)"`, never unquoted or pasted; a
 Conductor-provisioned workspace carries it with its scripts); only if that is missing too, tell the user
 to re-run `install-cursor.sh` from a local checkout and stop. A message that matches
@@ -150,14 +154,14 @@ a row's "NOT exempt" column, or matches no row clearly, is a normal development 
 
 Route by the shared doc's `## Intent Routing` table and rules (already read above); Cursor-only additions follow.
 
-- `Read()` `tools/craftflow-plugin/plugins/craftflow/skills/_shared/router-protocol.md` § "Intent Routing" if not already read this session.
-- `Read()` `tools/craftflow-plugin/plugins/craftflow/skills/_shared/route-orient.md` when ORIENT is routed.
-- `Read()` `tools/craftflow-plugin/plugins/craftflow/skills/_shared/route-qa.md` when QA is routed.
-- `Read()` `tools/craftflow-plugin/plugins/craftflow/skills/_shared/route-triage.md` when TRIAGE is routed.
-- `Read()` `tools/craftflow-plugin/plugins/craftflow/skills/_shared/route-direct.md` when the DIRECT lane is taken.
-- `Read()` `tools/craftflow-plugin/plugins/craftflow/skills/_shared/route-codebase-health.md` when CODEBASE-HEALTH is routed.
-- `Read()` `tools/craftflow-plugin/plugins/craftflow/skills/_shared/route-advisory.md` at a TRIAGE, CODEBASE-HEALTH or QA pause or terminal state.
-- `Read()` `tools/craftflow-plugin/plugins/craftflow/skills/cursor-router/references/routes.md` when ORIENT, QA, TRIAGE or CODEBASE-HEALTH is routed (the Cursor binding).
+- `Read()` `{CF}/skills/_shared/router-protocol.md` § "Intent Routing" if not already read this session.
+- `Read()` `{CF}/skills/_shared/route-orient.md` when ORIENT is routed.
+- `Read()` `{CF}/skills/_shared/route-qa.md` when QA is routed.
+- `Read()` `{CF}/skills/_shared/route-triage.md` when TRIAGE is routed.
+- `Read()` `{CF}/skills/_shared/route-direct.md` when the DIRECT lane is taken.
+- `Read()` `{CF}/skills/_shared/route-codebase-health.md` when CODEBASE-HEALTH is routed.
+- `Read()` `{CF}/skills/_shared/route-advisory.md` at a TRIAGE, CODEBASE-HEALTH or QA pause or terminal state.
+- `Read()` `{CF}/skills/cursor-router/references/routes.md` when ORIENT, QA, TRIAGE or CODEBASE-HEALTH is routed (the Cursor binding).
 
 Rules:
 - REVIEW is advisory only. Never let REVIEW create implementation tasks.
@@ -227,7 +231,7 @@ Run this before routing. Memory lives at `.craftflow/state/`.
 ```
 
 Required sections per file — shared with Claude Code, canonical table lives in
-`tools/craftflow-plugin/plugins/craftflow/skills/_shared/router-protocol.md` §
+`{CF}/skills/_shared/router-protocol.md` §
 "Memory File Required Sections". `Read()` that file now if you have not already this
 session.
 
@@ -357,9 +361,9 @@ Cursor's `Task`-dispatch model: instead of a `## Worktree` block appended to a
    - If `TOPLEVEL_EXIT == 0`: unchanged single-repo path, `PROJECT_ROOT` is set.
    - If `TOPLEVEL_EXIT != 0`: cwd is a multi-repo workspace root (not itself a git repo but
      containing immediate-child nested git repos). Resolve exactly per
-     `tools/craftflow-plugin/plugins/craftflow/skills/_shared/router-protocol-multirepo.md` §
+     `{CF}/skills/_shared/router-protocol-multirepo.md` §
      "Router protocol: multi-repo workspace root resolution" (the "1a. Multi-repo workspace root
-     resolution" step that `tools/craftflow-plugin/plugins/craftflow/skills/_shared/router-protocol.md` §
+     resolution" step that `{CF}/skills/_shared/router-protocol.md` §
      "Resolve Project Root" points at; `Read()` that file now if you have not already this session): invoke the same
      `craftflow_resolve_workspace_root.py` helper (located via the same
      `installed_plugins.json` lookup) with `--cwd "$(pwd)" --request "<user request>"` (the Claude-only `--request-file` + session-scratchpad flow in router-protocol 1a does not apply on Cursor; `--request` still works here), and:
@@ -438,7 +442,7 @@ mechanics. Do not go looking for more detail elsewhere — in particular, see th
 at the end of this section.
 
 **Step 1 — brainstorming runs INLINE, not dispatched.** Read
-`tools/craftflow-plugin/plugins/craftflow/skills/brainstorming/SKILL.md` directly (this
+`{CF}/skills/brainstorming/SKILL.md` directly (this
 is the same Skill() override as § 9: read the file, follow it inline) and run it in the
 router's own turn. This is a deliberate exception to § 10's "always dispatch via Task"
 rule: brainstorming's own SKILL.md calls `AskUserQuestion` to clarify scope and lock in
@@ -448,7 +452,7 @@ when a design doc is saved (typically `docs/plans/{date}-{slug}-design.md`).
 
 **Step 2 — planner is dispatched via a REAL `Task` call.** The instant brainstorming's
 design doc is saved, stop working inline. Build the § 5 dispatch prompt for
-`planner` (agent file: `tools/craftflow-plugin/plugins/craftflow/agents/planner.md`),
+`planner` (agent file: `{CF}/agents/planner.md`),
 referencing the design doc path in the `## Requirements` field, and invoke `Task` exactly
 as § 5 describes for every other phase. Do not write the plan file yourself in the
 router's own turn — that is `planner`'s job, running in its own isolated subagent
@@ -456,7 +460,7 @@ context.
 
 **Step 3 — plan-gap-reviewer is dispatched via a REAL `Task` call.** Same mechanism:
 build the § 5 dispatch prompt (agent file:
-`tools/craftflow-plugin/plugins/craftflow/agents/plan-gap-reviewer.md`), referencing the
+`{CF}/agents/plan-gap-reviewer.md`), referencing the
 saved plan file path, and invoke `Task`. This phase's entire value is a *fresh, unbiased*
 read of the plan — dispatching it as an isolated subagent with no prior context is not
 optional decoration, it is the anti-anchoring mechanism itself. Running plan-gap-review
@@ -514,7 +518,7 @@ that has no tool restriction.
 
 **Not a pointer to the shared doc's Dispatch Prompt Scaffold — kept fully inline
 deliberately.** Item 8 Phase 4c compared this template against
-`tools/craftflow-plugin/plugins/craftflow/skills/_shared/router-protocol.md` §
+`{CF}/skills/_shared/router-protocol.md` §
 "Dispatch Prompt Scaffold" byte-for-byte and found real content differences, not just a
 host-specific preamble: this template omits `## Domain Context` and `## SKILL_HINTS`
 entirely (see § "Simplified execution model" above) and the `Effort Directive` field
@@ -533,7 +537,7 @@ subagent with a fresh, clean context — you have NOT read any other file in thi
 conversation yet.
 
 ## Step 1: Read your operating brief
-Read `tools/craftflow-plugin/plugins/craftflow/agents/{agent-name}.md` in full and
+Read `{CF}/agents/{agent-name}.md` in full and
 follow it as the complete operating brief for this phase.
 
 ## Step 2: Overrides (apply these before following the file above)
@@ -545,15 +549,15 @@ You are running inside Cursor, not Claude Code. The following tools referenced i
   `### Router Contract (MACHINE-READABLE)` block in your OWN final message is both
   necessary and sufficient. It is your ONLY channel back to the parent router.
 - Wherever the agent file says `Skill(skill="craftflow:X")` — instead, read
-  `tools/craftflow-plugin/plugins/craftflow/skills/X/SKILL.md` and follow its
+  `{CF}/skills/X/SKILL.md` and follow its
   instructions inline first, before continuing with the phase's work.
 - For UI/frontend work (components, token files, layouts, multi-step UI flows), also
-  read `tools/craftflow-plugin/plugins/craftflow/skills/component-registry/SKILL.md`
+  read `{CF}/skills/component-registry/SKILL.md`
   and follow it: search the registry with the `ai-craft-registry` MCP tools
   (`registry_search`/`registry_get`/`registry_list`) before writing new UI. If that
   MCP server is not registered, state it once and continue. When the user wants to
   promote finished work into the registry, read
-  `tools/craftflow-plugin/plugins/craftflow/skills/registry-promote/SKILL.md`.
+  `{CF}/skills/registry-promote/SKILL.md`.
 
 ## Task Context
 - Task ID: {task_id_or_none}
@@ -615,12 +619,12 @@ a `## Previous Agent Findings` section — this is load-bearing, not decoration.
 building the integration-verifier dispatch prompt AND code-reviewer and/or
 silent-failure-hunter ran this round (standard BUILD/DEBUG chain), append this section
 to the template above, in the exact sub-block format given in
-`tools/craftflow-plugin/plugins/craftflow/skills/_shared/verifier-handoff.md` §
+`{CF}/skills/_shared/verifier-handoff.md` §
 "Previous Agent Findings Handoff" (`Read()` that file now if you have not already this
 session).
 
 - **Fast path:** omit the section — same fast-path-omission logic given in
-  `tools/craftflow-plugin/plugins/craftflow/skills/_shared/verifier-handoff.md` §
+  `{CF}/skills/_shared/verifier-handoff.md` §
   "Verifier Findings Handoff".
 - **DEBUG chain:** Silent Failure Hunter is not in the chain — omit its sub-block (or
   state "not in this workflow" per the format above); Code Reviewer's sub-block still
@@ -704,7 +708,7 @@ In v1 Cursor Task-Dispatch Mode, the following Claude Code features are NOT supp
   dispatched phases run without effort steering until this is implemented.
 - `## Domain Context` and `## SKILL_HINTS` sections (deferred to v2, found during item 8
   Phase 4c's byte-comparison against
-  `tools/craftflow-plugin/plugins/craftflow/skills/_shared/router-protocol.md`'s
+  `{CF}/skills/_shared/router-protocol.md`'s
   canonical Dispatch Prompt Scaffold) — the canonical scaffold includes both: `##
   Domain Context` (project glossary/domain files, when present) and `## SKILL_HINTS`
   (the router-detected skill list — see § "Deterministic skill hints," one of this
@@ -743,7 +747,7 @@ This section wires the post-implementation skill-distillation feature's `skill-d
 phase into Cursor's task-dispatch model, replacing the "deferred to v2" status this file
 previously carried. It mirrors Claude Code's `references/build-graph-standard.md` "#### Skill-
 Distill Gate" and the shared doc's
-(`tools/craftflow-plugin/plugins/craftflow/skills/_shared/skill-distill-approval.md`) §
+(`{CF}/skills/_shared/skill-distill-approval.md`) §
 "Skill-Distill Approval Flow" in intent, using this file's own established mechanisms
 instead of `TaskCreate`/`AskUserQuestion`
 (neither exists in Cursor): a real `Task` dispatch (§ 5's dispatch loop) for the
@@ -772,7 +776,7 @@ Finalization.
 
 Run via the Shell tool:
 ```bash
-python3 tools/craftflow-plugin/plugins/craftflow/scripts/craftflow_skill_ledger.py \
+python3 {CF}/scripts/craftflow_skill_ledger.py \
   --query --ledger .craftflow/state/project/skill-candidates.json
 ```
 Parse the returned `candidates` array. A candidate is gate-eligible when BOTH:
@@ -789,7 +793,7 @@ Parse the returned `candidates` array. A candidate is gate-eligible when BOTH:
 
 Build the § 5 dispatch prompt exactly per the standard template, with:
 - `{agent-name}` = `skill-author`
-- Agent file: `tools/craftflow-plugin/plugins/craftflow/agents/skill-author.md` (see this
+- Agent file: `{CF}/agents/skill-author.md` (see this
   file's own Agent File Paths table)
 - Task Phase: `skill-distill`
 - `## Requirements`: `Candidate id: {candidate_id}. Read this candidate from the ledger
@@ -813,7 +817,7 @@ rules (a missing or malformed contract is a BLOCKED case, same as any other phas
   retried the next time this gate fires on a future workflow), and proceed directly to
   § 8 Memory Finalization.
 - `STATUS: COMPLETE` (requires non-empty `PROPOSAL_PATH` and `CANDIDATE_ID`) → `Read()`
-  `tools/craftflow-plugin/plugins/craftflow/skills/_shared/skill-distill-approval.md` now
+  `{CF}/skills/_shared/skill-distill-approval.md` now
   (the four options, the exact promote/reject invocations, the re-ask rule), then continue
   to Step 4. This is the only outcome that pauses the workflow for a human answer.
 
@@ -861,7 +865,7 @@ user (see § 4b's identical reasoning for why brainstorming is not dispatched).
    back to `null` in `cursor-wf.json`:
    - **Approve** → run:
      ```bash
-     python3 tools/craftflow-plugin/plugins/craftflow/scripts/craftflow_skill_promote.py \
+     python3 {CF}/scripts/craftflow_skill_promote.py \
        --approve {candidate_id} --project-root "$(git rev-parse --show-toplevel)" \
        --ledger .craftflow/state/project/skill-candidates.json \
        --proposals-dir .craftflow/state/project/skill-proposals
@@ -876,7 +880,7 @@ user (see § 4b's identical reasoning for why brainstorming is not dispatched).
      direct ad hoc edit outside that flow).
    - **Reject** → do NOT run the promote script. Run:
      ```bash
-     python3 tools/craftflow-plugin/plugins/craftflow/scripts/craftflow_skill_ledger.py \
+     python3 {CF}/scripts/craftflow_skill_ledger.py \
        --reject {candidate_id} --reason "{user-stated or inferred reason}" \
        --ledger .craftflow/state/project/skill-candidates.json
      ```
@@ -939,7 +943,7 @@ silently retry the `Task` call more than once before surfacing BLOCKED to the us
 
 The three read-only-agent heading strings below (`code-reviewer`, `silent-failure-hunter`,
 `integration-verifier`) are byte-identical to the fallback headings in
-`tools/craftflow-plugin/plugins/craftflow/skills/_shared/router-protocol.md` §
+`{CF}/skills/_shared/router-protocol.md` §
 "Agent Verdict Headings" — both routers dispatch the same underlying agent `.md` files,
 which emit this exact text regardless of which router dispatched them. The remaining
 rows' `STATUS=...` field checks have no shared-doc equivalent (the extraction algorithm
@@ -1145,7 +1149,7 @@ When an agent file contains `TaskUpdate(...)` or says:
 ### Skill() override
 When an agent file contains `Skill(skill="craftflow:X")` or says
   "invoke each skill via Skill(skill='{name}')":
-→ **Replace with:** `Read("tools/craftflow-plugin/plugins/craftflow/skills/X/SKILL.md")`
+→ **Replace with:** `Read("{CF}/skills/X/SKILL.md")`
   and follow that skill file's instructions inline immediately before continuing.
 
 ### "Text is insufficient" override
@@ -1184,7 +1188,7 @@ When an agent file contains `TaskList()`, `TaskGet()`, or `Agent(...)` calls:
   instructions to follow literally here — the only real dispatch mechanism in Cursor is
   the `Task` tool per § 5.
   **Explicit carve-out:** this rule does NOT cover
-  `tools/craftflow-plugin/plugins/craftflow/skills/_shared/router-protocol.md`. That file
+  `{CF}/skills/_shared/router-protocol.md`. That file
   is not part of `craftflow-router/`'s own tree, is owned by neither router, and is the
   mandatory read named at the top of this file — it holds host-agnostic protocol prose
   only (no `Task()`/`TaskCreate()` call syntax; see that file's own "Purity boundary"

@@ -14,7 +14,7 @@ from pathlib import Path
 PLUGIN_ROOT = Path(__file__).resolve().parents[2]
 CURSOR = PLUGIN_ROOT / "skills" / "cursor-router" / "SKILL.md"
 ROUTES = PLUGIN_ROOT / "skills" / "cursor-router" / "references" / "routes.md"
-ROOT_PREFIX = "tools/craftflow-plugin/plugins/craftflow/skills/"
+ROOT_PREFIX = "{CF}/skills/"
 ROUTE_FILES = ("route-orient.md", "route-advisory.md", "route-triage.md", "route-codebase-health.md", "route-qa.md")
 # Route gates answered by `### Cursor route gate answers`; each later route phase appends its own (H6, H7, H11).
 ROUTE_GATES = ("architecture_scanner_failed", "triage_agent_failed", "qa_researcher_failed", "qa_harness_builder_failed",
@@ -144,7 +144,7 @@ def main() -> int:
     check("(g) control: an absent gate value is reported missing", "bogus_agent_failed" not in gate_rows, "")
     paths = {r[0]: r[1] for r in table_rows(block(text, "## Agent File Paths")) if len(r) == 2}
     check("(h) the Agent File Paths table has a qa-researcher row pointing at its agent file",
-          paths.get("qa-researcher") == "`tools/craftflow-plugin/plugins/craftflow/agents/qa-researcher.md`", str(paths.get("qa-researcher")))
+          paths.get("qa-researcher") == "`{CF}/agents/qa-researcher.md`", str(paths.get("qa-researcher")))
     qa_rows = {r[0]: r for r in table_rows(block(routes, "### Cursor QA contracts")) if len(r) == 2}
     check("(h) routes.md has a Cursor QA contracts row for qa-researcher naming the validator and the read-by-path rule",
           "--agent qa-researcher" in " ".join(qa_rows.get("qa-researcher", [])) and "skills/qa-strategy/SKILL.md" in " ".join(qa_rows.get("qa-researcher", [])),
@@ -153,7 +153,7 @@ def main() -> int:
     check("(h) the Cursor qa-researcher row states the BLOCKING tie, the partial-coverage rule and the incomplete-surface rule",
           all(n in row for n in ("BLOCKING true", "BLOCKING false", "partial", "GAPS")), row)
     check("(h) the Agent File Paths table has a qa-harness-builder row pointing at its agent file",
-          paths.get("qa-harness-builder") == "`tools/craftflow-plugin/plugins/craftflow/agents/qa-harness-builder.md`", str(paths.get("qa-harness-builder")))
+          paths.get("qa-harness-builder") == "`{CF}/agents/qa-harness-builder.md`", str(paths.get("qa-harness-builder")))
     builder_row = " ".join(qa_rows.get("qa-harness-builder", []))
     check("(h) routes.md has a Cursor QA contracts row for qa-harness-builder naming the validator, both modes and the read-by-path rule",
           "--agent qa-harness-builder" in builder_row and "MODE: preflight" in builder_row and "MODE: harness" in builder_row
@@ -172,14 +172,14 @@ def main() -> int:
     check("(i) the chain stamps phase_cursor and cursor-wf.json before each Task",
           "phase_cursor" in chain and "cursor-wf.json" in chain and "before each" in chain, chain[:400])
     check("(i) the chain names the qa-strategy skill Read by path",
-          "tools/craftflow-plugin/plugins/craftflow/skills/qa-strategy/SKILL.md" in chain, chain[:400])
+          "{CF}/skills/qa-strategy/SKILL.md" in chain, chain[:400])
     check("(i) the chain names qa-execute, re-qa-execute and the DEBUG offer",
           all(n in chain for n in ("qa-execute", "re-qa-execute", "qa-executor", "DEBUG")), chain[:400])
     check("(i) the chain never maps a QA phase to a write agent", "debug-investigate" not in chain and "build-implement" not in chain, "")
     check("(i) control: a chain missing the stamp is detected", not ("phase_cursor" in "### QA (Cursor chain)\nRead route-qa.md"), "")
     executor_row = " ".join(qa_rows.get("qa-executor", []))
     check("(j) the Agent File Paths table has a qa-executor row pointing at its agent file",
-          paths.get("qa-executor") == "`tools/craftflow-plugin/plugins/craftflow/agents/qa-executor.md`", str(paths.get("qa-executor")))
+          paths.get("qa-executor") == "`{CF}/agents/qa-executor.md`", str(paths.get("qa-executor")))
     check("(j) the Cursor qa-executor row names the validator with --project, the report rule and the read-by-path rule",
           "--agent qa-executor" in executor_row and "--project" in executor_row and "report.md" in executor_row
           and "skills/qa-strategy/SKILL.md" in executor_row, executor_row[:300])
