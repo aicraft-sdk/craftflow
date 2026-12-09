@@ -71,8 +71,6 @@ HEADING_DUP_ALLOWLIST: Dict[str, int] = {
     # SKILL.md pointer heading + canonical text in _shared/router-protocol.md: P11 moves them to _shared/*.md files.
     "previous agent findings handoff": 2, "prompt assembly rule": 2, "prompt scaffold for every agent": 2,
     "skill-distill approval flow": 2, "verifier findings handoff": 2,
-    # build-workflow.md and fast-path.md carry the same gate headings: P11 (build split).
-    "learn-distill gate": 2, "skill-distill gate": 2,
 }
 
 

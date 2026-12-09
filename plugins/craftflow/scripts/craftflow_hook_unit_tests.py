@@ -1472,14 +1472,14 @@ def test_router_corpus_has_no_stale_moved_section_pointers() -> None:
     bg_std, bg_fast = corpus[ref + "build-graph-standard.md"], corpus[ref + "build-graph-fast.md"]
     pw_all = pw + "\n\n" + corpus[ref + "plan-bakeoff.md"]
     checks = [
-        need("kernel skill-author note", kernel, r"`skill-author` is deliberately NOT", "build-graph-standard.md"),
+        need("skill-author note (P14: moved to distill-gates.md)", corpus[ref + "distill-gates.md"], r"`skill-author` is deliberately NOT", "distill-gates.md"),
         need("kernel policy table worktree_merge", kernel, r"\| `worktree_merge` \|.*\| worktree\.md \|$", "worktree.md"),
-        need("build-graph-standard Skill-Distill approval", corpus[ref + "build-graph-standard.md"], r"apply the Skill-Distill Approval Flow",
+        need("distill-gates Skill-Distill approval (standard)", corpus[ref + "distill-gates.md"], r"apply the Skill-Distill Approval Flow",
              "_shared/skill-distill-approval.md"),
         gone("build-workflow clean-state check", bw, r"`SKILL\.md`'s `?Worktree Isolation"),
         need("build-graph-standard clean-state check", bg_std, r"no worktree exists", "references/worktree.md"),
         need("build-graph-fast clean-state check", bg_fast, r"no worktree exists", "references/worktree.md"),
-        need("fast-path Skill-Distill approval", fp, r"apply the Skill-Distill Approval Flow", "_shared/skill-distill-approval.md"),
+        need("distill-gates Skill-Distill approval (fast path)", corpus[ref + "distill-gates.md"], r"apply the Skill-Distill Approval Flow", "_shared/skill-distill-approval.md"),
         need("harness-self-checks contract overrides", hsc, r"verdict-extraction rules in\s+`SKILL.md` § 8", "post-agent-validation.md"),
         need("plan-workflow parent creation", pw, r"`SKILL\.md § 6`'s Parent workflow creation", "workflow-start.md"),
         need("plan-workflow and plan-bakeoff task-tool fallback rule", pw_all, r"`SKILL\.md § (6|7)`'s (fallback|existing)", "task-tool-fallback.md"),
@@ -1618,16 +1618,16 @@ def test_router_p11_split_wiring_and_content_pins() -> None:
         ("## Skill-Distill Approval Flow", shared + "skill-distill-approval.md"),
         ("## Previous Agent Findings Handoff", shared + "verifier-handoff.md"),
         ("## Verifier Findings Handoff", shared + "verifier-handoff.md"),
-        ("### BUILD task graph", ref + "build-graph-standard.md"), ("#### Learn-Distill Gate", ref + "build-graph-standard.md"),
-        ("#### Skill-Distill Gate", ref + "build-graph-standard.md"), ("### doc-syncer SKIPPED state", ref + "build-graph-standard.md"),
+        ("### BUILD task graph", ref + "build-graph-standard.md"), ("#### Learn-Distill Gate", ref + "distill-gates.md"),
+        ("#### Skill-Distill Gate", ref + "distill-gates.md"), ("### doc-syncer SKIPPED state", ref + "build-graph-standard.md"),
         ("### BUILD task graph — fast path", ref + "build-graph-fast.md"), ("### Fast Path Escalation", ref + "build-fast-path-escalation.md"),
         ("### PLAN bake-off fan-out", ref + "plan-bakeoff.md"), ("### PLAN judge dispatch", ref + "plan-bakeoff.md"),
         ("### PLAN post-judge validation", ref + "plan-bakeoff.md"), ("## Chain loop step 5b (PLAN)", ref + "plan-bakeoff.md"),
     )
     allowed_extra = {  # headings the kernel and fast-path.md legitimately repeat (pointer heading; the fast-path gate notes)
         "### BUILD task graph": {"skills/craftflow-router/SKILL.md"},
-        "#### Learn-Distill Gate": {ref + "fast-path.md"},
-        "#### Skill-Distill Gate": {ref + "fast-path.md"},
+        "#### Learn-Distill Gate": set(),  # P14 slice 1: the fast-path and standard gates both live in distill-gates.md
+        "#### Skill-Distill Gate": set(),
     }
     for heading, home in homes:
         found = [rel for rel, text in corpus.items() if re.search(r"^" + re.escape(heading) + r"\s*$", text, re.M)]
@@ -1703,9 +1703,9 @@ def test_router_p11_split_wiring_and_content_pins() -> None:
             "**fast-path exception:** When `build_mode == \"fast_path\"`, omit `## Previous Agent Findings` from the verifier prompt entirely",
             "DEBUG skips hunter findings.",
         ),
-        ref + "build-graph-standard.md": (
+        ref + "distill-gates.md": (  # P14 slice 1: the standard gates moved here; the doc-syncer SKIPPED rule stays in build-graph-standard.md
             "`distinct_workflows >= 2` (the same threshold `gate_eligible()` applies internally",
-            "`STATUS: SKIPPED` → passing state — proceed straight to Memory Update, no `AskUserQuestion`.",
+            "`STATUS: SKIPPED` → passing state — proceed straight to Memory Update, no `AskUserQuestion`."), ref + "build-graph-standard.md": (
             "The router must not block Memory Update when the SKIPPED contract is present and `SKIP_REASON` is non-empty.",
         ),
         ref + "build-graph-fast.md": (
@@ -1757,7 +1757,7 @@ def test_router_p11_split_wiring_and_content_pins() -> None:
     # the BUILD:standard start row). verify-dispatch.md, which both read when integration-verifier returns PASS (the moment the gates come due),
     # repeats the two task shapes; the two pointers name it, and the repeated fences must stay byte-identical to the standard graph's.
     vd = corpus[ref + "verify-dispatch.md"]
-    std_graph = corpus[ref + "build-graph-standard.md"]
+    std_graph = corpus[ref + "distill-gates.md"]  # P14 slice 1: the standard gate shapes and branches moved here
     shapes = re.findall(r"```text\n(TaskCreate\(\{\n  subject: \"CRAFTFLOW (?:learn-distiller|skill-author):.*?)```", std_graph, re.S)
     if len(shapes) != 2:
         problems.append(f"build-graph-standard.md must hold exactly the two distill gate TaskCreate fences, found {len(shapes)}")
@@ -1790,14 +1790,14 @@ def test_router_p11_split_wiring_and_content_pins() -> None:
     if len(shapes) == 2:
         expected_blocks = [
             "A `fast_path` BUILD or a DEBUG workflow does not load `build-graph-standard.md`; these are its `#### Learn-Distill Gate` and `#### Skill-Distill Gate` "
-            "task shapes and `chain_tail_task_id` rule. Checks, eligibility and outcomes: `references/fast-path.md`. The Skill-Distill candidate has the highest "
+            "task shapes and `chain_tail_task_id` rule. Checks, eligibility and outcomes: `references/distill-gates.md`. The Skill-Distill candidate has the highest "
             "`distinct_workflows`, ties broken by earliest `first_seen`. `chain_tail_task_id` starts as `verifier_task_id`.",
             "Learn-Distill task (create when `remediation_history` is non-empty):",
             "```text\n" + shapes[0] + "```",
             learn_tail,
             "Skill-Distill task (create when the gate check finds an eligible candidate):",
             "```text\n" + shapes[1] + "```",
-            skill_tail_head + " Handle the `skill-author` outcomes as `references/fast-path.md` (`#### Skill-Distill Gate`) says.",
+            skill_tail_head + " Handle the `skill-author` outcomes as `references/distill-gates.md` (`#### Skill-Distill Gate`) says.",
         ]
         got_blocks, buf, in_fence = [], [], False  # blocks are separated by blank lines outside fences
         for ln in (section.group(1).strip("\n").split("\n") if section else []):
@@ -1855,7 +1855,7 @@ def test_router_p11_split_wiring_and_content_pins() -> None:
         problems.append("build-fast-path-escalation.md must cite SKILL.md's Chain Execution Loop (parallel dispatch and merged findings summary), not build-workflow.md")
     # doubt cycle 2 hunter MED-B / verifier A3: fast-path.md's Skill-Distill Gate is also the DEBUG gate (debug-workflow.md and verify-dispatch.md depend
     # on it), and its merged-findings sentence cites the Chain Execution Loop instead of the retired 'standard BUILD section 5 pattern'
-    fp = re.sub(r"\s+", " ", corpus[ref + "fast-path.md"])
+    fp = re.sub(r"\s+", " ", corpus[ref + "fast-path.md"] + "\n\n" + corpus[ref + "distill-gates.md"].split("\n#### Learn-Distill Gate: standard BUILD")[0])  # P14: fast-path gates moved
     for need in ("`skill-distill` is dispatched at the end of BUILD (standard and fast-path) and DEBUG ONLY when the skill-candidate ledger",
                  "(as in `SKILL.md` Chain Execution Loop step 5)"):
         if need not in fp:
@@ -18404,8 +18404,8 @@ def test_router_documents_skill_distill_approval_flow() -> None:
 
 def test_build_workflow_wires_learn_distill_taskcreate() -> None:
     name = "build-workflow/wires-learn-distill-taskcreate"
-    # P11 retarget (F): the standard BUILD task graph moved to references/build-graph-standard.md.
-    path = PLUGIN_ROOT / "skills" / "craftflow-router" / "references" / "build-graph-standard.md"
+    # P11 retarget (F), then P14 slice 1: the standard BUILD gate TaskCreates moved to references/distill-gates.md.
+    path = PLUGIN_ROOT / "skills" / "craftflow-router" / "references" / "distill-gates.md"
     if not path.exists():
         fail(name, f"build-workflow.md not found at {path}")
         return
@@ -18421,7 +18421,7 @@ def test_build_workflow_wires_learn_distill_taskcreate() -> None:
 
 def test_build_workflow_wires_skill_distill_taskcreate() -> None:
     name = "build-workflow/wires-skill-distill-taskcreate"
-    path = PLUGIN_ROOT / "skills" / "craftflow-router" / "references" / "build-graph-standard.md"  # P11 retarget (F)
+    path = PLUGIN_ROOT / "skills" / "craftflow-router" / "references" / "distill-gates.md"  # P11 retarget (F), P14 slice 1
     if not path.exists():
         fail(name, f"build-workflow.md not found at {path}")
         return
@@ -18433,7 +18433,7 @@ def test_build_workflow_wires_skill_distill_taskcreate() -> None:
         fail(name, "build-workflow.md skill-distill task graph missing gate_eligible gating reference")
         return
     if "memory_task_id" not in content.split("phase:skill-distill")[0][-2000:] and \
-       "addBlockedBy: [skill_distill_task_id]" not in content:
+       "TaskUpdate({ taskId: memory_task_id, addBlockedBy: [chain_tail_task_id] })" not in (path.parent / "build-graph-standard.md").read_text(encoding="utf-8"):
         fail(name, "memory_task_id does not appear repointed to depend on the skill-distill task")
         return
     ok(name)
@@ -18551,7 +18551,7 @@ def test_fast_path_escalated_gate_wiring_reconciled() -> None:
 
 def test_fast_path_documents_skill_distill_gate() -> None:
     name = "fast-path/skill-distill-gate-section-present"
-    path = PLUGIN_ROOT / "skills" / "craftflow-router" / "references" / "fast-path.md"
+    path = PLUGIN_ROOT / "skills" / "craftflow-router" / "references" / "distill-gates.md"  # P14 slice 1: the fast-path gates moved here
     if not path.exists():
         fail(name, f"fast-path.md not found at {path}")
         return
