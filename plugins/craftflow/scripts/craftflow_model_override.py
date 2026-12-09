@@ -42,6 +42,10 @@ SETTING_KEYS = ("model", "effort")
 TOP_KEYS = ("roles", "agents")
 CONFIG_MAX_BYTES = 65536
 
+# Fail-open surface of main(): anything these can name means exit 0 with no stdout (never block a dispatch).
+FAIL_OPEN_ERRORS = (OSError, ValueError, TypeError, LookupError, AttributeError, ArithmeticError,
+                    RuntimeError, RecursionError)
+
 USER_CONFIG_ENV = "CRAFTFLOW_MODELS_USER_CONFIG"
 USER_CONFIG_SEGMENTS = (".claude", "craftflow", "models.json")
 PROJECT_CONFIG_SEGMENTS = (".craftflow", "models.json")
@@ -73,21 +77,18 @@ ROLE_OF_AGENT = {
 
 def user_config_path(environ):
     """Path of the user-level models.json, or None when HOME is unresolved. No I/O."""
-    try:
-        forced = environ.get(USER_CONFIG_ENV)
-        if isinstance(forced, str) and forced.strip():
-            return Path(os.path.expanduser(forced))
-        home = next((v for v in (environ.get("HOME"), environ.get("USERPROFILE"))
-                     if isinstance(v, str) and v.strip()), None)
-        if home is None:
-            try:
-                home = str(Path.home())
-            except Exception:  # noqa: BLE001 - fail-open: unresolved home
-                return None
-        if isinstance(home, str) and os.path.isabs(home):
-            return Path(os.path.join(home, *USER_CONFIG_SEGMENTS))
-    except Exception:  # noqa: BLE001 - totality
-        pass
+    forced = environ.get(USER_CONFIG_ENV)
+    if isinstance(forced, str) and forced.strip():
+        return Path(os.path.expanduser(forced))
+    home = next((v for v in (environ.get("HOME"), environ.get("USERPROFILE"))
+                 if isinstance(v, str) and v.strip()), None)
+    if home is None:
+        try:
+            home = str(Path.home())
+        except (RuntimeError, KeyError, OSError):  # unresolved home: no user config
+            return None
+    if os.path.isabs(home):
+        return Path(os.path.join(home, *USER_CONFIG_SEGMENTS))
     return None
 
 
@@ -260,10 +261,10 @@ def main():
         for w in warnings:
             print(f"CRAFTFLOW model override warning: {w}", file=sys.stderr)
         json_print(out)
-    except Exception as exc:  # noqa: BLE001 - fail-open: never block a dispatch
+    except FAIL_OPEN_ERRORS as exc:  # fail-open: never block a dispatch
         try:
             print(f"craftflow_model_override: skipped ({type(exc).__name__})", file=sys.stderr)
-        except Exception:  # noqa: BLE001 - stderr itself unusable
+        except OSError:  # stderr itself unusable
             pass
         return 0
     return 0
