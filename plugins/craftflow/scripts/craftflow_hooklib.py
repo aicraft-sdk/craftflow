@@ -1315,9 +1315,10 @@ _SESSION_UUID_RE = re.compile(
 )
 
 
-def session_scratchpad_dir(session_id, project_root: Path, tmp_base: Path = Path("/tmp")):
+def session_scratchpad_dir(session_id, project_root: Path, tmp_base: "Path | None" = None, windows=None):
     """Exact per-session scratchpad directory Claude Code creates at
-    `<tmp>/claude-<uid>/<slug>/<session_id>/scratchpad`, or None (fail
+    `<tmp>/claude-<uid>/<slug>/<session_id>/scratchpad` (Windows: `%TEMP%\\claude\\<slug>\\...`,
+    no uid, `:` and `\\` also become '-'; 2026-12-09 bench: Write denied there), or None (fail
     CLOSED: the Edit/Write grant is silently absent) when any check is unmet.
 
     Derived ONLY from the payload `session_id` (must be UUID-shaped), the
@@ -1335,11 +1336,15 @@ def session_scratchpad_dir(session_id, project_root: Path, tmp_base: Path = Path
     try:
         if not isinstance(session_id, str) or _SESSION_UUID_RE.fullmatch(session_id) is None:
             return None
-        uid = os.getuid()
-        base = Path(tmp_base).resolve() / f"claude-{uid}"
-        if base.is_symlink() or not base.is_dir() or base.stat().st_uid != uid:
+        windows = os.name == "nt" if windows is None else windows
+        if tmp_base is None:
+            import tempfile
+            tmp_base = Path(tempfile.gettempdir()) if windows else Path("/tmp")
+        uid = None if windows else os.getuid()
+        base = Path(tmp_base).resolve() / ("claude" if windows else f"claude-{uid}")
+        if base.is_symlink() or not base.is_dir() or (uid is not None and base.stat().st_uid != uid):
             return None
-        slug = "".join("-" if c in "/." else c for c in str(project_root))
+        slug = "".join("-" if c in ("/.:\\" if windows else "/.") else c for c in str(project_root))
         cand = base / slug / session_id / "scratchpad"
         if cand.exists() and cand.resolve() != cand:
             return None

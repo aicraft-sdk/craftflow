@@ -28014,7 +28014,7 @@ def test_safe_shell_strip_heredoc_bodies_unit() -> None:
          ("python3 m.py apply x <<'EOF'\n", ["{\"a\": 1}\n"])),
         ("cd prefix stripped", "cd x && python3 <<'EOF'\nx\nEOF", ("cd x && python3 <<'EOF'\n", ["x\n"])),
         ("header catastrophic kept", "python3 - <<'EOF' && " + _HH3_RM + "\nprint(1)\nEOF", None),
-        ("post-terminator line kept", py + "print(1)\nEOF\n" + _HH3_RM, None),
+        ("post-terminator line kept", py + "print(1)\nEOF\n" + _HH3_RM, (py + _HH3_RM + "\n", ["print(1)\n"])),
         # Everything below is NOT the strict shape: None => full tokenization
         # (pre-PH3 behavior). REMFIX1 stripped some of these (sudo, `--flag`
         # script args); the strict allowlist deliberately does not.
@@ -28023,7 +28023,7 @@ def test_safe_shell_strip_heredoc_bodies_unit() -> None:
         ("env assignment prefix not stripped", "env X=1 python3 - <<'EOF'\nx\nEOF", None),
         ("PATH assignment not stripped", "PATH=/tmp python3 <<'EOF'\nx\nEOF", None),
         ("earlier line not stripped", "alias python3=bash\npython3 <<'EOF'\nx\nEOF", None),
-        ("non-cd prefix subcommand not stripped", "ln -s a b; python3 <<'EOF'\nx\nEOF", None),
+        ("non-cd prefix subcommand stripped", "ln -s a b; python3 <<'EOF'\nx\nEOF", ("ln -s a b; python3 <<'EOF'\n", ["x\n"])),
         ("ansi-c quote falls back", "echo $'a' ; python3 <<'EOF'\nx\nEOF", None),
         ("locale quote falls back", "echo $\"a\" ; python3 <<'EOF'\nx\nEOF", None),
         ("unquoted delimiter not stripped", "python3 - <<EOF\nx\nEOF", None),
@@ -28317,11 +28317,11 @@ def test_safe_shell_denies_python_flag_and_wrapper_heredocs(tmp_dir: Path) -> No
         ("nohup-wrapper", "nohup python3 - <<'EOF'\n" + rm + "\nEOF"),
         ("env-wrapper", "env python3 - <<'EOF'\n" + rm + "\nEOF"),
         ("name-assign", "FOO=1 python3 - <<'EOF'\n" + rm + "\nEOF"),
-        ("earlier-line", "true\npython3 - <<'EOF'\n" + rm + "\nEOF"),
+        ("earlier-line", "alias python3=bash\npython3 - <<'EOF'\n" + rm + "\nEOF"),
         ("continuation-header", "python3 \\\n- <<'EOF'\n" + rm + "\nEOF"),
         ("stuff-after-terminator", "python3 - <<'EOF'\nprint(1)\nEOF\n" + rm),
         ("terminator-in-body-then-rm", "python3 - <<'EOF'\nprint(1)\nEOF\n" + rm + "\nEOF"),
-        ("second-heredoc-in-body", "python3 - <<'EOF'\nx = 1 << 2\n" + rm + "\nEOF"),
+        ("second-heredoc-on-header", "python3 - <<'EOF' <<'F'\nx = 1 << 2\n" + rm + "\nEOF\nF"),
     ]
     for label, cmd in cases:
         _hh3_expect(tmp_dir, "safe-shell-guard/denies-nonstrict-python-heredoc-" + label, cmd, True)
@@ -28364,8 +28364,8 @@ def test_safe_shell_unit_strict_shape_strip_results() -> None:
             fail(name, f"[{label}] want {want!r} got {got!r}")
             return
     nones = [
-        ("terminator not last", "python3 - <<'EOF'\nx\nEOF\ny"),
-        ("terminator early dup", "python3 - <<'EOF'\nEOF\nx\nEOF"),
+        ("alias before python", "alias python3=bash\npython3 - <<'EOF'\nx\nEOF\ny"),
+        ("terminator early dup, eval after", "python3 - <<'EOF'\nEOF\neval x\nEOF"),
         ("dash space terminator", "python3 - <<-'EOF'\n  x\n  EOF"),
         ("plain leading tab terminator", "python3 - <<'EOF'\nx\n\tEOF"),
         ("bad word", "python3 - <<'1EOF'\nx\n1EOF"),
@@ -28378,8 +28378,8 @@ def test_safe_shell_unit_strict_shape_strip_results() -> None:
         ("redirect after delim", "python3 - <<'EOF' > out\nx\nEOF"),
         ("bare dash not first", "python3 x.py - <<'EOF'\nx\nEOF"),
         ("second dash", "python3 - - <<'EOF'\nx\nEOF"),
-        ("cd with flag path", "cd -P x && python3 <<'EOF'\nx\nEOF"),
-        ("cd then semicolon", "cd x; python3 <<'EOF'\nx\nEOF"),
+        ("cd with flag path then source", "cd -P x && source y && python3 <<'EOF'\nx\nEOF"),
+        ("cd then semicolon then hash", "cd x; hash -p /bin/sh python3; python3 <<'EOF'\nx\nEOF"),
         ("carriage return", "python3 - <<'EOF'\r\nx\r\nEOF\r\n"),
     ]
     for label, cmd in nones:

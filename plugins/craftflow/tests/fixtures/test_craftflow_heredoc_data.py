@@ -41,6 +41,21 @@ BENCH_WRITES = [
     "W=wf-1 && cat > notes/$W.md <<-\"EOF\"\n\t# Notes (it's)\n\tEOF\necho done",
 ]
 
+# 2026-12-09 hard-task transcripts (t7/t8): a quoted cd path, trailing commands with quoted
+# arguments, and `python - <<'EOF'` edit scripts followed by more commands.
+CD = 'cd "C:/Project/work/t7-rate-limiter-craftflow-1" && '
+BENCH_WRITES += [
+    CD + "git add src test && git commit -q -F - <<'EOF'\nfix: allowed limit+1 (" + BT + "<=" + BT + ")\n"
+    "- header " + BT + "X-API-Key" + BT + " can't escape\nEOF\ngit log --oneline | head -2; git status --short",
+    CD + "cat >> test/limiter.test.js <<'EOF'\ntest('exactly " + BT + "limit" + BT + "', () => {});\nEOF\n"
+    'npm test 2>&1 | tail -15; git stash -q -- src && npm test 2>&1 | grep -E "^# (pass|fail)"; git stash pop -q',
+    CD + "python - <<'EOF'\np='src/limiter.js'; s=open(p).read()\ns=s.replace(\"<= this.limit\", \"< this.limit\")\n"
+    "open(p,'w').write(s)\nEOF\ngit diff",
+    "python3 - <<'EOF'\nnew=\'\'\'def f():\n    \"\"\"Doc " + BT + "x" + BT + ".\"\"\"\n\'\'\'\nEOF\npython3 -m pytest -q 2>&1 | tail -5",
+    CD + "cat > shop/promotions.py <<'EOF'\n\"\"\"Order promotions (" + BT + "PercentOff" + BT + ").\"\"\"\nEOF\n"
+    "python - <<'EOF'\nimport re\np=\"shop/cart.py\"\nEOF\npython -m pytest -q 2>&1 | tail -15",
+]
+
 # Shapes that must NOT be stripped (bash may run a body line, or we cannot tell).
 NOT_STRIPPED = [
     ("unquoted delimiter", "cat > f <<EOF\n$(" + RM + ")\nEOF"),
@@ -81,6 +96,14 @@ NOT_STRIPPED = [
     ("process substitution", "cat > >(sh) <<'EOF'\n" + RM + "\nEOF"),
     ("glob in line", "ls *\ncat <<'EOF'\nx\nEOF"),
     ("no operator before consumer", "echo cat <<'EOF'\nx\nEOF"),
+    ("ansi-c quote", "echo $'a' && cat <<'EOF'\nx\nEOF"),
+    ("locale quote", 'echo $"a" && cat <<\'EOF\'\nx\nEOF'),
+    ("quoted command name", '"eval" x\ncat <<\'EOF\'\n' + RM + "\nEOF"),
+    ("quoted alias", "'alias' cat=bash; cat <<'EOF'\n" + RM + "\nEOF"),
+    ("dollar in double quote", 'cd "$(echo /)" && cat <<\'EOF\'\nx\nEOF'),
+    ("backtick in double quote", 'cd "' + BT + 'x' + BT + '" && cat <<\'EOF\'\nx\nEOF'),
+    ("unbalanced quote", 'echo "a && cat <<\'EOF\'\nx\nEOF'),
+    ("python with flag", "python3 -c x <<'EOF'\nx\nEOF"),
 ]
 
 _passes = 0
@@ -122,8 +145,8 @@ def test_strip_result_shape() -> None:
         fail("shape", "want " + repr(want) + " got " + repr(got))
     if hd.strip_data_sink_heredocs("echo hi") != ("echo hi", []):
         fail("shape", "no-heredoc command must pass through")
-    if hd.strip_data_sink_heredocs("python3 - <<'EOF'\nx\nEOF") is not None:
-        fail("shape", "python heredocs belong to the guard's own strict rule")
+    if hd.strip_data_sink_heredocs("python3 - <<'EOF'\nx\nEOF\necho hi") != ("python3 - <<'EOF'\necho hi\n", ["x\n"]):
+        fail("shape", "a python heredoc followed by commands must be stripped")
     ok("shape")
 
 
