@@ -20,7 +20,8 @@ scans them for shell-outs (os.system, subprocess, ...), as its own strict rule
 does, but this rule also accepts commands after the terminator (2026-12-09
 benchmark: edit scripts followed by `git diff` or a test run were denied).
 
-Fail closed on anything else. Every line outside the bodies must:
+Fail closed on anything else. Text after the last body is kept and scanned by
+the guard as usual (bash has read every body by then). Every line before it must:
   - use only `[A-Za-z0-9_./:@%+,=-]`, spaces/tabs, `&|;>`, `$NAME` or
     `${NAME}`, and one-line quoted words bash does not expand (`'...'` with
     no `\`, `"..."` with no `$`, backtick, `\` or `!`; never `$'...'`, never
@@ -103,6 +104,11 @@ def strip_data_sink_heredocs(command: str) -> tuple | None:
         line = lines[i]
         if "<<" not in line:
             if not _safe_text(line):
+                # The tail after the last body: bash has read every body before it reads this
+                # text, so it cannot turn a body into shell. Keep it; the guard scans it as usual.
+                if bodies and not any("<<" in rest for rest in lines[i:]):
+                    kept.extend(lines[i:])
+                    break
                 return None
             kept.append(line)
             i += 1
