@@ -124,7 +124,7 @@ A per-dispatch `model` parameter overrides the pin. Cursor cannot select custom 
 
 **Gates the router enforces:** plan trust, phase exit, failure stop and memory sync. Remediation is capped at three cycles before a human checkpoint, and a verifier PASS needs scenario totals that reconcile with the evidence. Agents run the repository's own test, build, lint and typecheck commands (`craftflow_repo_commands.py`) and report a check as `SKIPPED` when the repository defines none, instead of guessing a tool. Before a commit, `craftflow_staged_files_check.py` refuses newly added junk such as dependency trees and tool caches, and flags staged files the plan did not name.
 
-**Hooks (34 bindings across 12 lifecycle events in Claude Code; Cursor gets a mapped subset, see [How Craftflow works](docs/how-it-works.md#claude-code-and-cursor)):**
+**Hooks (35 bindings across 12 lifecycle events in Claude Code; Cursor gets a mapped subset, see [How Craftflow works](docs/how-it-works.md#claude-code-and-cursor)):**
 
 | Hook family | What it does |
 |---|---|

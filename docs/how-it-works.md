@@ -222,7 +222,7 @@ hooks exist.
 | Agent dispatch | `Agent(agentType="craftflow:<agent>")`, each with its pinned model | `Task(subagent_type: generalPurpose)` with the agent's role in the prompt; every agent uses the session model |
 | Parallel review | Reviewers and hunter in parallel | Reviewers and hunter in parallel (two `Task` calls in one message) |
 | Task tracking | Native `TaskCreate` / `TaskUpdate` | Self-managed in `.craftflow/state/cursor-wf.json` |
-| Hooks | 34 bindings on 12 events, from the plugin | A subset mapped by `install-cursor.sh` into each project's `.cursor/hooks.json` (22 entries on 7 Cursor events): session resume and self-check, write guards, QA guard, shell guards, artifact audit, repeat guard, SubagentStop audit with the task check, PreCompact and Stop. Not mapped: the TRIAGE guard, skill-shell guard, stop gate, routing hints, context nudge, role profiles, PostCompact (the rule resumes the workflow instead), StopFailure |
+| Hooks | 35 bindings on 12 events, from the plugin | A subset mapped by `install-cursor.sh` into each project's `.cursor/hooks.json` (22 entries on 7 Cursor events): session resume and self-check, write guards, QA guard, shell guards, artifact audit, repeat guard, SubagentStop audit with the task check, PreCompact and Stop. Not mapped: the TRIAGE guard, skill-shell guard, stop gate, routing hints, context nudge, role profiles, PostCompact (the rule resumes the workflow instead), StopFailure |
 | Phases not run | | doubt-verify, doc sync and learn-distill are deferred |
 | Install | `claude plugin install craftflow@craftflow` | `install-cursor.sh` from a checkout (also links the `retro`, `status` and `failure-digest` skills) |
 
