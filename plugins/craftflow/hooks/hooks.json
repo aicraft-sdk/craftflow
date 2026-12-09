@@ -102,6 +102,20 @@
         ]
       }
     ],
+    "PreSkillShellCommand": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/craftflow_skill_shell_guard.py\"",
+            "timeout": 10,
+            "onFailure": "block",
+            "statusMessage": "CRAFTFLOW skill-shell guard (commands a skill runs while loading)"
+          }
+        ]
+      }
+    ],
     "SessionStart": [
       {
         "matcher": "startup",

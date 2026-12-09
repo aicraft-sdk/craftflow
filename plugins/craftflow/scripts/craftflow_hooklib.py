@@ -38,6 +38,7 @@ HookEventName = Literal[
     "Stop",
     "StopFailure",
     "InstructionsLoaded",
+    "PreSkillShellCommand",
 ]
 
 
