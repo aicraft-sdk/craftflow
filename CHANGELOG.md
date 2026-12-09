@@ -8,6 +8,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.55.1] - 2026-12-09
+
+### Fixes
+
+- keep the Conductor workspace-copy path; import the stop hook without a suppression
+- Cursor host gaps from the second Cursor Cloud Agent report
+
+### Tests
+
+- hook unit test expects the {CF} skill-author path
+- classify test_cursor_host_gaps::test_paths in the router test anchors
+
 ## [1.55.0] - 2026-12-09
 
 ### Features
