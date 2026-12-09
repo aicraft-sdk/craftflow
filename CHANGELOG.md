@@ -8,6 +8,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.52.1] - 2026-12-09
+
+### Fixes
+
+- Cursor rule names the router file once, so repo-conductor can rewrite it
+- Cursor workflows close after a verifier retry, a denied memory write or a compact
+
+### Tests
+
+- classify the new Cursor workflow-close tests in the router test anchors
+
 ## [1.52.0] - 2026-12-08
 
 ### Features
