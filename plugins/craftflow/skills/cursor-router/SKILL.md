@@ -971,7 +971,9 @@ unchanged, since these are operationally load-bearing pass/fail checks, not docu
 2. Write failure details to cursor-wf.json:
    `status["{phase}"] = "failed"`, `pending_gate = "phase_{phase}_failed"`
 3. Ask the user: "Phase {phase} failed. Options: (a) retry this phase, (b) skip and continue, (c) stop workflow"
-4. Do NOT auto-remediate without user direction in v1
+4. Do NOT auto-remediate without user direction in v1, except: under `AUTO_PROCEED: true` answer
+   (a) yourself once per phase (never (b)) and log `auto_retry: {phase}` in `## Decisions`. If it
+   fails again, take (c) without asking: end BLOCKED and open no PR.
 
 ### Non-matching reply (pending_gate answers)
 
@@ -998,7 +1000,7 @@ the router would re-ask the same question on every subsequent turn forever.
   § 6 Post-Agent Validation: pass → `status["{phase}"] = "completed"`, `cursor = cursor +
   1`, resume the § 5 execution loop from the next phase; fail again → repeat this entire
   "When a phase fails" procedure from Step 1 (re-emit BLOCKED, re-set `pending_gate`,
-  re-ask Step 3 — there is no retry-attempt cap in v1, the user is asked again each time).
+  re-ask Step 3; outside Step 4's `AUTO_PROCEED` rule there is no retry cap).
   **Retry of a failed `integration-verifier` in BUILD/DEBUG** whose failure is in the change itself
   (build, type or test error): re-running the verifier alone cannot fix it, so restart the chain
   instead. Set every chain phase back to `"pending"`, `cursor = 0`, put the verifier's failure
@@ -1015,12 +1017,9 @@ the router would re-ask the same question on every subsequent turn forever.
     `silent-failure-hunter`:** `integration-verifier`'s "Previous Agent Findings
     handoff" (§ 5) still applies, but the skipped agent's sub-block must read
     `**Verdict:** Skipped (user chose skip after failure)` / `**Critical Issues:**
-    Skipped — phase not run` instead of a real verdict or "None". This is NOT the same
-    case as the fast-path omission (no reviewer/hunter scheduled this round) — silently
-    omitting the section here would read as "no findings" when the truth is "never
-    checked." Always include the section, with an explicit `Skipped` marker, whenever a
-    scheduled reviewer/hunter phase was skipped this round, so `integration-verifier`
-    and the user can see the coverage gap instead of a false-confidence "clean" read.
+    Skipped — phase not run` instead of a real verdict or "None". Unlike the fast-path
+    omission (no reviewer/hunter scheduled), a missing section would read as "no findings"
+    when the truth is "never checked", so always include it with the `Skipped` marker.
 
 - **(c) Stop** → clear `pending_gate` to `null`. Halt the remaining phase chain
   entirely: do not dispatch any further phases and do not advance `cursor` past the
