@@ -102,6 +102,9 @@ Excluded tests. `tests/fixtures/router_test_enumerate.py` flags a test when its 
 - Not listed: hook::test_split_skill_cores_stay_within_budget_and_references_resolve — byte budgets of the verification, code-generation and TDD skill cores, not the router.
 - Not listed: fx::test_craftflow_conductor_inspection.py::test_text — reads `cursor-router/SKILL.md` or the router-exempt inspection skills, which no phase moves.
 - Not listed: fx::test_craftflow_conductor_inspection.py::test_oneliner — reads `cursor-router/SKILL.md` or the router-exempt inspection skills, which no phase moves.
+- Not listed: fx::test_cursor_workflow_close.py::test_section8 — reads `cursor-router/SKILL.md` § 8, which no phase moves.
+- Not listed: fx::test_cursor_workflow_close.py::test_retry — reads `cursor-router/SKILL.md` § 6, which no phase moves.
+- Not listed: fx::test_cursor_workflow_close.py::test_compact — reads `cursor-router/SKILL.md` § 3 and the Cursor `.mdc` rule, which no phase moves.
 - Not listed: fx::test_craftflow_conductor_inspection.py::test_nested_cwd — reads `cursor-router/SKILL.md` or the router-exempt inspection skills, which no phase moves.
 - Not listed: fx::test_craftflow_conductor_inspection.py::test_quoted_expression_safe_in_hostile_path — reads `cursor-router/SKILL.md` or the router-exempt inspection skills, which no phase moves.
 - Not listed: fx::test_craftflow_conductor_inspection.py::test_router — reads `cursor-router/SKILL.md` or the router-exempt inspection skills, which no phase moves.
