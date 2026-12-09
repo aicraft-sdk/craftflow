@@ -298,7 +298,7 @@ There is no real task-tracking system in Cursor (no `TaskCreate`/`TaskUpdate`/`T
 |---|---|---|
 | Agent models | each agent's pinned `model:` | the session model for every agent |
 | Task tracking | native Task tools | `.craftflow/state/cursor-wf.json` |
-| Hooks | 34 bindings on 12 events from `hooks/hooks.json` | 22 entries on 7 Cursor events, written per project into `.cursor/hooks.json` by `install-cursor.sh` from the root `hooks.json` |
+| Hooks | 34 bindings on 12 events from `hooks/hooks.json` | 26 entries on 7 Cursor events (Cursor's Shell tool is mapped to Bash so the Bash guards fire), written per project into `.cursor/hooks.json` by `install-cursor.sh` from the root `hooks.json` |
 | Not on Cursor | | TRIAGE scope guard, skill-shell guard (Cursor has no skill-injected commands), stop gate, Jev hints and risk gate, context nudge, role-profile injection (Cursor gets generated `.cursor/rules/profile-*.mdc` instead), PostCompact (the always-on rule's "Active Workflow" section resumes instead), StopFailure, statusline; the doubt-verify, doc-sync and learn-distill phases are deferred |
 | Unattended failure | up to 3 remediation cycles, then stop BLOCKED on a non-interactive host | retry once under `AUTO_PROCEED`, then stop BLOCKED |
 

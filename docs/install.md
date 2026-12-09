@@ -152,7 +152,8 @@ bash ~/craftflow/plugins/craftflow/install-cursor.sh
 flowchart LR
     S[install-cursor.sh<br/>run inside a project] --> R["~/.cursor/rules/core/<br/>craftflow-router.mdc<br/>craftflow-state.mdc"]
     S --> K["~/.cursor/skills/<br/>cursor-router, retro,<br/>status, failure-digest<br/>(links into the clone)"]
-    S --> H["project/.cursor/hooks.json<br/>22 entries on 7 events,<br/>absolute paths into the clone"]
+    S --> CF["~/.cursor/craftflow<br/>link to the plugin root<br/>(agent briefs, scripts)"]
+    S --> H["project/.cursor/hooks.json<br/>26 entries on 7 events,<br/>absolute paths into the clone"]
     S -. opt-in .-> P["project/.cursor/cli.json<br/>safe-command allowlist"]
 ```
 
@@ -160,6 +161,7 @@ flowchart LR
 |---|---|---|
 | `craftflow-router.mdc`, `craftflow-state.mdc` in `~/.cursor/rules/core/` | Machine | The router rule has `alwaysApply: true`. It tells the agent to read `~/.cursor/skills/cursor-router/SKILL.md`, and to resume any open workflow before acting, also after a context summary |
 | Links in `~/.cursor/skills/` | Machine | `cursor-router` is the router; `retro`, `status` and `failure-digest` are the inspection skills. They are links, so a `git pull` in the clone updates them |
+| `~/.cursor/craftflow` link | Machine | Points at the plugin root. The Cursor router names agent briefs, shared skills and scripts as `{CF}/...` and resolves `{CF}` through this link first. If a real folder already sits there, it is left alone and `{CF}` falls back to the skill's real path |
 | `.cursor/hooks.json` | This project | Merged into any existing file. Paths are absolute, so if the clone moves, delete this file and run the script again |
 | `.cursor/cli.json` | This project, opt-in | Pre-allows read-only commands (`grep`, `git status`, `git diff`, ...). Set `CRAFTFLOW_CURSOR_PERMISSIONS=1` or answer `y`. Destructive commands still prompt |
 
@@ -184,7 +186,7 @@ the router skill file and print a route line. Saying "craftflow status" prints t
 **Update.** `git pull` in the clone updates the skills and hook scripts at once (they are links and absolute paths).
 Run `install-cursor.sh` again to refresh the rules.
 
-**Remove.** Delete the two `.mdc` files, the four links in `~/.cursor/skills/`, and the Craftflow entries in each
+**Remove.** Delete the two `.mdc` files, the four links in `~/.cursor/skills/`, the `~/.cursor/craftflow` link, and the Craftflow entries in each
 project's `.cursor/hooks.json`.
 
 ## Cursor Cloud Agent and other overlays
@@ -198,7 +200,9 @@ Craftflow needs must come from the repository or the environment's setup step:
    and commit them.
 2. **Router path.** The router rule names the skill file once, as `~/.cursor/skills/cursor-router/SKILL.md`. Rewrite
    that one path to where the skill lives in the cloud machine: a vendored copy of the plugin in the repository, or a
-   clone your setup step makes. Because the path appears once, an overlay tool can rewrite it automatically.
+   clone your setup step makes. Because the path appears once, an overlay tool can rewrite it automatically. The
+   router then names its other files as `{CF}/...`: provide `~/.cursor/craftflow` as a link to the plugin root (the
+   installer makes it), or `{CF}` falls back to the router skill's real path.
 3. **Hooks.** Either run `install-cursor.sh` in the environment's setup step, from a clone made there, or commit a
    `.cursor/hooks.json` whose script paths exist in the cloud machine. A path that does not exist makes every hook fail.
 4. **Python.** `python3` must be on the image's `PATH`.
@@ -210,6 +214,8 @@ What changes when nobody is watching:
   person still stop.
 - A failed phase is retried once, never skipped. A second failure stops the workflow as BLOCKED, finalizes memory and
   opens no pull request.
+- If the agent ends a turn while an `AUTO_PROCEED` workflow is still open, a Cursor stop hook sends one follow-up
+  message per turn so it resumes instead of stopping halfway.
 - If the overlay denies writes to the memory files, the router notes it once and still closes the workflow.
 - Cursor has no post-compaction hook. After a context summary, the router rule's "Active Workflow" section makes the
   agent re-read `cursor-wf.json` and resume.
@@ -256,10 +262,10 @@ where the host runs Craftflow's hooks.
 | Capability | Claude Code | Cursor (local) | Cursor Cloud Agent / overlay | Host with no hooks |
 |---|---|---|---|---|
 | All 8 routes and the DIRECT lane | Yes | Yes | Yes | Router text only |
-| Agent dispatch | Real subagents, each with its pinned model | `Task` calls with the role in the prompt; every agent uses the session model | Same as Cursor | Inline only |
+| Agent dispatch | Real subagents, each with its pinned model and effort | `Task` calls with the role in the prompt; every agent uses the session model | Same as Cursor | Inline only |
 | Doubt-verify, doc-sync and learn-distill phases | Yes | Deferred: not run | Deferred: not run | No |
 | Task tracking | Native task tools | `.craftflow/state/cursor-wf.json` | Same as Cursor | Artifact phase status |
-| Hooks | 34 entries on 12 events | 22 entries on 7 events | Only what the repo or setup step provides | None |
+| Hooks | 34 entries on 12 events | 26 entries on 7 events (Cursor's Shell tool is mapped to Bash, so the Bash guards fire) | Only what the repo or setup step provides | None |
 | Write confinement, memory protection, shell guards, QA guard | Yes | Yes | If hooks are installed | No |
 | Skill-shell guard (commands a skill embeds) | Yes, Claude Code 2.1.332+ | Not needed: Cursor has no skill-injected commands | Not needed | No |
 | TRIAGE scope guard | Yes | No: TRIAGE stays read-only by instruction only | No | No |
