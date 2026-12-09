@@ -8,6 +8,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.53.0] - 2026-12-09
+
+### Features
+
+- DIRECT lane runs small, clear tasks inline
+
+### Fixes
+
+- Cursor router points at route-direct.md
+
+### Documentation
+
+- sign the H12 read-map row for route-direct.md
+
+### Chores
+
+- raise cursor-router prose baseline for the DIRECT pointer
+- H12 budget and baseline edits (DIRECT lane, ADR-0074 envelope)
+
 ## [1.52.1] - 2026-12-09
 
 ### Fixes
