@@ -264,7 +264,7 @@ KNOWN = [
     (PAV, "verifier findings handoff", "verifier-handoff.md", 1),  # P11 cross-reference fix 7
     (SK, "build preparation", "build-workflow.md", 1),
     (SK, "build task graph — fast path", "build-graph-fast.md", 1),  # P11 cross-reference fix 8 (the standard file is named without a heading)
-    (SK, "skill-distill gate", "build-graph-standard.md", 1),  # P11: the skill-author note
+    (SK, "skill-distill gate", "distill-gates.md", 1),  # P11, S5.1: the skill-author note
     (SK, "fast path escalation", "build-fast-path-escalation.md", 1),  # P11 cross-reference fix 9
     (VD, "gate table", "fast-path.md", 1),  # P10: Doubt-Verify and Fix-Verify moved to verify-dispatch.md
     (VD, "fix_verify_keyword_scan — keyword table", "verify-dispatch.md", 1),  # cross-reference fix 3

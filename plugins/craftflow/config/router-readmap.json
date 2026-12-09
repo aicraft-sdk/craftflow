@@ -30,6 +30,7 @@
     {"file": "skills/craftflow-router/references/workflow-start.md", "class": "start", "workflows": ["ALL"], "trigger": "before workflow creation", "happy_path": true},
     {"file": "skills/craftflow-router/references/resume.md", "class": "stage", "workflows": ["ALL"], "trigger": "resume or live scope marker", "happy_path": false},
     {"file": "skills/craftflow-router/references/post-agent-validation.md", "class": "stage", "workflows": ["ALL"], "trigger": "agent returns", "happy_path": true},
+    {"file": "skills/craftflow-router/references/distill-gates.md", "class": "stage", "workflows": ["BUILD", "DEBUG"], "trigger": "distill gates run", "happy_path": true},
     {"file": "skills/craftflow-router/references/verify-dispatch.md", "class": "stage", "workflows": ["BUILD", "DEBUG"], "trigger": "integration-verifier PASS", "happy_path": true},
     {"file": "skills/craftflow-router/references/memory-load-workspace.md", "class": "stage", "workflows": ["ALL"], "trigger": "workspace marker found, or a state-read-compaction deny during Memory Load", "happy_path": false},
     {"file": "skills/_shared/router-protocol-multirepo.md", "class": "stage", "workflows": ["ALL"], "trigger": "TOPLEVEL_EXIT != 0", "happy_path": false},

@@ -46,6 +46,7 @@ Generated from `config/router-readmap.json` by `scripts/craftflow_router_readset
 | start | before workflow creation | `references/workflow-start.md` | ALL | - | yes |
 | stage | resume or live scope marker | `references/resume.md` | ALL | - | no |
 | stage | agent returns | `references/post-agent-validation.md` | ALL | - | yes |
+| stage | distill gates run | `references/distill-gates.md` | BUILD, DEBUG | - | yes |
 | stage | integration-verifier PASS | `references/verify-dispatch.md` | BUILD, DEBUG | - | yes |
 | stage | workspace marker found, or a state-read-compaction deny during Memory Load | `references/memory-load-workspace.md` | ALL | - | no |
 | stage | TOPLEVEL_EXIT != 0 | `_shared/router-protocol-multirepo.md` | ALL | - | no |
@@ -287,7 +288,7 @@ resolution step needed here, unlike Cursor's `## Agent File Paths` literal-path 
 
 `skill-author` is deliberately NOT a `kind:remfix` origin. A `skill-distill` task returning
 `STATUS: FAIL` (or never returning) is not a code defect for `component-builder` to fix — it
-is a proposal-authoring/availability issue. See `## 6.` and `build-graph-standard.md → #### Skill-Distill Gate`
+is a proposal-authoring/availability issue. See `## 6.` and `distill-gates.md → #### Skill-Distill Gate`
 for the exact non-blocking handling: no REM-FIX is created, the chain is never stalled
 waiting on this agent.
 

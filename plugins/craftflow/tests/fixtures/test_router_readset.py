@@ -1184,8 +1184,9 @@ def test_signing_burden_buckets_are_disjoint_on_every_tier() -> None:
     # P11 remediation 3 (re-derived on the final text and the 156 unsigned rows read by the diff): 532 / 531 (501 / 500) become 533 / 532 (502 / 501)
     # P12 (re-derived on the final text and the 11 unsigned rows read by the diff): 533 / 532 (502 / 501) become 544 / 543 (513 / 512)
     # P13 (re-derived on the final text and the 2 unsigned P13 rows read by the diff, the two EnterPlanMode deletions): 544 / 543 (513 / 512) become 546 / 545 (515 / 514); the guaranteed tier stays 544 (the flag-tagged delete rows are not in it)
-    signed_overlap = {"conditional": 546, "conditional_if_reach_amended": 545, "effective": 546, "effective_without_infeasible_rows": 546,
-                      "guaranteed": 544, "with_contingencies": 515, "with_contingencies_if_reach_amended": 514}
+    # S5.1 (lean step 5 slice 1, the distill-gate rows re-narrowed and re-signed): every tier loses one occurrence: 546 / 545 (515 / 514) become 545 / 544 (514 / 513), guaranteed 543
+    signed_overlap = {"conditional": 545, "conditional_if_reach_amended": 544, "effective": 545, "effective_without_infeasible_rows": 545,
+                      "guaranteed": 543, "with_contingencies": 514, "with_contingencies_if_reach_amended": 513}
     bad = {}
     for name, v in tiers.items():
         b = v["signing_burden"]["buckets"]
