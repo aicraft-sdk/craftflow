@@ -25,7 +25,7 @@ budget is not reset just because the fix moved to a fresh task). `circuit_breake
 (boolean, default `false`) is the persisted, queryable trip state.
 
 Before creating a new remediation task:
-- First run `python3 "$CRAFTFLOW_SCRIPTS/craftflow_gate_check.py" --gate remediation_cycles_max --point pre_create --wf {workflow_uuid} --project-root "$PROJECT_ROOT"`: `human_checkpoint` with `reason: cap-reached` → apply the first bullet below (ask the user); `proceed` → apply the second bullet; any other result → `loop_cap_check_failed` (`SKILL.md` § 14).
+- First run `python3 "$CRAFTFLOW_SCRIPTS/craftflow_gate_check.py" --gate remediation_cycles_max --point pre_create --wf {workflow_uuid} --project-root "$PROJECT_ROOT"`: `human_checkpoint` with `reason: cap-reached` → apply the first bullet below (ask the user; on a non-interactive host, per `_shared/route-advisory.md` "Non-interactive detection", ask nothing: stop the workflow BLOCKED with `pending_gate: "remediation_cycles_max"`, run memory-finalize, and open no PR); `proceed` → apply the second bullet; any other result → `loop_cap_check_failed` (`SKILL.md` § 14).
 - If `circuit_breaker.broken` is already `true` for this workflow, ask the user how to proceed
   before creating another REM-FIX task (same outcome as before — this is a persistence change,
   not a threshold or behavior change).

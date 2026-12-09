@@ -99,6 +99,19 @@ def test_retry() -> None:
     check("router is the only cursor-wf.json writer", "Only the router writes `cursor-wf.json`" in " ".join(s6.split()))
 
 
+def test_unattended_retry() -> None:
+    """Retry once, then stop (David, 2026-12-09): Cursor under AUTO_PROCEED, Claude Code at the remediation cap."""
+    fails = " ".join(section(CURSOR, "### When a phase fails", "### Non-matching reply").split())
+    check("Cursor AUTO_PROCEED answers retry itself once", "under `AUTO_PROCEED: true` answer (a) yourself once per phase" in fails)
+    check("Cursor never auto-skips", "(never (b))" in fails)
+    check("Cursor second failure stops without a PR", "take (c) without asking: end BLOCKED and open no PR" in fails)
+    rem = " ".join((PLUGIN_ROOT / "skills" / "craftflow-router" / "references" / "remediation-and-research.md")
+                   .read_text(encoding="utf-8").split())
+    check("Claude Code cap stops cleanly on a non-interactive host",
+          'on a non-interactive host, per `_shared/route-advisory.md` "Non-interactive detection", ask nothing' in rem
+          and "open no PR" in rem)
+
+
 def test_compact() -> None:
     s3 = section(CURSOR, "\n## 3. Workflow Preparation", "\n## 4.")
     check("§ 3 resume covers a compact", "compact" in s3 and "before any commit" in " ".join(s3.split()))
@@ -112,6 +125,7 @@ if __name__ == "__main__":
     test_hook_permit()
     test_section8()
     test_retry()
+    test_unattended_retry()
     test_compact()
     print(f"\n{_passes} passed, {len(_errors)} failed")
     for e in _errors:

@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.54.0] - 2026-12-09
+
+### Features
+
+- unattended runs retry a failed phase once, then stop
+
 ## [1.53.0] - 2026-12-09
 
 ### Features
