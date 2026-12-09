@@ -245,9 +245,10 @@ made in the monorepo: a commit made only in `aicraft-sdk/craftflow` would block 
 
 An independent evaluation on a real repository found that on small, well-specified tasks Craftflow cost **3 to 6
 times more** than plain Claude Code for the same quality. The extra agents, verification and state writes are pure
-overhead when the task was never going to go wrong. Craftflow's own benchmark agrees (about 6 times on four small
-tasks, about 2 times on larger ones, same hidden-test results), and the DIRECT lane was added to close that gap: it
-cut the mean cost per small task by 36% with every hidden check still passing.
+overhead when the task was never going to go wrong. Craftflow's own benchmark measures the same gap on every full
+run, with hidden tests and a blind judge; the newest numbers are always in the
+[README's Benchmarks section](../README.md#benchmarks). The DIRECT lane was added to close that gap: in its own
+benchmark step (2026-12-08) it cut the mean cost per small task by 36% with every hidden check still passing.
 
 | Use it for | Skip it for |
 |---|---|

@@ -87,8 +87,8 @@ flowchart TD
 
 The DIRECT lane creates no workflow artifact and dispatches no agents; it keeps only the checks that catch real
 defects. It leaves the lane for the normal route when the change outgrows it (`craftflow_direct_lane.py scope` fails),
-a risk word appears in the code it touches, the tests still fail after two attempts, or you ask for review. On the
-lean-harness benchmark (four small tasks, Opus 5.5, five runs each) it cut Craftflow's mean cost per task by 36%
+a risk word appears in the code it touches, the tests still fail after two attempts, or you ask for review. In its
+benchmark step on 2026-12-08 (four small tasks, Opus 5.5, five runs each) it cut Craftflow's mean cost per task by 36%
 (p = 0.02) with every hidden check still passing. `craftflow_direct_lane.py report` summarises how often the lane was
 taken and escalated.
 
@@ -271,7 +271,8 @@ in hidden tests the agent never saw. Six tasks range from a small JavaScript fea
 CSV import. A rubric judge (a Claude model, blind to mode, cost and tool counts) scores each run's diff and final
 message on scope, code, tests and report. Every change that aims to make Craftflow leaner is measured against a saved
 baseline before it merges: hidden-check pass rate may not drop, no run may commit junk, and a cost change counts only
-at p < 0.05.
+at p < 0.05. The newest full run is always shown in the [README's Benchmarks section](../README.md#benchmarks),
+generated from the run's results by `tools/craftflow-bench/latest.py`; CI fails if the README falls behind.
 
 ## Optional features
 
