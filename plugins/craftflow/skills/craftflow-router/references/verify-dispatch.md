@@ -141,7 +141,7 @@ BUILD work.
 
 ### Distill gate task shapes
 
-A `fast_path` BUILD or a DEBUG workflow does not load `build-graph-standard.md`; these are its `#### Learn-Distill Gate` and `#### Skill-Distill Gate` task shapes and `chain_tail_task_id` rule. Checks, eligibility and outcomes: `references/fast-path.md`. The Skill-Distill candidate has the highest `distinct_workflows`, ties broken by earliest `first_seen`. `chain_tail_task_id` starts as `verifier_task_id`.
+A `fast_path` BUILD or a DEBUG workflow does not load `build-graph-standard.md`; these are its `#### Learn-Distill Gate` and `#### Skill-Distill Gate` task shapes and `chain_tail_task_id` rule. Checks, eligibility and outcomes: `references/distill-gates.md`. The Skill-Distill candidate has the highest `distinct_workflows`, ties broken by earliest `first_seen`. `chain_tail_task_id` starts as `verifier_task_id`.
 
 Learn-Distill task (create when `remediation_history` is non-empty):
 
@@ -167,4 +167,4 @@ TaskCreate({
 TaskUpdate({ taskId: skill_distill_task_id, addBlockedBy: [chain_tail_task_id] })
 ```
 
-Set `chain_tail_task_id = skill_distill_task_id`. Handle the `skill-author` outcomes as `references/fast-path.md` (`#### Skill-Distill Gate`) says.
+Set `chain_tail_task_id = skill_distill_task_id`. Handle the `skill-author` outcomes as `references/distill-gates.md` (`#### Skill-Distill Gate`) says.

@@ -53,56 +53,9 @@ TaskUpdate({ taskId: doc_sync_task_id, addBlockedBy: [verifier_task_id] })
 
 Track `chain_tail_task_id` starting as `doc_sync_task_id` (or `verifier_task_id` directly if `DIFF_DRIVEN_DOCS: skip` skipped doc-sync entirely per the opt-out check above). Both gates below update it in place before Memory Update is created.
 
-#### Learn-Distill Gate
+#### Distill gate step
 
-`learn-distill` runs at the end of BUILD (standard and fast-path) ONLY when `remediation_history` in the workflow artifact is non-empty (at least one remediation cycle already ran this workflow).
-
-**Gate check:** Read `remediation_history` from the workflow artifact.
-
-- Empty → skip `learn-distill` task creation entirely. `chain_tail_task_id` stays unchanged.
-- Non-empty →
-
-```text
-TaskCreate({
-  subject: "CRAFTFLOW learn-distiller: Distill recurring failure signatures",
-  description: "wf:{workflow_uuid}\nkind:agent\norigin:router\nphase:learn-distill\nplan:{plan_file or 'N/A'}\nscope:N/A\nreason:Non-empty remediation_history triggered the recurrence gate\n\nRun `python3 {plugin_root}/scripts/craftflow_learn_scan.py` via Bash, read this workflow's remediation_history and event log, and distill any recurring failure signature into project/patterns.md ## Common Gotchas per your own agent contract. Emit a Router Contract when done.",
-  activeForm: "Distilling recurring failure signatures"
-}) -> learn_distill_task_id
-TaskUpdate({ taskId: learn_distill_task_id, addBlockedBy: [chain_tail_task_id] })
-```
-
-Set `chain_tail_task_id = learn_distill_task_id`. After `learn-distiller` completes, append `learn_distilled` to the event log.
-
-#### Skill-Distill Gate
-
-A separate, more specific gate than Learn-Distill's above: it fires only when the skill-candidate ledger already has at least one gate-eligible candidate not already `promoted`/`rejected` — not on every workflow, and independent of whether the Learn-Distill Gate fired.
-
-**Gate check** (run once, regardless of whether the Learn-Distill Gate above fired):
-
-```bash
-python3 {plugin_root}/scripts/craftflow_skill_ledger.py --query --ledger .craftflow/state/project/skill-candidates.json
-```
-
-Parse the returned `candidates` array. A candidate is eligible for this gate when BOTH:
-- `distinct_workflows >= 2` (the same threshold `gate_eligible()` applies internally for `--backtest`; plain `--query` does not pre-filter, so the router applies this filter itself)
-- `status == "candidate"` (not `"proposed"`, `"promoted"`, or `"rejected"` — a candidate already `"proposed"` is mid-review and must not be re-proposed). `status` is one of `candidate|proposed|promoted|rejected` only — "stale" is never an assignable status value; stale `candidate` entries (>90 days, no new evidence) are pruned (deleted outright) by `--prune`, never transitioned to a "stale" status.
-
-- Zero candidates satisfy both → skip `skill-distill` task creation entirely. `chain_tail_task_id` stays unchanged.
-- One or more satisfy both → pick the one with the highest `distinct_workflows` (ties broken by earliest `first_seen`) and create:
-
-```text
-TaskCreate({
-  subject: "CRAFTFLOW skill-author: Propose skill from candidate {candidate_id}",
-  description: "wf:{workflow_uuid}\nkind:agent\norigin:router\nphase:skill-distill\nplan:{plan_file or 'N/A'}\nscope:N/A\nreason:Ledger has a gate_eligible candidate not already promoted/rejected\n\nCandidate id: {candidate_id}\n\nRead this candidate from the ledger, apply the anti-slop rubric, and stage a proposal or emit STATUS: SKIPPED per your own agent contract.",
-  activeForm: "Distilling a project skill proposal"
-}) -> skill_distill_task_id
-TaskUpdate({ taskId: skill_distill_task_id, addBlockedBy: [chain_tail_task_id] })
-```
-
-Set `chain_tail_task_id = skill_distill_task_id`. After `skill-author` returns:
-- `STATUS: COMPLETE` → apply the Skill-Distill Approval Flow (`_shared/skill-distill-approval.md`, was § 8) before Memory Update proceeds.
-- `STATUS: SKIPPED` → passing state — proceed straight to Memory Update, no `AskUserQuestion`.
-- `STATUS: FAIL` or no return (stuck/timeout) → `skill-author` is NOT a `kind:remfix` origin; do not create a REM-FIX task and do not block the chain. Log an event describing the failure, leave the candidate's ledger status unchanged (flagged for retry next time the gate fires), and proceed straight to Memory Update.
+After the doc-sync task, run the Learn-Distill and Skill-Distill gates in `references/distill-gates.md` (`#### Learn-Distill Gate: standard BUILD` and `#### Skill-Distill Gate: standard BUILD`, read at verifier PASS).
 
 **Feature Backlog (advisory):** before creating the Memory Update task below, when `integration-verifier` returned PASS on the final phase, run the complete + VCR calls per `references/harness-self-checks.md § Feature Backlog`.
 

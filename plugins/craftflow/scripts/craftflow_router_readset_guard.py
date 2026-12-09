@@ -15,7 +15,7 @@ from typing import Dict, Iterable, List, Optional
 
 from craftflow_router_readset_core import ReadsetError
 
-ALL_PHASES = [f"P{i}" for i in range(2, 14)]
+ALL_PHASES = [f"P{i}" for i in range(2, 15)]  # P14: lean-harness step 5 slices (David, 2026-12-09)
 ROWLESS_PHASES = ("P2C",)  # a phase PR may append its id to merged_phases without owning cut-plan rows
 FLAG_NAMES = ("difference_17", "live_verified_enterplanmode")  # the keys of router-budget.json `conditions`
 CONDITION_NAMES = ("always",) + FLAG_NAMES
