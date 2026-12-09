@@ -15,14 +15,14 @@ import os
 import subprocess
 import sys
 import tempfile
+import importlib
 import time
 from pathlib import Path
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = PLUGIN_ROOT / "scripts"
 sys.path.insert(0, str(SCRIPTS))
-
-from craftflow_cursor_stop_resume import decide  # noqa: E402
+decide = importlib.import_module("craftflow_cursor_stop_resume").decide
 
 MONOREPO = "tools/craftflow-plugin/plugins/craftflow/"
 WF = "wf-20261209-134800-c8f4a2b1"
@@ -44,7 +44,9 @@ def check(name: str, cond: bool, reason: str = "") -> None:
 def test_paths() -> None:
     router = (PLUGIN_ROOT / "skills" / "cursor-router" / "SKILL.md").read_text(encoding="utf-8")
     routes = (PLUGIN_ROOT / "skills" / "cursor-router" / "references" / "routes.md").read_text(encoding="utf-8")
-    check("cursor-router has no monorepo-only path", MONOREPO not in router, f"{router.count(MONOREPO)} hits")
+    # one hit stays on purpose: § 1's fallback to a Conductor workspace copy, under the workspace root
+    check("cursor-router has no monorepo-only path", router.count(MONOREPO) == 1
+          and f"read the workspace copy `{MONOREPO}skills/<skill>/SKILL.md`" in router, f"{router.count(MONOREPO)} hits")
     check("routes.md has no monorepo-only path", MONOREPO not in routes, f"{routes.count(MONOREPO)} hits")
     check("agent briefs use {CF}", "`{CF}/agents/integration-verifier.md`" in router)
     head = router[: router.find("## Agent File Paths")]

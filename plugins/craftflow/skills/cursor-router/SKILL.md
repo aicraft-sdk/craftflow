@@ -146,7 +146,7 @@ that row's skill file and follow it exactly, then stop. This path overrides § 2
 this before routing" does not apply: nothing is routed) and the § 10 ALWAYS-write rules:
 Do not create a workflow artifact, do not write `cursor-wf.json`, do not dispatch any `Task`, no
 memory finalization. Each skill is read-only. Only these three skills are exempt. If the row's skill directory under `~/.cursor/skills/` is missing,
-read the workspace copy `{CF}/skills/<skill>/SKILL.md` instead,
+read the workspace copy `tools/craftflow-plugin/plugins/craftflow/skills/<skill>/SKILL.md` instead,
 under the workspace root from `git rev-parse --show-toplevel` (write it as the quoted expression `"$(git rev-parse --show-toplevel || pwd)"`, never unquoted or pasted; a
 Conductor-provisioned workspace carries it with its scripts); only if that is missing too, tell the user
 to re-run `install-cursor.sh` from a local checkout and stop. A message that matches
