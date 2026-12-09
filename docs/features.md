@@ -58,6 +58,7 @@ Every main feature on one page: what it does, which host has it, and where to re
 | Optional | Jev routing hints | External classifier hints for routing and skills | CC, off | [Plugin reference](../plugins/craftflow/README.md#optional-jev-routing-hint-typesafe-ai) |
 | Optional | Stop gate | Logs what an end-of-turn stop would do; when armed, continues to the next approved phase | CC, off | [Plugin reference](../plugins/craftflow/README.md#optional-stop-gate-shadow-plus-armed-continue) |
 | Optional | Stop verify | Blocks session completion until a configured verify command passes | Both, off | [Hooks reference](../plugins/craftflow/hooks/README.md) |
+| Optional | Per-role model and effort | Sets the model and effort of craftflow subagents per role or agent from `models.json` | CC, on when a file exists | [Plugin reference](../plugins/craftflow/README.md#optional-per-role-model-and-effort) |
 
 ## Routing: routes, DIRECT lane, fast path
 
@@ -280,6 +281,7 @@ at p < 0.05.
 | Context-size nudge | Logs only | `~/.claude/craftflow/context-nudge.json` with `{"contextNudge": "on"}` |
 | Stop gate | Off | `~/.claude/craftflow/stop-gate.json` with `{"mode": "audit"}`; acting needs `on` plus an arm from your own terminal |
 | Stop verify | Off | Configure a verify command (see the hooks reference) |
+| Per-role model and effort | No effect until a file exists | `~/.claude/craftflow/models.json` or `<project>/.craftflow/models.json` |
 | Jev routing hints | Off | `jev-setup` skill; needs `TYPESAFE_API_KEY`, sends prompt text to an external service |
 | Statusline segment | Off | Point `statusLine` in `~/.claude/settings.json` at `craftflow_statusline.sh` |
 | Cursor CLI allowlist | Off | `CRAFTFLOW_CURSOR_PERMISSIONS=1 bash install-cursor.sh` |

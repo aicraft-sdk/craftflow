@@ -17,5 +17,6 @@
   "cleanStateSuppressions": "audit",
   "machineShadow": "audit",
   "qaGuard": "block",
-  "skillShellGuard": "block"
+  "skillShellGuard": "block",
+  "modelOverride": "apply"
 }

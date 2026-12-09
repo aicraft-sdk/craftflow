@@ -33,6 +33,7 @@ flowchart LR
   script_craftflow_sdd_cache_pre_py(["craftflow_sdd_cache_pre.py"])
   script_craftflow_pretooluse_bash_guard_py(["craftflow_pretooluse_bash_guard.py"])
   script_craftflow_safe_shell_guard_py(["craftflow_safe_shell_guard.py"])
+  script_craftflow_model_override_py(["craftflow_model_override.py"])
   script_craftflow_jev_risk_gate_py(["craftflow_jev_risk_gate.py"])
   script_craftflow_skill_shell_guard_py(["craftflow_skill_shell_guard.py"])
   script_craftflow_context_migration_py(["craftflow_context_migration.py"])
@@ -64,6 +65,7 @@ flowchart LR
   event_PreToolUse -->|"Bash"| script_craftflow_pretooluse_guard_py
   event_PreToolUse -->|"Bash"| script_craftflow_pretooluse_bash_guard_py
   event_PreToolUse -->|"Bash"| script_craftflow_safe_shell_guard_py
+  event_PreToolUse -->|"Agent / Task"| script_craftflow_model_override_py
   event_PreToolUse -->|"Bash / Write / Edit"| script_craftflow_jev_risk_gate_py
   event_PreSkillShellCommand -->|"Bash / PowerShell"| script_craftflow_skill_shell_guard_py
   event_SessionStart -->|"startup"| script_craftflow_context_migration_py
@@ -91,7 +93,7 @@ flowchart LR
   event_UserPromptSubmit --> script_craftflow_context_nudge_py
 ```
 
-34 hook registrations across 12 event types, 28 distinct scripts.
+35 hook registrations across 12 event types, 29 distinct scripts.
 
 ## Agent -> declared skills
 
@@ -181,4 +183,4 @@ flowchart LR
 
 - 19 agents (`agents/*.md`)
 - 38 skills (`skills/*/SKILL.md`)
-- 28 hook scripts wired in `hooks/hooks.json`
+- 29 hook scripts wired in `hooks/hooks.json`
