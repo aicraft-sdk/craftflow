@@ -16,5 +16,6 @@
   "bashDestructiveTraversal": "block",
   "cleanStateSuppressions": "audit",
   "machineShadow": "audit",
-  "qaGuard": "block"
+  "qaGuard": "block",
+  "skillShellGuard": "block"
 }

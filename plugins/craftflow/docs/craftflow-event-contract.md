@@ -31,6 +31,7 @@ The 11 event names below are Claude Code's native hook event vocabulary
 | `hook_event_name` | Fires on | Wired via matcher(s) in `hooks.json` |
 |---|---|---|
 | `PreToolUse` | before a tool call executes | `Edit\|Write`, `Read`, `WebFetch`, `Bash` |
+| `PreSkillShellCommand` | before a shell command embedded in a skill (``!`cmd` ``) runs while the skill loads; PreToolUse does not fire for these (Claude Code 2.1.332+, Claude Code only) | `Bash\|PowerShell` |
 | `SessionStart` | session boot, resume, or post-compact | `startup`, `startup\|resume\|compact`, `compact` |
 | `PostToolUse` | after a tool call executes | `Edit\|Write`, `WebFetch`, unmatched |
 | `TaskCompleted` | a `TaskUpdate`/`TaskCreate`-tracked task finishes | unmatched |
@@ -46,7 +47,8 @@ The 11 event names below are Claude Code's native hook event vocabulary
 (which keeps its 10 members): `craftflow_jev_prompt_hint.py` does not use the `TypedDict`s or any
 event-typed helper, and `craftflow_hooklib.py` is frozen for that feature. `pnpm run
 verify:event-contract` reads this table, not the Literal, so this table is the registered-event
-vocabulary and the Literal is the typed subset.
+vocabulary and the Literal is the typed subset. `PreSkillShellCommand` is left out of the Literal for
+the same reason: `craftflow_skill_shell_guard.py` prints its own decision and uses no typed helper.
 
 ## Request shape (`load_input()`)
 
@@ -93,6 +95,7 @@ class HookResponse(TypedDict, total=False):
 | Helper | `hookEventName` | Sets | Used for |
 |---|---|---|---|
 | `pretool_deny(reason)` | `"PreToolUse"` | `permissionDecision: "deny"`, `permissionDecisionReason` | blocking a tool call before it runs |
+| `craftflow_skill_shell_guard.py` (inline `print`) | `"PreSkillShellCommand"` | `permissionDecision: "deny"`, `permissionDecisionReason` | blocking a skill-injected command; the skill still loads without it |
 | `posttool_context(message)` | `"PostToolUse"` | `additionalContext` | non-blocking nudge after a tool already ran (no `permissionDecision` — too late to deny) |
 | `session_context(message)` | `"SessionStart"` | `additionalContext` | injecting context at session boot/resume/compact |
 | `craftflow_jev_prompt_hint.py` (inline `json_print`) | `"UserPromptSubmit"` | `additionalContext` | advisory routing/skill hint injected before the model sees the prompt (never a decision) |
