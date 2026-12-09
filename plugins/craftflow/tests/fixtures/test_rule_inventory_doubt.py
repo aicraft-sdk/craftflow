@@ -30,7 +30,7 @@ REFS = "skills/craftflow-router/references/"
 K, FP, RR = SKILL, REFS + "fast-path.md", REFS + "remediation-and-research.md"
 BW, PW = REFS + "build-workflow.md", REFS + "plan-workflow.md"
 # P11: the standard BUILD task graph (with the Learn-Distill gate bullets) and step 1a of the protocol left their files
-BGS = REFS + "build-graph-standard.md"
+BGS = REFS + "distill-gates.md"  # P14 slice 1: the gate bullets moved from build-graph-standard.md
 MULTIREPO = "skills/_shared/router-protocol-multirepo.md"
 WHO = "David Gracia (2026-10-08)"
 RMX = {"version": 1, "files": [
@@ -148,7 +148,7 @@ def test_d2_a7b_live_read_map_widening_e2e() -> None:
     old = "- Empty → skip `learn-distill` task creation entirely. `chain_tail_task_id` stays unchanged.\n"
     with tempfile.TemporaryDirectory() as tmp:
         root = scratch(tmp)
-        text = (root / BGS).read_text(encoding="utf-8")  # P11: the bullet moved from build-workflow.md to build-graph-standard.md
+        text = (root / BGS).read_text(encoding="utf-8")  # P11, then P14: the bullet moved to build-graph-standard.md, then distill-gates.md
         chain = heading_chain(text, text[:text.index(old)].count("\n") + 1)
         edit(root, BGS, old, "")
         with open(root / PW, "a", encoding="utf-8") as fh:
