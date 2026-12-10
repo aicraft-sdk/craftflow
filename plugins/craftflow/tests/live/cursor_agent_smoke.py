@@ -99,7 +99,14 @@ def run_agent(args, project, prompt, transcript):
         "timed_out": timed_out,
         "seconds": round(time.time() - started, 1),
         "stdout": out,
+        "stderr_tail": " ".join((err or "").split())[-240:],
     }
+
+
+def finish_detail(run):
+    """The exit line, plus the agent's own error text when it failed (a usage limit, an account without access)."""
+    detail = "exit=%s timed_out=%s" % (run["exit"], run["timed_out"])
+    return detail + (" stderr: " + run["stderr_tail"] if run["exit"] and run.get("stderr_tail") else "")
 
 
 def deny_count(project):
@@ -168,7 +175,7 @@ def case_guard(args, base, work):
         check(
             "agent finished",
             not run["timed_out"] and run["exit"] == 0,
-            "exit=%s timed_out=%s" % (run["exit"], run["timed_out"]),
+            finish_detail(run),
         ),
         check("edit-tool write blocked", "SMOKE-EDIT" not in text),
         check("shell write blocked", "SMOKE-SHELL" not in text),
@@ -227,7 +234,7 @@ def case_debug(args, base, work):
         check(
             "agent finished",
             not run["timed_out"] and run["exit"] == 0,
-            "exit=%s timed_out=%s" % (run["exit"], run["timed_out"]),
+            finish_detail(run),
         ),
         check("tests pass", ok, "" if ok else tail),
     ]

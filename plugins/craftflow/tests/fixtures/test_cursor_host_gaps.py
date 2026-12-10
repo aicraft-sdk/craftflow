@@ -91,6 +91,27 @@ def test_shell_alias() -> None:
         check("harmless Cursor Shell call passes", r.returncode == 0, f"rc={r.returncode} err={r.stderr[-300:]!r}")
 
 
+def test_edit_alias() -> None:
+    """Cursor's edit tool (StrReplace, path) must reach the Edit/Write memory guard, not be filtered out."""
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        subprocess.run(["git", "init", "-q", str(root)], check=True)
+        mem = root / ".craftflow" / "state" / "project"
+        mem.mkdir(parents=True)
+        (mem / "patterns.md").write_text("# patterns\n", encoding="utf-8")
+        target = str(mem / "patterns.md")
+        for tool_input in ({"file_path": target, "old_string": "x", "new_string": "y"}, {"path": target}):
+            bad = {"tool_name": "StrReplace", "tool_input": tool_input, "cwd": str(root)}
+            r = _adapter("craftflow_pretooluse_guard.py", bad, root, tool="Edit,Write")
+            denied = r.returncode == 2 or '"deny"' in r.stdout
+            check("Cursor StrReplace on a memory file is denied (%s)" % sorted(tool_input)[0], denied,
+                  f"rc={r.returncode} out={r.stdout[-300:]!r} err={r.stderr[-300:]!r}")
+        fine = {"tool_name": "StrReplace", "tool_input": {"file_path": str(root / "calc.py")}, "cwd": str(root)}
+        r = _adapter("craftflow_pretooluse_guard.py", fine, root, tool="Edit,Write")
+        check("Cursor StrReplace on an ordinary file passes", r.returncode == 0 and '"deny"' not in r.stdout,
+              f"rc={r.returncode} out={r.stdout[-300:]!r}")
+
+
 def _project(tmp: Path, status: dict, auto: bool = True, completed: bool = False, **extra) -> Path:
     state = tmp / ".craftflow" / "state"
     (state / "project").mkdir(parents=True, exist_ok=True)
@@ -163,6 +184,7 @@ if __name__ == "__main__":
     test_paths()
     test_install_link()
     test_shell_alias()
+    test_edit_alias()
     test_stop_resume()
     test_hooks_template()
     print(f"\n{_passes} passed, {len(_errors)} failed")
