@@ -37,6 +37,7 @@ FALLBACK_ALLOWLIST = [
     "craftflow_status_report.py",
     "craftflow_hooklib.py",
     "craftflow_fcntl_compat.py",
+    "craftflow_host_payload.py",
     "craftflow_policy.py",
     "craftflow_learn_scan.py",
     "craftflow_rule_proposals.py",

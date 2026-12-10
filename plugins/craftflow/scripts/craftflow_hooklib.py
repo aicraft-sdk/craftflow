@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import craftflow_fcntl_compat as fcntl  # fcntl on POSIX; an msvcrt-backed flock on Windows
+from craftflow_host_payload import normalize as normalize_host_payload
 import hashlib
 import io
 import json
@@ -195,7 +196,8 @@ def load_input() -> Dict[str, Any]:
     # uncaught AttributeError on a non-dict top level (e.g. `[1, 2, 3]`), before either
     # guard script's main() -- which has no top-level try/except -- can emit any deny
     # decision. Coerce to {}, matching this function's own existing missing-stdin default.
-    return parsed if isinstance(parsed, dict) else {}
+    # Grok Build tool names and input keys become Claude Code's (craftflow_host_payload.py).
+    return normalize_host_payload(parsed) if isinstance(parsed, dict) else {}
 
 
 def is_cursor_host(env: "Dict[str, str] | None" = None) -> bool:

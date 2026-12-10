@@ -11,6 +11,9 @@
 
 set -euo pipefail
 
+# The embedded python prints ✓/⚠; a Windows console (cp1252) cannot encode them and the step crashed under set -e.
+export PYTHONUTF8=1 PYTHONIOENCODING=utf-8
+
 CRAFTFLOW_REF="${CRAFTFLOW_REF:-main}"
 CRAFTFLOW_OFFLINE="${CRAFTFLOW_OFFLINE:-0}"
 CRAFTFLOW_REPO="https://raw.githubusercontent.com/aicraft-sdk/craftflow/${CRAFTFLOW_REF}/plugins/craftflow"
@@ -129,6 +132,12 @@ if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
 
     if [ -n "$existing_real" ] && [ "$existing_real" = "$target_real" ]; then
       echo "  ✓ $link already correctly linked to $target"
+    elif [ ! -L "$link" ] && [ -f "$link/.craftflow-copy" ]; then
+      # Our own copy from an earlier run (Git Bash on Windows copies instead of linking): refresh it, no backup.
+      rm -rf "$link"
+      ln -s "$target" "$link"
+      [ -L "$link" ] || printf '%s\n' "$target" > "$link/.craftflow-copy"
+      echo "  ✓ refreshed $link from $target"
     else
       if [ -e "$link" ] || [ -L "$link" ]; then
         backup="$link.stale-backup-$(date -u +%Y%m%d-%H%M%S)-$$"
@@ -139,6 +148,8 @@ if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
         echo "  ⚠ found existing $link (not correctly linked) — backed up to $backup"
       fi
       ln -s "$target" "$link"
+      # Git Bash on Windows makes a copy, not a link: mark it so a re-run refreshes it instead of backing it up.
+      [ -L "$link" ] || printf '%s\n' "$target" > "$link/.craftflow-copy"
       echo "  ✓ linked $link -> $target"
     fi
   }
@@ -152,10 +163,11 @@ if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
   # scripts as {CF}/..., and resolves {CF} to this link first. Other skills stay unlinked on
   # purpose (they are internal to the router), so they are reached through it.
   CRAFTFLOW_ROOT_LINK="${CURSOR_CRAFTFLOW_LINK:-$CURSOR_HOME/craftflow}"
-  if [ -L "$CRAFTFLOW_ROOT_LINK" ] || [ ! -e "$CRAFTFLOW_ROOT_LINK" ]; then
+  if [ -L "$CRAFTFLOW_ROOT_LINK" ] || [ ! -e "$CRAFTFLOW_ROOT_LINK" ] || [ -f "$CRAFTFLOW_ROOT_LINK/.craftflow-copy" ]; then
     mkdir -p "$(dirname "$CRAFTFLOW_ROOT_LINK")"
-    rm -f "$CRAFTFLOW_ROOT_LINK"
+    if [ -L "$CRAFTFLOW_ROOT_LINK" ]; then rm -f "$CRAFTFLOW_ROOT_LINK"; else rm -rf "$CRAFTFLOW_ROOT_LINK"; fi
     ln -s "$PLUGIN_ROOT" "$CRAFTFLOW_ROOT_LINK"
+    [ -L "$CRAFTFLOW_ROOT_LINK" ] || printf '%s\n' "$PLUGIN_ROOT" > "$CRAFTFLOW_ROOT_LINK/.craftflow-copy"
     echo "  ✓ linked $CRAFTFLOW_ROOT_LINK -> $PLUGIN_ROOT"
   else
     echo "  ⚠ $CRAFTFLOW_ROOT_LINK exists and is not a link; left as is ({CF} falls back to the skill's real path)" >&2
@@ -374,4 +386,15 @@ else
   echo "    needs a real local checkout of this plugin to resolve script paths from. Re-run"
   echo "    this script from a local clone (not curl-piped) inside each project you want"
   echo "    craftflow's write-guard actually enforced in."
+fi
+
+# Cursor became Grok Build on 2026-11-30. Grok skips the flat .cursor/hooks.json entries written above and the
+# .mdc rules in ~/.cursor/rules/core/; it runs Craftflow through the Claude Code plugin instead (docs/install.md#grok-build).
+if command -v grok >/dev/null 2>&1 || [ -d "$HOME/.grok" ]; then
+  echo ""
+  echo "→ Grok Build (formerly Cursor) found on this machine."
+  echo "  ⚠ Grok does not run the .cursor/hooks.json entries or the ~/.cursor/rules/core rules installed above."
+  echo "    Craftflow's guards reach Grok through the Claude Code plugin: install or update it"
+  echo "    (claude plugin install craftflow@craftflow, or claude plugin update craftflow@craftflow),"
+  echo "    then trust each project in Grok with /hooks-trust. See docs/install.md#grok-build."
 fi

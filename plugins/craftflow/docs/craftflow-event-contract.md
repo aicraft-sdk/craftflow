@@ -123,6 +123,9 @@ response — this is not a distinct shape, it's simply skipping the optional wri
 Checked against the second Cursor Cloud Agent report (2026-12-09). Each row is either
 unsupported on Cursor or covered another way; none is a silent failure.
 
+How to check these on a real Cursor (payload capture and the `cursor-agent -p` smoke run):
+[cursor-testing.md](cursor-testing.md).
+
 | Claude Code hook or feature | On Cursor |
 |---|---|
 | `PostCompact` (`craftflow_postcompact_context.py`) | No Cursor event. Covered by `preCompact` (`craftflow_precompact_state.py`), the always-on rule's Active Workflow section, and `craftflow_cursor_stop_resume.py` on `stop`, which sends an `AUTO_PROCEED` agent back to an open workflow once per turn. |

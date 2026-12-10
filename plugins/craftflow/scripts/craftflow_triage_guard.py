@@ -25,6 +25,8 @@ import json
 import sys
 from pathlib import Path
 
+from craftflow_host_payload import normalize as normalize_host_payload
+
 WRITE_TOOLS = frozenset(("Edit", "Write", "MultiEdit", "NotebookEdit"))
 TRIAGE_WRITE_RULE = "triage-agent-write-scope"
 
@@ -208,6 +210,7 @@ def main() -> int:
         # The text names the triage-agent but the payload cannot be read: deny rather than guess.
         _deny("Bash", TRIAGE_BASH_RULE, "", "the hook payload could not be parsed, so the call cannot be checked")
         return 0
+    data = normalize_host_payload(data)
     try:
         return handle(data)
     except Exception as exc:

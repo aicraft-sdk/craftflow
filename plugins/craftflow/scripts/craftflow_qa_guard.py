@@ -24,6 +24,8 @@ import re
 import sys
 import time
 
+from craftflow_host_payload import normalize as normalize_host_payload
+
 TOOLS = frozenset(("Read", "Grep", "Glob", "Edit", "Write", "MultiEdit", "NotebookEdit", "Bash"))
 WINDOW_SECONDS = 72 * 3600
 NEWEST_ARTIFACTS = 100
@@ -221,6 +223,7 @@ def main():
         payload = json.loads(sys.stdin.buffer.read().decode("utf-8"))
     except (ValueError, OSError):
         return 0
+    payload = normalize_host_payload(payload)
     if not isinstance(payload, dict) or payload.get("tool_name") not in TOOLS:
         return 0
     root = project_root(payload.get("cwd"))

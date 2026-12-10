@@ -5,7 +5,7 @@ Craftflow is and how a request moves through it, read [How Craftflow works](how-
 feature, read the [feature index](features.md).
 
 **Contents:** [Pick your host](#pick-your-host) · [Requirements](#requirements) ·
-[Claude Code](#claude-code) · [Cursor](#cursor) · [Cursor Cloud Agent and other overlays](#cursor-cloud-agent-and-other-overlays) ·
+[Claude Code](#claude-code) · [Grok Build (formerly Cursor)](#grok-build) · [Cursor](#cursor) · [Cursor Cloud Agent and other overlays](#cursor-cloud-agent-and-other-overlays) ·
 [Cloud and CI containers](#cloud-and-ci-containers) · [Windows notes](#windows-notes) ·
 [Limitations by host](#limitations-by-host) · [Troubleshooting](#troubleshooting)
 
@@ -144,6 +144,25 @@ To test a branch of the plugin without publishing it, load the folder for one se
 ```bash
 claude --plugin-dir /path/to/craftflow/plugins/craftflow
 ```
+
+## Grok Build
+
+Cursor was renamed Grok Build on 2026-11-30, and its CLI is now `grok`. Grok loads Claude Code plugins and
+`~/.claude/settings.json` hooks, so **Craftflow reaches Grok through the Claude Code plugin**, not through
+`install-cursor.sh`. Checked on grok 2.0.15 against its bundled user guide (`~/.grok/docs/user-guide/`):
+
+1. Install or update the Claude Code plugin ([Claude Code](#claude-code)). Grok reads the same
+   `~/.claude/plugins` cache, so an old cache means old Craftflow in Grok too: run
+   `claude plugin update craftflow@craftflow` after each release. `grok inspect` lists the plugin and its hooks.
+2. Trust each project in Grok (`/hooks-trust` in an interactive session). Grok skips plugin and project hooks in an
+   untrusted folder, so until then no Craftflow guard runs.
+3. The guards map Grok's tool names (`run_terminal_command`, `search_replace`, `write`, ...) and its `path` /
+   `contents` keys to Claude Code's (`scripts/craftflow_host_payload.py`).
+
+What `install-cursor.sh` sets up is not used by Grok: Grok skips flat Cursor entries in `.cursor/hooks.json` (the
+`cursor_hook_entries` feature is off by default) and `.mdc` rules in a subfolder such as `~/.cursor/rules/core/`.
+The script says so when it finds Grok. Grok ignores the Stop hook's `followup_message`; the Claude Code stop gate
+already uses `decision: block`, which Grok honors. Live checks: [cursor-testing.md](../plugins/craftflow/docs/cursor-testing.md).
 
 ## Cursor
 
