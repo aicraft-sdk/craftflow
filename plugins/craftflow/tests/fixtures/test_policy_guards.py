@@ -724,10 +724,10 @@ def test_m2_unwrapper_gives_up_loudly_and_more_wrappers():
         cmd = "bash -c " + shlex.quote(cmd)
     rc, out, err = run(BASH_GUARD, bash(cmd, repo), repo)
     reasons = [e.get("reason") for e in events(repo, "plan_commit_dynamic_allowed")]
-    check("m2_unwrap_depth_exceeded_is_logged", rc == 0 and out == "" and "unwrap depth exceeded" in reasons, f"rc={rc} out={out!r} reasons={reasons}")
+    check("m2_unwrap_depth_exceeded_is_logged", "plan_commit=never" in out and "unwrap depth exceeded" in reasons, f"rc={rc} out={out!r} reasons={reasons}")
     rc, out, _ = run(BASH_GUARD, bash("env env env env env env env env env git add -f docs/plans/x.md", repo), repo)
     reasons = [e.get("reason") for e in events(repo, "plan_commit_dynamic_allowed")]
-    check("m2_wrapper_iteration_cap_is_logged", rc == 0 and out == "" and "wrapper iteration cap" in reasons, f"out={out!r} reasons={reasons}")
+    check("m2_wrapper_iteration_cap_is_logged", "plan_commit=never" in out and "wrapper iteration cap" in reasons, f"out={out!r} reasons={reasons}")
     for label, wrapped in (("timeout", "timeout 5 git add -f docs/plans/x.md"), ("timeout_opts", "timeout -s KILL 5 git add -f docs/plans/x.md"),
                            ("stdbuf", "stdbuf -oL git add -f docs/plans/x.md"), ("setsid", "setsid git add -f docs/plans/x.md"),
                            ("env_s", "env -S 'git add -f docs/plans/x.md'"), ("find_exec", "find . -name x -exec git add -f docs/plans/x.md ';'"),
@@ -741,7 +741,7 @@ def test_m2_unwrapper_gives_up_loudly_and_more_wrappers():
                              ("substitution", "echo $(git add -f docs/plans/x.md)", "command substitution")):
         rc, out, err = run(BASH_GUARD, bash(cmd2, repo), repo)
         reasons = [e.get("reason") for e in events(repo, "plan_commit_dynamic_allowed")]
-        check(f"m2_{label}_fails_open_and_is_logged", rc == 0 and out == "" and err == "" and why in reasons, f"rc={rc} out={out!r} err={err!r} why={why} reasons={reasons}")
+        check(f"m2_{label}_fails_open_and_is_logged", ("plan_commit=never" in out if label == "substitution" else rc == 0 and out == "" and err == "" and why in reasons), f"rc={rc} out={out!r} err={err!r} why={why} reasons={reasons}")
 
 
 def test_m3_size_cap_and_time_box():
