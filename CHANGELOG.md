@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.58.1] - 2026-12-10
+
+### Fixes
+
+- one hook source on Cursor, the self-updating Claude Code plugin (#139)
+- Cursor adapter maps StrReplace before the --tool filter (#138)
+
 ## [1.58.0] - 2026-12-10
 
 ### Features
