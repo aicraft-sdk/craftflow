@@ -160,7 +160,7 @@ import re
 import shlex
 
 from craftflow_heredoc_data import strip_data_sink_heredocs
-from craftflow_hooklib import load_input, load_mode, log_event, pretool_deny, shell_stream
+from craftflow_hooklib import is_control_token, load_input, load_mode, log_event, pretool_deny, shell_stream
 
 CONTROL_OPERATORS = {";", "&&", "||", "|", "&", "\n"}
 BROAD_GREP_TARGETS = {"~", "$HOME"}
@@ -343,7 +343,7 @@ def _split_subcommands(command: str) -> list | None:
     subcommands = []
     current: list = []
     for token in tokens:
-        if token in CONTROL_OPERATORS:
+        if is_control_token(token):
             if current:
                 subcommands.append(current)
             current = []
@@ -852,7 +852,7 @@ def _check_tokens(
         )
         return
 
-    code_strings = [embedded]
+    code_strings = [] if command_name in SCRIPTING_INTERPRETERS else [embedded]  # interpreter code is not shell
     if command_name in SCRIPTING_INTERPRETERS:
         # CRITICAL-C: best-effort extraction of shell-out calls from
         # interpreter code (e.g. python's os.system(...), perl's

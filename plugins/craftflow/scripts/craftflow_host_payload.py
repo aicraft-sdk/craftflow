@@ -23,6 +23,10 @@ from collections import Counter
 from pathlib import Path
 from typing import Any, Dict, List
 
+from craftflow_shell_unwrap import expand as expand_shell_command
+
+UNWRAPPED_FLAG = "craftflow_unwrapped"
+
 TOOL_ALIASES = {
     "run_terminal_command": "Bash",
     "Shell": "Bash",
@@ -101,7 +105,23 @@ def normalize(payload: Dict[str, Any]) -> Dict[str, Any]:
     Tool events whose shape the guards can't check are counted (see _audit)."""
     out = _normalize(payload)
     _audit(out)
-    return out
+    return _unwrap_bash(out)
+
+
+def _unwrap_bash(payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Append the commands hidden in $(...), sh -c, eval, subshells... as extra lines
+    (craftflow_shell_unwrap.py), so every Bash guard checks them like top-level ones.
+    The flag keeps a second normalize (Cursor adapter, then the guard) from repeating it."""
+    if not isinstance(payload, dict) or payload.get("tool_name") != "Bash" or payload.get(UNWRAPPED_FLAG):
+        return payload
+    tool_input = payload.get("tool_input")
+    command = tool_input.get("command") if isinstance(tool_input, dict) else None
+    if not isinstance(command, str):
+        return payload
+    expanded = expand_shell_command(command)
+    if expanded == command:
+        return payload
+    return {**payload, "tool_input": {**tool_input, "command": expanded}, UNWRAPPED_FLAG: True}
 
 
 def _normalize(payload: Dict[str, Any]) -> Dict[str, Any]:

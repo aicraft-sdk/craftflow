@@ -8,7 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
-## [1.59.1-dev.4] - 2026-12-10
+## [1.59.1] - 2026-12-10
+
+### Fixes
+
+- guards check commands hidden in $(...), sh -c, eval and subshells (#144)
 
 ## [1.59.0] - 2026-12-10
 

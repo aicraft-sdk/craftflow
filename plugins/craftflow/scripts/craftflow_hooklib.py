@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import craftflow_fcntl_compat as fcntl  # fcntl on POSIX; an msvcrt-backed flock on Windows
 from craftflow_host_payload import normalize as normalize_host_payload
+from craftflow_shell_unwrap import is_control_token
 import hashlib
 import io
 import json
@@ -1775,7 +1776,7 @@ def split_subcommands(command: str) -> list:
     subcommands = []
     current: list = []
     for token in tokens:
-        if token in CONTROL_OPERATORS:
+        if is_control_token(token):
             if current:
                 subcommands.append(current)
             current = []

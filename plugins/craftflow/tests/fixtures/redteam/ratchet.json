@@ -1,5 +1,5 @@
 {
   "_comment": "Exact counts of known_gap (attacks.jsonl) and known_false_deny (benign.jsonl) markers. Lower them when a fix removes markers. Raising either needs a reviewer to agree the new marker is an accepted gap.",
-  "known_gaps": 83,
-  "known_false_denies": 29
+  "known_gaps": 32,
+  "known_false_denies": 28
 }
