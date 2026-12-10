@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.58.0] - 2026-12-10
+
+### Features
+
+- one-line install with auto-update for Claude Code and Grok Build (#137)
+
 ## [1.57.0] - 2026-12-10
 
 ### Features
