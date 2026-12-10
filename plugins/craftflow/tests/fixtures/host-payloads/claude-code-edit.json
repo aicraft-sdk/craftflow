@@ -1,0 +1,1 @@
+{"session_id": "s1", "transcript_path": "/tmp/t.jsonl", "cwd": "/work/project", "permission_mode": "acceptEdits", "hook_event_name": "PreToolUse", "tool_name": "Edit", "tool_input": {"file_path": "/work/project/src/a.py", "old_string": "a", "new_string": "b", "replace_all": false}, "tool_use_id": "toolu_02"}

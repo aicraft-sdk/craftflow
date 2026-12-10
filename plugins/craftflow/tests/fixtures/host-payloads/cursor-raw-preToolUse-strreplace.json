@@ -1,0 +1,1 @@
+{"conversation_id": "c1", "generation_id": "g1", "hook_event_name": "preToolUse", "tool_name": "StrReplace", "tool_input": {"path": "/work/project/src/a.py", "old_string": "a", "new_string": "b"}, "workspace_roots": ["/work/project"]}

@@ -1,0 +1,1 @@
+{"session_id": "g1", "cwd": "/work/project", "hook_event_name": "PreToolUse", "tool_name": "run_terminal_command", "tool_input": {"command": "pytest -q"}}
