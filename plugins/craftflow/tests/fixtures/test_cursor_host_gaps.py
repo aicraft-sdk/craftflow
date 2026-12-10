@@ -106,6 +106,12 @@ def test_edit_alias() -> None:
             denied = r.returncode == 2 or '"deny"' in r.stdout
             check("Cursor StrReplace on a memory file is denied (%s)" % sorted(tool_input)[0], denied,
                   f"rc={r.returncode} out={r.stdout[-300:]!r} err={r.stderr[-300:]!r}")
+        # Cursor's real Shell payload: no top-level cwd, tool_input.cwd "" (Cursor 3.33 capture, 2026-12-10).
+        shell = {"tool_name": "Shell", "tool_input": {"command": "echo X >> .craftflow/state/project/patterns.md",
+                                                      "cwd": ""}, "workspace_roots": [str(root)]}
+        r = _adapter("craftflow_pretooluse_guard.py", shell, root, tool="Bash")
+        check("Cursor Shell redirect to a memory file without a payload cwd is denied",
+              r.returncode == 2 or '"deny"' in r.stdout, f"rc={r.returncode} out={r.stdout[-300:]!r}")
         fine = {"tool_name": "StrReplace", "tool_input": {"file_path": str(root / "calc.py")}, "cwd": str(root)}
         r = _adapter("craftflow_pretooluse_guard.py", fine, root, tool="Edit,Write")
         check("Cursor StrReplace on an ordinary file passes", r.returncode == 0 and '"deny"' not in r.stdout,

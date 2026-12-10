@@ -108,6 +108,14 @@ def normalize_input(cursor_payload, event_override):
 
     # Cursor names its tools Shell, StrReplace, ...; the guards (and the --tool filters in hooks.json) say Bash,
     # Edit, ..., so map before filtering, or every Edit/Bash guard is a silent no-op on Cursor.
+    # Cursor's preToolUse payload has no top-level cwd (Shell carries tool_input.cwd, often ""), and the Bash guards
+    # resolve relative redirect targets against it: without one, `echo x >> .craftflow/state/...` was allowed.
+    if not normalized.get("cwd"):
+        roots = cursor_payload.get("workspace_roots") or []
+        tool_cwd = normalized["tool_input"].get("cwd") if isinstance(normalized["tool_input"], dict) else ""
+        normalized["cwd"] = (tool_cwd or (roots[0] if roots and isinstance(roots[0], str) else "")
+                             or os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
+
     return normalize_host_payload(normalized)
 
 
