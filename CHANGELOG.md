@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.57.0] - 2026-12-10
+
+### Features
+
+- Cursor/Grok Build test harness and Grok guard support (#136)
+
 ## [1.56.0] - 2026-12-09
 
 ### Features
