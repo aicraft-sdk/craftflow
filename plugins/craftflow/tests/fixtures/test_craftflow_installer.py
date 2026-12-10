@@ -294,6 +294,52 @@ def test_keep_cursor_and_dry_run() -> None:
         sb.close()
 
 
+ADAPTER = 'python3 "/x/.local/share/craftflow/plugins/craftflow/scripts/craftflow_cursor_adapter.py" "/x/g.py"'
+
+
+def _seed_cursor_hooks(sb: Sandbox) -> dict:
+    data = {"version": 1, "hooks": {
+        "sessionStart": [{"command": ADAPTER + " --event SessionStart"}, {"command": "/usr/local/bin/my-hook"}],
+        "preToolUse": [{"command": ADAPTER + " --event PreToolUse", "matcher": "Shell"}],
+    }}
+    sb.cursor.mkdir(parents=True, exist_ok=True)
+    (sb.cursor / "hooks.json").write_text(json.dumps(data))
+    return data
+
+
+def test_cursor_hooks_left_to_the_claude_plugin() -> None:
+    name = "installer/cursor-hooks-deduped"
+    sb = Sandbox(("claude",))
+    try:
+        _seed_cursor_hooks(sb)
+        res = sb.run()
+        data = json.loads((sb.cursor / "hooks.json").read_text())
+        if res.returncode != 0 or data["hooks"] != {"sessionStart": [{"command": "/usr/local/bin/my-hook"}]}:
+            fail(name, f"rc={res.returncode} hooks={data['hooks']}")
+            return
+        if not (sb.cursor / "hooks.json.craftflow-backup").is_file():
+            fail(name, "no backup of ~/.cursor/hooks.json")
+            return
+        ok(name)
+    finally:
+        sb.close()
+
+
+def test_cursor_hooks_kept_without_claude_or_with_keep() -> None:
+    name = "installer/cursor-hooks-kept"
+    for hosts, args in ((("grok",), ()), (("claude",), ("--keep-cursor",))):
+        sb = Sandbox(hosts)
+        try:
+            seeded = _seed_cursor_hooks(sb)
+            sb.run(*args)
+            if json.loads((sb.cursor / "hooks.json").read_text()) != seeded:
+                fail(name, f"hosts={hosts} args={args}: ~/.cursor/hooks.json changed")
+                return
+        finally:
+            sb.close()
+    ok(name)
+
+
 def test_no_host_and_bad_host() -> None:
     name = "installer/no-host-exit-2"
     sb = Sandbox(())
@@ -328,7 +374,8 @@ def main() -> int:
     for t in (test_both_hosts_fresh_install, test_rerun_is_idempotent,
               test_existing_settings_kept_and_invalid_json_untouched, test_hand_written_block_left_alone,
               test_grok_only_writes_grok_rule, test_cursor_copies_retired_not_deleted, test_keep_cursor_and_dry_run,
-              test_no_host_and_bad_host, test_install_sh_runs_local_install_py):
+              test_no_host_and_bad_host, test_install_sh_runs_local_install_py,
+              test_cursor_hooks_left_to_the_claude_plugin, test_cursor_hooks_kept_without_claude_or_with_keep):
         try:
             t()
         except Exception as exc:

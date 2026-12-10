@@ -10,6 +10,10 @@ For each host it finds on PATH it:
           plugins at every session start. With no Claude Code on the machine the router block goes to
           ~/.grok/rules/craftflow.md instead.
 
+When Claude Code is set up and Cursor is on the machine, it removes Craftflow's entries from ~/.cursor/hooks.json
+(written by install-cursor.sh). Cursor imports Claude Code plugins and runs their hooks by default (Settings > Agents >
+Third-Party Imports), so the plugin, which updates itself, is Cursor's one hook source; both would run every guard twice.
+
 When Grok is set up it also retires the old install-cursor.sh copies in ~/.cursor (moved, never deleted, to
 ~/.cursor/craftflow-retired/<time>/), because Grok loads the stale ~/.cursor/skills copies next to the plugin.
 
@@ -68,6 +72,7 @@ class Installer:
         self.grok_dir = Path(os.environ.get("GROK_HOME") or self.home / ".grok")
         self.cursor_dir = Path(os.environ.get("CURSOR_HOME") or self.home / ".cursor")
         self.failures: list[str] = []
+        self.claude_plugin_ok = False
 
     # ---- output and commands -------------------------------------------------------------------------------
     def say(self, msg: str) -> None:
@@ -123,6 +128,11 @@ class Installer:
     # ---- Claude Code ---------------------------------------------------------------------------------------
     def setup_claude(self, exe: str) -> None:
         self.say("-> Claude Code")
+        failures_before = len(self.failures)
+        self._setup_claude(exe)
+        self.claude_plugin_ok = len(self.failures) == failures_before
+
+    def _setup_claude(self, exe: str) -> None:
         known = {str(m.get("name")) for m in self.list_json(exe, "plugin", "marketplace", "list", "--json")
                  if isinstance(m, dict)}
         if MARKETPLACE in known:
@@ -174,6 +184,55 @@ class Installer:
             shutil.copy2(path, path.with_name("settings.json.craftflow-backup"))
         path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
         self.say(f"  [ok] auto-update on for the {MARKETPLACE} marketplace; state folders allowed ({path})")
+
+    # ---- Cursor --------------------------------------------------------------------------------------------
+    def dedupe_cursor_hooks(self) -> None:
+        """Drop install-cursor.sh hook entries: Cursor already runs the Claude Code plugin's hooks."""
+        files = [self.cursor_dir / "hooks.json"]
+        if self.args.clean_project_hooks:
+            files.append(self._project_root() / ".cursor" / "hooks.json")
+        for path in dict.fromkeys(files):
+            self._strip_craftflow_entries(path)
+
+    def _project_root(self) -> Path:
+        try:
+            res = subprocess.run(["git", "rev-parse", "--show-toplevel"], capture_output=True, text=True, timeout=30)
+            if res.returncode == 0 and res.stdout.strip():
+                return Path(res.stdout.strip())
+        except (OSError, subprocess.TimeoutExpired):
+            pass
+        return Path.cwd()
+
+    def _strip_craftflow_entries(self, path: Path) -> None:
+        if not path.is_file():
+            return
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (json.JSONDecodeError, OSError) as exc:
+            self.say(f"  [!] {path} could not be read ({exc}); left it alone")
+            return
+        hooks = data.get("hooks") if isinstance(data, dict) else None
+        if not isinstance(hooks, dict):
+            return
+        removed = 0
+        for event, entries in list(hooks.items()):
+            if not isinstance(entries, list):
+                continue
+            kept = [e for e in entries if not _is_craftflow_cursor_entry(e)]
+            removed += len(entries) - len(kept)
+            if kept:
+                hooks[event] = kept
+            else:
+                del hooks[event]
+        if not removed:
+            return
+        if self.args.dry_run:
+            self.say(f"  (dry run) would remove {removed} Craftflow entries from {path}")
+            return
+        shutil.copy2(path, path.with_name("hooks.json.craftflow-backup"))
+        path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+        self.say(f"  [ok] removed {removed} Craftflow entries from {path}: Cursor runs the plugin's hooks instead "
+                 "(backup: hooks.json.craftflow-backup)")
 
     # ---- Grok Build ----------------------------------------------------------------------------------------
     def setup_grok(self, exe: str, claude_present: bool) -> None:
@@ -288,6 +347,9 @@ class Installer:
         self.check_python3()
         if claude:
             self.setup_claude(claude)
+            if self.claude_plugin_ok and self.cursor_dir.is_dir() and not self.args.keep_cursor:
+                self.say("-> Cursor")
+                self.dedupe_cursor_hooks()
         if grok:
             self.setup_grok(grok, claude_present=bool(claude))
         self.say("")
@@ -300,6 +362,11 @@ class Installer:
         return 0
 
 
+def _is_craftflow_cursor_entry(entry: object) -> bool:
+    command = entry.get("command") if isinstance(entry, dict) else None
+    return isinstance(command, str) and "craftflow_cursor_adapter.py" in command
+
+
 def parse_args(argv: list[str]) -> argparse.Namespace:
     env = os.environ
     p = argparse.ArgumentParser(description="Install Craftflow for Claude Code and Grok Build, with auto-update.")
@@ -310,7 +377,10 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p.add_argument("--dry-run", action="store_true", default=env.get("CRAFTFLOW_DRY_RUN") == "1",
                    help="print what would change, change nothing")
     p.add_argument("--keep-cursor", action="store_true", default=env.get("CRAFTFLOW_KEEP_CURSOR") == "1",
-                   help="leave old install-cursor.sh copies in ~/.cursor")
+                   help="leave old install-cursor.sh copies and hook entries in ~/.cursor")
+    p.add_argument("--clean-project-hooks", action="store_true",
+                   default=env.get("CRAFTFLOW_CLEAN_PROJECT_HOOKS") == "1",
+                   help="also remove install-cursor.sh hook entries from this project's .cursor/hooks.json")
     p.add_argument("--no-router-block", action="store_true", default=env.get("CRAFTFLOW_NO_ROUTER_BLOCK") == "1",
                    help="do not write the router block to CLAUDE.md or ~/.grok/rules")
     return p.parse_args(argv)

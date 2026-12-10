@@ -134,6 +134,8 @@ def _run_installer(args: list[str], home: Path, stdin: str | None = None, extra_
     env = dict(os.environ, HOME=str(home), HTTPS_PROXY="http://127.0.0.1:9", https_proxy="http://127.0.0.1:9")
     env.pop("CURSOR_RULES_DIR", None)
     env.pop("CURSOR_SKILLS_DIR", None)
+    env.pop("CLAUDE_CONFIG_DIR", None)
+    env.pop("CRAFTFLOW_CURSOR_HOOKS", None)
     env.update(extra_env or {})
     return subprocess.run(args, input=stdin, capture_output=True, text=True, timeout=60, env=env, cwd=str(home))
 
@@ -150,6 +152,25 @@ def test_install_cursor_copies_rules_from_local_checkout(tmp: Path) -> None:
         if not installed.is_file() or installed.read_bytes() != (PLUGIN_ROOT / "rules" / rule).read_bytes():
             fail(name, f"{rule} not copied from the local plugin folder (exit {result.returncode}): {result.stderr[-300:]}")
             return
+    ok(name)
+
+
+def test_install_cursor_leaves_hooks_to_installed_claude_plugin(tmp: Path) -> None:
+    name = "install-cursor/no-duplicate-hooks-with-claude-plugin"
+    home = tmp / "home"
+    plugins = home / ".claude" / "plugins"
+    plugins.mkdir(parents=True)
+    (plugins / "installed_plugins.json").write_text(json.dumps({"version": 2, "plugins": {"craftflow@craftflow": []}}))
+    hooks = home / ".cursor" / "hooks.json"
+    result = _run_installer(["bash", str(PLUGIN_ROOT / "install-cursor.sh")], home, stdin="")
+    if result.returncode != 0 or hooks.exists():
+        fail(name, f"hooks.json written although Cursor runs the Claude plugin's hooks (exit {result.returncode})")
+        return
+    result = _run_installer(["bash", str(PLUGIN_ROOT / "install-cursor.sh")], home, stdin="",
+                            extra_env={"CRAFTFLOW_CURSOR_HOOKS": "1"})
+    if result.returncode != 0 or not hooks.is_file():
+        fail(name, f"CRAFTFLOW_CURSOR_HOOKS=1 did not write hooks.json (exit {result.returncode}): {result.stderr[-300:]}")
+        return
     ok(name)
 
 
@@ -186,6 +207,7 @@ def main() -> int:
             test_selfcheck_scope_is_hook_registered_scripts,
             test_selfcheck_reports_broken_module_a_hook_imports,
             test_install_cursor_copies_rules_from_local_checkout,
+            test_install_cursor_leaves_hooks_to_installed_claude_plugin,
             test_install_cursor_offline_without_checkout_fails_closed,
             test_install_cursor_ref_pins_download_url,
         ]

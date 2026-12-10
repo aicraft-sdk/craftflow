@@ -198,7 +198,15 @@ if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
     echo "    (shallow or partial checkout? cannot install Cursor write-guard hooks)" >&2
     exit 1
   fi
-  if ! command -v python3 >/dev/null 2>&1; then
+  # Cursor imports installed Claude Code plugins and runs their hooks (Settings > Agents > Third-Party Imports, on by
+  # default). With the craftflow Claude Code plugin installed, writing the same guards here would run each one twice,
+  # and these copies point at this checkout, which never updates itself. The plugin is the one hook source then.
+  CLAUDE_PLUGINS_JSON="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/installed_plugins.json"
+  if [ "${CRAFTFLOW_CURSOR_HOOKS:-}" != "1" ] && [ -f "$CLAUDE_PLUGINS_JSON" ] &&
+     grep -q '"craftflow@craftflow"' "$CLAUDE_PLUGINS_JSON"; then
+    echo "  ✓ skipped: the Claude Code plugin craftflow@craftflow is installed and Cursor runs its hooks itself."
+    echo "    Writing them here too would run every guard twice. Set CRAFTFLOW_CURSOR_HOOKS=1 to write them anyway."
+  elif ! command -v python3 >/dev/null 2>&1; then
     echo "  ⚠ python3 not found — skipping hooks.json install (write-guard enforcement will" >&2
     echo "    NOT be active in Cursor for this project). Install python3 and re-run this script." >&2
   else

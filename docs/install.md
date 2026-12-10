@@ -59,6 +59,7 @@ host found on `PATH`:
 |---|---|
 | Claude Code (`claude`) | Adds the `aicraft-sdk/craftflow` marketplace once, then installs `craftflow@craftflow --scope user` (or updates it). Sets `autoUpdate: true` on the `craftflow` entry of `extraKnownMarketplaces` in `~/.claude/settings.json`, merges the six state-folder permissions of [step 3](#3-allow-the-state-folders), and writes the router block of [step 2](#2-tell-claude-code-to-use-the-router) into `~/.claude/CLAUDE.md` between `<!-- craftflow:begin -->` / `<!-- craftflow:end -->` markers. A block you added by hand is left alone. An invalid `settings.json` is reported and never rewritten; a valid one is backed up to `settings.json.craftflow-backup` first |
 | Grok Build (`grok`) | `grok plugin marketplace add aicraft-sdk/craftflow` once, then `grok plugin install craftflow --trust` (or `update`). Grok updates installed plugins at every session start. With no Claude Code on the machine, the router block goes to `~/.grok/rules/craftflow.md`; otherwise Grok reads it from `~/.claude/CLAUDE.md`. Old `install-cursor.sh` copies in `~/.cursor` (the two `.mdc` rules, the four skill folders, `*.stale-backup-*` folders and the `~/.cursor/craftflow` link) are moved to `~/.cursor/craftflow-retired/<time>/`, because Grok would otherwise load the stale skills. Only folders the old script marked as its own move; nothing is deleted. Skipped while `cursor-agent` is still installed |
+| Cursor (`~/.cursor` present) | After Claude Code is set up: removes the `craftflow_cursor_adapter.py` entries from `~/.cursor/hooks.json` (backup `hooks.json.craftflow-backup`), because Cursor already runs the plugin's hooks. Other entries stay |
 
 Options, as flags (`| bash -s -- --dry-run`) or environment variables (the only way with `install.ps1`):
 
@@ -66,7 +67,8 @@ Options, as flags (`| bash -s -- --dry-run`) or environment variables (the only 
 |---|---|---|
 | `--dry-run` | `CRAFTFLOW_DRY_RUN=1` | Print what would change; change nothing |
 | `--hosts claude,grok` | `CRAFTFLOW_HOSTS` | Set up only these hosts (default: every one found) |
-| `--keep-cursor` | `CRAFTFLOW_KEEP_CURSOR=1` | Leave the old `~/.cursor` copies where they are |
+| `--keep-cursor` | `CRAFTFLOW_KEEP_CURSOR=1` | Leave the old `~/.cursor` copies and hook entries where they are |
+| `--clean-project-hooks` | `CRAFTFLOW_CLEAN_PROJECT_HOOKS=1` | Also remove `install-cursor.sh` entries from this project's `.cursor/hooks.json` |
 | `--no-router-block` | `CRAFTFLOW_NO_ROUTER_BLOCK=1` | Do not write the router block |
 | `--repo owner/repo` | `CRAFTFLOW_MARKETPLACE` | Another marketplace source, for a fork |
 | | `CRAFTFLOW_REF=<tag>` | Fetch `install.py` from that tag or branch instead of `main` |
@@ -223,9 +225,18 @@ honors. Live checks: [cursor-testing.md](../plugins/craftflow/docs/cursor-testin
 
 ## Cursor
 
-For the older Cursor agent CLI (`cursor-agent`) and Cursor Cloud Agent setups. On Grok Build use the
-[one-line install](#one-line-install) instead. This installer script copies the rules, links the skills and writes
-the hooks. Run it from a local clone, inside each project you want covered.
+**Hooks come from the Claude Code plugin.** Cursor imports installed Claude Code plugins and runs their hooks
+(Settings > Agents > Third-Party Imports, on by default; the hooks list shows them under `craftflow`). So on a machine
+with the plugin, run the [one-line install](#one-line-install): the plugin updates itself, and the installer removes
+any Craftflow entries `install-cursor.sh` left in `~/.cursor/hooks.json` (add `--clean-project-hooks` inside a project
+to clean its `.cursor/hooks.json` too). Two copies would run every guard twice. Cursor hands imported hooks its own
+tool names (`Shell`, `StrReplace`, ...); the guards map them back (`scripts/craftflow_host_payload.py`).
+
+`install-cursor.sh` below is still what installs the Cursor router rule and skills, and the hooks where there is no
+Claude Code plugin (Cursor Cloud Agent, a machine without Claude Code). When `craftflow@craftflow` is installed it
+skips the hooks step; `CRAFTFLOW_CURSOR_HOOKS=1` writes them anyway. Run from a folder outside any git repository
+(your home folder, for example), it writes the hooks to `~/.cursor/hooks.json`, which then applies to every project.
+The script copies the rules, links the skills and writes the hooks. Run it from a local clone, inside each project you want covered.
 
 ```bash
 git clone https://github.com/aicraft-sdk/craftflow.git ~/craftflow
@@ -257,6 +268,7 @@ Options, as environment variables:
 | `CRAFTFLOW_REF=<tag>` | Download the rules from that tag or commit instead of `main` (curl-piped installs only) |
 | `CRAFTFLOW_OFFLINE=1` | Never download; fail if there is no local plugin folder |
 | `CRAFTFLOW_CURSOR_PERMISSIONS=1` | Write the `.cursor/cli.json` allowlist without asking |
+| `CRAFTFLOW_CURSOR_HOOKS=1` | Write `.cursor/hooks.json` even though the Claude Code plugin is installed (guards then run twice) |
 
 **Curl-only install.** `curl -fsSL https://raw.githubusercontent.com/aicraft-sdk/craftflow/main/plugins/craftflow/install-cursor.sh | bash`
 installs only the two rules. With no clone on disk it cannot link the skills or write `hooks.json`, so the router file
