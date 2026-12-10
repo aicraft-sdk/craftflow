@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.59.0] - 2026-12-10
+
+### Features
+
+- dev pre-release channel (#143)
+
+### Tests
+
+- guard red team with a ratchet, plus a fail-open counter (#142)
+
 ## [1.58.2] - 2026-12-10
 
 ### Fixes
