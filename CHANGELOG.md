@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.58.2] - 2026-12-10
+
+### Fixes
+
+- Cursor adapter fills the payload cwd for the Bash guards (#140)
+
 ## [1.58.1] - 2026-12-10
 
 ### Fixes
