@@ -4,7 +4,7 @@ How to install, check, update and remove Craftflow on each host it supports, and
 Craftflow is and how a request moves through it, read [How Craftflow works](how-it-works.md). For a map of every
 feature, read the [feature index](features.md).
 
-**Contents:** [Pick your host](#pick-your-host) · [Requirements](#requirements) ·
+**Contents:** [Pick your host](#pick-your-host) · [Requirements](#requirements) · [One-line install](#one-line-install) ·
 [Claude Code](#claude-code) · [Grok Build (formerly Cursor)](#grok-build) · [Cursor](#cursor) · [Cursor Cloud Agent and other overlays](#cursor-cloud-agent-and-other-overlays) ·
 [Cloud and CI containers](#cloud-and-ci-containers) · [Windows notes](#windows-notes) ·
 [Limitations by host](#limitations-by-host) · [Troubleshooting](#troubleshooting)
@@ -17,12 +17,12 @@ makes Claude Code or Cursor follow this guide for you.
 ```mermaid
 flowchart TD
     Q{Where does the agent run?}
-    Q -->|Claude Code CLI, desktop or IDE extension| CC[Claude Code install<br/>plugin marketplace, once per machine]
-    Q -->|Cursor agent mode, on your machine| CU[Cursor install<br/>install-cursor.sh, once per project]
+    Q -->|Claude Code or Grok Build, on your machine| OL[One-line install<br/>install.sh / install.ps1, once per machine]
+    Q -->|Older cursor-agent CLI, on your machine| CU[Cursor install<br/>install-cursor.sh, once per project]
     Q -->|Cursor Cloud Agent, or a tool that provisions Cursor for you| OV[Overlay setup<br/>rules and hooks come from the repo]
     Q -->|Cloud or CI container running Claude Code| CI[Container setup<br/>install in the setup script]
     Q -->|Another agent CLI with no Craftflow adapter| HL[Hookless<br/>router text only, no enforcement]
-    CC --> V[Check the install]
+    OL --> V[Check the install]
     CU --> V
     OV --> V
     CI --> V
@@ -38,7 +38,50 @@ flowchart TD
 | Git | Needed for BUILD worktrees and the commit guards | Same |
 | Source | Nothing to clone: the plugin installs from the `aicraft-sdk/craftflow` marketplace | A local clone of `aicraft-sdk/craftflow` (the curl-only install skips the skills and hooks) |
 
+## One-line install
+
+For Claude Code and Grok Build. Nothing to clone: the installer uses each host's own plugin marketplace.
+
+```bash
+# macOS, Linux, Git Bash on Windows
+curl -fsSL https://raw.githubusercontent.com/aicraft-sdk/craftflow/main/install.sh | bash
+```
+
+```powershell
+# Windows PowerShell
+irm https://raw.githubusercontent.com/aicraft-sdk/craftflow/main/install.ps1 | iex
+```
+
+Both fetch `install.py` and run it with Python 3.9+ (on Windows they skip a Microsoft Store `python` stub). For each
+host found on `PATH`:
+
+| Host | What it does |
+|---|---|
+| Claude Code (`claude`) | Adds the `aicraft-sdk/craftflow` marketplace once, then installs `craftflow@craftflow --scope user` (or updates it). Sets `autoUpdate: true` on the `craftflow` entry of `extraKnownMarketplaces` in `~/.claude/settings.json`, merges the six state-folder permissions of [step 3](#3-allow-the-state-folders), and writes the router block of [step 2](#2-tell-claude-code-to-use-the-router) into `~/.claude/CLAUDE.md` between `<!-- craftflow:begin -->` / `<!-- craftflow:end -->` markers. A block you added by hand is left alone. An invalid `settings.json` is reported and never rewritten; a valid one is backed up to `settings.json.craftflow-backup` first |
+| Grok Build (`grok`) | `grok plugin marketplace add aicraft-sdk/craftflow` once, then `grok plugin install craftflow --trust` (or `update`). Grok updates installed plugins at every session start. With no Claude Code on the machine, the router block goes to `~/.grok/rules/craftflow.md`; otherwise Grok reads it from `~/.claude/CLAUDE.md`. Old `install-cursor.sh` copies in `~/.cursor` (the two `.mdc` rules, the four skill folders, `*.stale-backup-*` folders and the `~/.cursor/craftflow` link) are moved to `~/.cursor/craftflow-retired/<time>/`, because Grok would otherwise load the stale skills. Only folders the old script marked as its own move; nothing is deleted. Skipped while `cursor-agent` is still installed |
+
+Options, as flags (`| bash -s -- --dry-run`) or environment variables (the only way with `install.ps1`):
+
+| Flag | Variable | Effect |
+|---|---|---|
+| `--dry-run` | `CRAFTFLOW_DRY_RUN=1` | Print what would change; change nothing |
+| `--hosts claude,grok` | `CRAFTFLOW_HOSTS` | Set up only these hosts (default: every one found) |
+| `--keep-cursor` | `CRAFTFLOW_KEEP_CURSOR=1` | Leave the old `~/.cursor` copies where they are |
+| `--no-router-block` | `CRAFTFLOW_NO_ROUTER_BLOCK=1` | Do not write the router block |
+| `--repo owner/repo` | `CRAFTFLOW_MARKETPLACE` | Another marketplace source, for a fork |
+| | `CRAFTFLOW_REF=<tag>` | Fetch `install.py` from that tag or branch instead of `main` |
+
+Then restart the host. In Grok Build, run `/hooks-trust` once in each project: Grok runs plugin hooks only in trusted
+folders. Re-running the installer is safe and also works as a manual update.
+
+**How updates arrive.** Claude Code refreshes a marketplace with `autoUpdate: true` in the background and installs
+the new version; a running session keeps the old one until restart. Grok Build checks its marketplaces at each session
+start. Run `claude plugin list` or `grok plugin list` to see the version. If a version stays behind, update by hand
+([Update](#update)) and report it: Claude Code has had reports of third-party marketplaces not auto-updating.
+
 ## Claude Code
+
+The [one-line install](#one-line-install) does steps 1 to 3 for you. By hand:
 
 ### 1. Install the plugin
 
@@ -111,6 +154,9 @@ current workflow. At every session start a self-check imports each hook script a
 
 ### Update
 
+Automatic when `autoUpdate` is on for the `craftflow` marketplace (the one-line installer sets it; in Claude Code you
+can also turn it on under `/plugin`, Marketplaces). By hand:
+
 ```bash
 claude plugin marketplace update craftflow
 claude plugin update craftflow@craftflow
@@ -147,26 +193,38 @@ claude --plugin-dir /path/to/craftflow/plugins/craftflow
 
 ## Grok Build
 
-Cursor was renamed Grok Build on 2026-11-30, and its CLI is now `grok`. Grok loads Claude Code plugins and
-`~/.claude/settings.json` hooks, so **Craftflow reaches Grok through the Claude Code plugin**, not through
-`install-cursor.sh`. Checked on grok 2.0.15 against its bundled user guide (`~/.grok/docs/user-guide/`):
+Cursor was renamed Grok Build on 2026-11-30, and its CLI is now `grok`. Use the [one-line install](#one-line-install):
+it installs Craftflow as a Grok plugin from the same marketplace, and Grok keeps it current by itself. Checked on grok
+2.0.15 against its bundled user guide (`~/.grok/docs/user-guide/`, chapters 09 Plugins and 12 Project Rules).
 
-1. Install or update the Claude Code plugin ([Claude Code](#claude-code)). Grok reads the same
-   `~/.claude/plugins` cache, so an old cache means old Craftflow in Grok too: run
-   `claude plugin update craftflow@craftflow` after each release. `grok inspect` lists the plugin and its hooks.
-2. Trust each project in Grok (`/hooks-trust` in an interactive session). Grok skips plugin and project hooks in an
+By hand:
+
+```bash
+grok plugin marketplace add aicraft-sdk/craftflow
+grok plugin install craftflow --trust
+```
+
+1. Grok updates plugins at every session start unless `plugin_auto_update = false` is set. `grok plugin update
+   craftflow` updates on demand; `grok inspect` lists the plugin, its skills and hooks.
+2. Grok also loads Claude Code plugins from `~/.claude/plugins`. When both are present the higher-priority copy of
+   `craftflow` wins; with auto-update on in both hosts they are the same version.
+3. Trust each project in Grok (`/hooks-trust` in an interactive session). Grok skips plugin and project hooks in an
    untrusted folder, so until then no Craftflow guard runs.
-3. The guards map Grok's tool names (`run_terminal_command`, `search_replace`, `write`, ...) and its `path` /
+4. The router entry line comes from `~/.claude/CLAUDE.md` (Grok reads it while Claude compatibility is on, the
+   default) or from `~/.grok/rules/craftflow.md`.
+5. The guards map Grok's tool names (`run_terminal_command`, `search_replace`, `write`, ...) and its `path` /
    `contents` keys to Claude Code's (`scripts/craftflow_host_payload.py`).
 
-What `install-cursor.sh` sets up is not used by Grok: Grok skips flat Cursor entries in `.cursor/hooks.json` (the
-`cursor_hook_entries` feature is off by default) and `.mdc` rules in a subfolder such as `~/.cursor/rules/core/`.
-The script says so when it finds Grok. Grok ignores the Stop hook's `followup_message`; the Claude Code stop gate
-already uses `decision: block`, which Grok honors. Live checks: [cursor-testing.md](../plugins/craftflow/docs/cursor-testing.md).
+What `install-cursor.sh` sets up is not used by Grok's hooks: Grok skips flat Cursor entries in `.cursor/hooks.json`
+(the `cursor_hook_entries` feature is off by default) and `.mdc` rules in a subfolder such as `~/.cursor/rules/core/`.
+It does load the `~/.cursor/skills` copies, which never update, so the one-line installer moves them aside. Grok
+ignores the Stop hook's `followup_message`; the Claude Code stop gate already uses `decision: block`, which Grok
+honors. Live checks: [cursor-testing.md](../plugins/craftflow/docs/cursor-testing.md).
 
 ## Cursor
 
-Cursor has no plugin marketplace for Craftflow, so an installer script copies the rules, links the skills and writes
+For the older Cursor agent CLI (`cursor-agent`) and Cursor Cloud Agent setups. On Grok Build use the
+[one-line install](#one-line-install) instead. This installer script copies the rules, links the skills and writes
 the hooks. Run it from a local clone, inside each project you want covered.
 
 ```bash

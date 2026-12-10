@@ -146,7 +146,21 @@ A per-dispatch `model` parameter overrides the pin. Cursor cannot select custom 
 
 ## Install
 
-The full guide is [docs/install.md](docs/install.md): Claude Code, Cursor, Cursor Cloud Agent and other overlays, cloud and CI containers, Windows notes, troubleshooting, and a limitations table per host.
+The full guide is [docs/install.md](docs/install.md): Claude Code, Grok Build, Cursor, Cursor Cloud Agent and other overlays, cloud and CI containers, Windows notes, troubleshooting, and a limitations table per host.
+
+### One line (Claude Code and Grok Build)
+
+No clone needed. Needs Python 3.9+ and `claude` and/or `grok` on `PATH`.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/aicraft-sdk/craftflow/main/install.sh | bash
+```
+
+```powershell
+irm https://raw.githubusercontent.com/aicraft-sdk/craftflow/main/install.ps1 | iex
+```
+
+It installs the plugin from the `aicraft-sdk/craftflow` marketplace into every host it finds, turns on automatic updates (Claude Code marketplace `autoUpdate`; Grok Build updates its plugins at each session start), allows the `.craftflow` state folders, adds the router block, and moves old `install-cursor.sh` copies out of `~/.cursor`. Safe to re-run. Restart the host afterwards; in Grok Build run `/hooks-trust` once per project. Details: [docs/install.md](docs/install.md#one-line-install).
 
 ### Let your agent install it
 
@@ -212,9 +226,9 @@ Add these entries to the `permissions` array:
 
 **4. Restart Claude Code.** Craftflow is now active on every development task.
 
-**Cursor:** from a checkout of this repository, run `bash plugins/craftflow/install-cursor.sh` inside each project. It installs the always-on rule, links the `cursor-router`, `retro`, `status` and `failure-digest` skills, and writes the project's `.cursor/hooks.json`. Details, including the curl-piped install and Cursor Cloud Agent, are in the [install guide](docs/install.md#cursor).
+**Grok Build (formerly Cursor):** use the one-line install above. **Older Cursor agent CLI (`cursor-agent`) or Cursor Cloud Agent:** from a checkout of this repository, run `bash plugins/craftflow/install-cursor.sh` inside each project. It installs the always-on rule, links the `cursor-router`, `retro`, `status` and `failure-digest` skills, and writes the project's `.cursor/hooks.json`. Details, including the curl-piped install and Cursor Cloud Agent, are in the [install guide](docs/install.md#cursor).
 
-**Update:** run `claude plugin marketplace update craftflow`, then `claude plugin update craftflow@craftflow`, then restart Claude Code.
+**Update:** automatic once the one-line installer has run (or set `autoUpdate: true` on the `craftflow` entry of `extraKnownMarketplaces` in `~/.claude/settings.json`). By hand: `claude plugin marketplace update craftflow`, then `claude plugin update craftflow@craftflow`, then restart Claude Code.
 
 ## Benchmarks
 
