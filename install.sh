@@ -6,12 +6,17 @@
 # It fetches install.py next to this file (or from GitHub when piped) and runs it with Python 3.9+, which Craftflow's
 # hooks need anyway. Arguments pass through, e.g. `| bash -s -- --dry-run` or `--hosts grok`. See install.py --help.
 #
-# Environment: CRAFTFLOW_REF=<tag or branch> fetches install.py from that ref (default main). The other options
-# (CRAFTFLOW_HOSTS, CRAFTFLOW_DRY_RUN=1, CRAFTFLOW_KEEP_CURSOR=1, CRAFTFLOW_NO_ROUTER_BLOCK=1) are read by install.py.
+# Pre-release (dev) channel: `curl -fsSL .../install.sh | CRAFTFLOW_CHANNEL=dev bash`; CRAFTFLOW_CHANNEL=stable switches back.
+#
+# Environment: CRAFTFLOW_REF=<tag or branch> fetches install.py from that ref (default main, or dev on the dev channel).
+# The other options (CRAFTFLOW_CHANNEL, CRAFTFLOW_HOSTS, CRAFTFLOW_DRY_RUN=1, CRAFTFLOW_KEEP_CURSOR=1, CRAFTFLOW_NO_ROUTER_BLOCK=1) are read by install.py.
 set -euo pipefail
 export PYTHONUTF8=1 PYTHONIOENCODING=utf-8
 
-ref="${CRAFTFLOW_REF:-main}"
+channel="$(printf '%s' "${CRAFTFLOW_CHANNEL:-stable}" | tr '[:upper:]' '[:lower:]')"
+default_ref=main
+[ "$channel" = "dev" ] && default_ref=dev
+ref="${CRAFTFLOW_REF:-$default_ref}"
 url="https://raw.githubusercontent.com/aicraft-sdk/craftflow/${ref}/install.py"
 
 py=""

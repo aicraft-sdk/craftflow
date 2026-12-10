@@ -4,11 +4,12 @@
 #
 # It downloads install.py and runs it with Python 3.9+, which Craftflow's hooks need anyway. To pass options, set
 # them first, e.g. $env:CRAFTFLOW_DRY_RUN = "1" or $env:CRAFTFLOW_HOSTS = "grok". CRAFTFLOW_REF picks the tag or branch.
+# Pre-release (dev) channel: $env:CRAFTFLOW_CHANNEL = "dev" first; set it to "stable" and run again to switch back.
 $ErrorActionPreference = "Stop"
 $env:PYTHONUTF8 = "1"
 $env:PYTHONIOENCODING = "utf-8"
 
-$ref = if ($env:CRAFTFLOW_REF) { $env:CRAFTFLOW_REF } else { "main" }
+$ref = if ($env:CRAFTFLOW_REF) { $env:CRAFTFLOW_REF } elseif ("$env:CRAFTFLOW_CHANNEL".Trim().ToLower() -eq "dev") { "dev" } else { "main" }
 $url = "https://raw.githubusercontent.com/aicraft-sdk/craftflow/$ref/install.py"
 
 # `python3` and `python` can be the Microsoft Store stub, which opens the Store instead of running: test each one.

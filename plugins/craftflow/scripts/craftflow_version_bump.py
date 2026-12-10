@@ -102,7 +102,7 @@ def group_commits(commits: list[dict]) -> dict[str, list[dict]]:
 
 
 README_VERSION_LINE_RE = re.compile(r"^\*\*Current version:\*\* .+$", re.MULTILINE)
-DESCRIPTION_VERSION_RE = re.compile(r"craftflow v\d+\.\d+\.\d+")
+DESCRIPTION_VERSION_RE = re.compile(r"craftflow v\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?")
 CHANGELOG_SECTION_HEADER_RE = re.compile(r"^## \[", re.MULTILINE)
 
 # The 7 version-bearing files, relative to the subtree root, in the exact

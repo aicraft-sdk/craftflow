@@ -71,7 +71,8 @@ Options, as flags (`| bash -s -- --dry-run`) or environment variables (the only 
 | `--clean-project-hooks` | `CRAFTFLOW_CLEAN_PROJECT_HOOKS=1` | Also remove `install-cursor.sh` entries from this project's `.cursor/hooks.json` |
 | `--no-router-block` | `CRAFTFLOW_NO_ROUTER_BLOCK=1` | Do not write the router block |
 | `--repo owner/repo` | `CRAFTFLOW_MARKETPLACE` | Another marketplace source, for a fork |
-| | `CRAFTFLOW_REF=<tag>` | Fetch `install.py` from that tag or branch instead of `main` |
+| `--channel dev` | `CRAFTFLOW_CHANNEL=dev` | Follow the pre-release `dev` branch instead of `main` (Claude Code only). `--channel stable` switches back. See [Release channels](release-channels.md) |
+| | `CRAFTFLOW_REF=<tag>` | Fetch `install.py` from that tag or branch instead of `main` (`dev` on the dev channel) |
 
 Then restart the host. In Grok Build, run `/hooks-trust` once in each project: Grok runs plugin hooks only in trusted
 folders. Re-running the installer is safe and also works as a manual update.

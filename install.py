@@ -17,6 +17,11 @@ Third-Party Imports), so the plugin, which updates itself, is Cursor's one hook 
 When Grok is set up it also retires the old install-cursor.sh copies in ~/.cursor (moved, never deleted, to
 ~/.cursor/craftflow-retired/<time>/), because Grok loads the stale ~/.cursor/skills copies next to the plugin.
 
+Channels: `--channel dev` (or CRAFTFLOW_CHANNEL=dev) points Claude Code's craftflow marketplace at the mirror's `dev`
+branch, which carries pre-release builds (versions like 1.59.0-dev.48) for testing; `--channel stable`, the default,
+switches back. Switching re-adds the marketplace and reinstalls the plugin; settings under ~/.claude/craftflow stay.
+Grok Build stays on stable for now.
+
 Safe to re-run. Standard library only. Exit codes: 0 done, 1 a step failed, 2 no host found or bad arguments.
 """
 from __future__ import annotations
@@ -34,6 +39,8 @@ DEFAULT_REPO = "aicraft-sdk/craftflow"
 MARKETPLACE = "craftflow"
 PLUGIN = "craftflow"
 PLUGIN_ID = f"{PLUGIN}@{MARKETPLACE}"
+DEV_REF = "dev"  # the mirror branch that carries pre-release builds
+CHANNELS = ("stable", "dev")
 ENTRY_LINE = "[Craftflow]|entry: craftflow:craftflow-router"
 BLOCK_BEGIN = "<!-- craftflow:begin (managed by the Craftflow installer; edits inside are replaced) -->"
 BLOCK_END = "<!-- craftflow:end -->"
@@ -135,12 +142,20 @@ class Installer:
     def _setup_claude(self, exe: str) -> None:
         known = {str(m.get("name")) for m in self.list_json(exe, "plugin", "marketplace", "list", "--json")
                  if isinstance(m, dict)}
-        if MARKETPLACE in known:
+        current = self.current_claude_channel() if MARKETPLACE in known else None
+        if current is not None and current != self.args.channel:
+            self.say(f"  [ok] switching the {MARKETPLACE} marketplace from {current} to {self.args.channel}")
+            # Removing the marketplace also uninstalls the plugin, so the install below runs again.
+            if self.run(exe, "plugin", "marketplace", "remove", MARKETPLACE) is None:
+                return
+            if self.run(exe, "plugin", "marketplace", "add", self.marketplace_source()) is None:
+                return
+        elif MARKETPLACE in known:
             self.say(f"  [ok] marketplace {MARKETPLACE} already added; refreshing it")
             self.run(exe, "plugin", "marketplace", "update", MARKETPLACE)
         else:
             # `marketplace add` rewrites the settings entry and drops autoUpdate, so it must run before we set it.
-            if self.run(exe, "plugin", "marketplace", "add", self.args.repo) is None:
+            if self.run(exe, "plugin", "marketplace", "add", self.marketplace_source()) is None:
                 return
         installed = {str(p.get("id")) for p in self.list_json(exe, "plugin", "list", "--json") if isinstance(p, dict)}
         if PLUGIN_ID in installed:
@@ -152,6 +167,22 @@ class Installer:
         self.edit_claude_settings()
         if not self.args.no_router_block:
             self.write_router_block(self.claude_dir / "CLAUDE.md")
+
+    def marketplace_source(self) -> str:
+        return self.args.repo if self.args.channel == "stable" else f"{self.args.repo}#{DEV_REF}"
+
+    def current_claude_channel(self) -> str | None:
+        """The channel the craftflow marketplace follows now, from its settings entry; None when unknown."""
+        try:
+            data = json.loads((self.claude_dir / "settings.json").read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return None
+        markets = data.get("extraKnownMarketplaces") if isinstance(data, dict) else None
+        entry = markets.get(MARKETPLACE) if isinstance(markets, dict) else None
+        source = entry.get("source") if isinstance(entry, dict) else None
+        if not isinstance(source, dict):
+            return None
+        return "dev" if source.get("ref") == DEV_REF else "stable"
 
     def edit_claude_settings(self) -> None:
         path = self.claude_dir / "settings.json"
@@ -167,7 +198,10 @@ class Installer:
                 return
         before = json.dumps(data, sort_keys=True)
         markets = data.setdefault("extraKnownMarketplaces", {})
-        entry = markets.setdefault(MARKETPLACE, {"source": {"source": "github", "repo": self.args.repo}})
+        source = {"source": "github", "repo": self.args.repo}
+        if self.args.channel == "dev":
+            source["ref"] = DEV_REF
+        entry = markets.setdefault(MARKETPLACE, {"source": source})
         entry["autoUpdate"] = True
         allow = data.setdefault("permissions", {}).setdefault("allow", [])
         for rule in STATE_ALLOW:
@@ -237,6 +271,8 @@ class Installer:
     # ---- Grok Build ----------------------------------------------------------------------------------------
     def setup_grok(self, exe: str, claude_present: bool) -> None:
         self.say("-> Grok Build")
+        if self.args.channel == "dev":
+            self.say("  [i] Grok Build stays on the stable channel (dev is Claude Code only for now)")
         known = set()
         for m in self.list_json(exe, "plugin", "marketplace", "list", "--json"):
             if isinstance(m, dict):
@@ -336,6 +372,9 @@ class Installer:
         if bad:
             print(f"Unknown host(s): {', '.join(sorted(bad))}. Use claude, grok or both.", file=sys.stderr)
             return 2
+        if self.args.channel not in CHANNELS:
+            print(f"Unknown channel: {self.args.channel}. Use stable or dev.", file=sys.stderr)
+            return 2
         claude = self.find("claude") if "claude" in wanted else None
         grok = self.find("grok") if "grok" in wanted else None
         if not claude and not grok:
@@ -343,7 +382,7 @@ class Installer:
                   "this again. Other hosts: https://github.com/aicraft-sdk/craftflow/blob/main/docs/install.md",
                   file=sys.stderr)
             return 2
-        self.say(f"Craftflow installer (marketplace {self.args.repo})")
+        self.say(f"Craftflow installer (marketplace {self.args.repo}, channel {self.args.channel})")
         self.check_python3()
         if claude:
             self.setup_claude(claude)
@@ -357,6 +396,9 @@ class Installer:
             self.say(f"Finished with {len(self.failures)} problem(s); see the [x] lines above.")
             return 1
         self.say("Done. Restart Claude Code / Grok Build to load Craftflow; later releases install themselves.")
+        if self.args.channel == "dev":
+            self.say("Dev channel: you get pre-release builds. Switch back with --channel stable "
+                     "(or CRAFTFLOW_CHANNEL=stable).")
         if grok:
             self.say("Grok runs plugin hooks only in trusted folders: run /hooks-trust once in each project.")
         return 0
@@ -372,6 +414,8 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     p = argparse.ArgumentParser(description="Install Craftflow for Claude Code and Grok Build, with auto-update.")
     p.add_argument("--hosts", default=env.get("CRAFTFLOW_HOSTS", ""),
                    help="comma list of hosts to set up: claude, grok (default: every one found)")
+    p.add_argument("--channel", default=(env.get("CRAFTFLOW_CHANNEL") or "stable").strip().lower(),
+                   help="stable (default) or dev: dev follows the mirror's dev branch with pre-release builds")
     p.add_argument("--repo", default=env.get("CRAFTFLOW_MARKETPLACE", DEFAULT_REPO),
                    help=f"marketplace source (default {DEFAULT_REPO})")
     p.add_argument("--dry-run", action="store_true", default=env.get("CRAFTFLOW_DRY_RUN") == "1",

@@ -20,7 +20,7 @@ from pathlib import Path
 # root — so PLUGIN_ROOT would name a different directory here than it does one file over.
 SUBTREE_ROOT_DEFAULT = Path(__file__).resolve().parents[3]  # tools/craftflow-plugin
 
-DESCRIPTION_VERSION_RE = re.compile(r"craftflow v(\d+\.\d+\.\d+)")
+DESCRIPTION_VERSION_RE = re.compile(r"craftflow v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.]+)?)")
 README_VERSION_RE = re.compile(r"^\*\*Current version:\*\* (.+)$", re.MULTILINE)
 
 EXPECTED_MARKETPLACE_SOURCE = "./plugins/craftflow"

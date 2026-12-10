@@ -321,6 +321,15 @@ check_errors(
     0,
 )
 
+# --- Case 25/26: dev-channel pre-release versions (X.Y.Z-dev.N) ---
+print("\n[case 25: every field at a dev version -- no errors]")
+check_errors("no errors at 1.2.3-dev.4", evaluate_consistency(make_snapshot("1.2.3-dev.4")), 0)
+print("\n[case 26: description still at the stable version while the rest is dev -- 1 error]")
+snap = make_snapshot("1.2.3-dev.4")
+snap["marketplace"]["metadata"]["description"] = "craftflow v1.2.3 — owned orchestration flow."
+check_errors("1 error naming the stale description", evaluate_consistency(snap), 1,
+             contains="marketplace.json metadata.description")
+
 # --- Summary ---
 print(f"\n{'='*40}")
 print(f"Results: {PASS} passed, {FAIL} failed")

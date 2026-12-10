@@ -40,9 +40,21 @@ elif args[:3] == ["plugin", "marketplace", "add"]:
         os.makedirs(os.environ["CLAUDE_CONFIG_DIR"], exist_ok=True)
         p = os.path.join(os.environ["CLAUDE_CONFIG_DIR"], "settings.json")
         d = json.load(open(p)) if os.path.exists(p) else {}
-        d.setdefault("extraKnownMarketplaces", {})["craftflow"] = {"source": {"source": "github", "repo": args[3]}}
+        repo, _, ref = args[3].partition("#")
+        src = {"source": "github", "repo": repo}
+        if ref:
+            src["ref"] = ref
+        d.setdefault("extraKnownMarketplaces", {})["craftflow"] = {"source": src}
         json.dump(d, open(p, "w"))
     mine["marketplaces"].append("craftflow"); save()
+elif args[:3] == ["plugin", "marketplace", "remove"]:
+    # Like the real CLI: drops the settings entry and uninstalls the marketplace's plugins.
+    p = os.path.join(os.environ["CLAUDE_CONFIG_DIR"], "settings.json")
+    d = json.load(open(p)) if os.path.exists(p) else {}
+    d.get("extraKnownMarketplaces", {}).pop(args[3], None)
+    json.dump(d, open(p, "w"))
+    mine["marketplaces"] = [m for m in mine["marketplaces"] if m != args[3]]
+    mine["plugins"] = [n for n in mine["plugins"] if not n.endswith("@" + args[3])]; save()
 elif args[:2] == ["plugin", "list"]:
     key = "id" if host == "claude" else "name"
     print(json.dumps([{key: n} for n in mine["plugins"]]))
@@ -370,12 +382,95 @@ def test_install_sh_runs_local_install_py() -> None:
         sb.close()
 
 
+def test_dev_channel_switch_and_back() -> None:
+    name = "installer/dev-channel-switch"
+    sb = Sandbox(("claude",))
+    try:
+        # Step 1: opt in to the dev channel
+        res = sb.run("--channel", "dev")
+        calls = sb.calls()
+        for want in ("claude plugin marketplace add aicraft-sdk/craftflow#dev",
+                     "claude plugin install craftflow@craftflow --scope user"):
+            if res.returncode != 0 or want not in calls:
+                fail(name, f"step 1 rc={res.returncode} missing {want!r} in {calls}")
+                return
+        entry = sb.settings().get("extraKnownMarketplaces", {}).get("craftflow", {})
+        if entry.get("source", {}).get("ref") != "dev" or entry.get("autoUpdate") is not True:
+            fail(name, f"step 1 settings entry wrong: {entry}")
+            return
+
+        # Step 2: re-running on dev changes no marketplace
+        sb.log.unlink()
+        res = sb.run("--channel", "dev")
+        calls = sb.calls()
+        if res.returncode != 0 or any(" marketplace remove " in c or " marketplace add " in c for c in calls):
+            fail(name, f"step 2 rc={res.returncode} unexpected marketplace call in {calls}")
+            return
+
+        # Step 3: back to stable re-adds the marketplace without the ref and reinstalls the plugin
+        sb.log.unlink()
+        res = sb.run()
+        calls = sb.calls()
+        order = ["claude plugin marketplace remove craftflow", "claude plugin marketplace add aicraft-sdk/craftflow",
+                 "claude plugin install craftflow@craftflow --scope user"]
+        try:
+            idx = [calls.index(c) for c in order]
+        except ValueError as exc:
+            fail(name, f"step 3 rc={res.returncode} missing call ({exc}) in {calls}")
+            return
+        if res.returncode != 0 or idx != sorted(idx):
+            fail(name, f"step 3 rc={res.returncode} wrong order {idx} in {calls}")
+            return
+        entry = sb.settings().get("extraKnownMarketplaces", {}).get("craftflow", {})
+        if "ref" in entry.get("source", {}) or entry.get("autoUpdate") is not True:
+            fail(name, f"step 3 settings entry wrong: {entry}")
+            return
+
+        # Step 4: unknown channel is refused
+        res = sb.run("--channel", "beta")
+        if res.returncode != 2:
+            fail(name, f"step 4 rc expected 2, got {res.returncode}")
+            return
+        ok(name)
+    finally:
+        sb.close()
+
+
+def test_install_sh_dev_channel_fetch_ref() -> None:
+    """Piped install.sh fetches install.py from the dev branch on the dev channel, from main otherwise."""
+    name = "installer/install-sh-channel-ref"
+    if not shutil.which("bash"):
+        print("  SKIP: no bash")
+        return
+    sb = Sandbox(())
+    try:
+        curl = sb.bin / "curl"
+        curl.write_text('#!/usr/bin/env bash\nurl="${@: -3:1}"; out="${@: -1}"\necho "$url" >> "$FAKE_LOG"\n'
+                        'printf "import sys\\nprint(sys.argv[1:])\\n" > "$out"\n', encoding="utf-8")
+        curl.chmod(0o755)
+        script = INSTALL_SH.read_text(encoding="utf-8")
+        seen = {}
+        for channel in ("dev", "stable"):
+            env = sb.env()
+            env["CRAFTFLOW_CHANNEL"] = channel
+            res = subprocess.run(["bash", "-s"], input=script, env=env, capture_output=True, text=True, timeout=60)
+            seen[channel] = (res.returncode, sb.calls()[-1] if sb.calls() else "")
+        if seen["dev"] != (0, "https://raw.githubusercontent.com/aicraft-sdk/craftflow/dev/install.py") or \
+                seen["stable"] != (0, "https://raw.githubusercontent.com/aicraft-sdk/craftflow/main/install.py"):
+            fail(name, f"fetched {seen}")
+            return
+        ok(name)
+    finally:
+        sb.close()
+
+
 def main() -> int:
     for t in (test_both_hosts_fresh_install, test_rerun_is_idempotent,
               test_existing_settings_kept_and_invalid_json_untouched, test_hand_written_block_left_alone,
               test_grok_only_writes_grok_rule, test_cursor_copies_retired_not_deleted, test_keep_cursor_and_dry_run,
               test_no_host_and_bad_host, test_install_sh_runs_local_install_py,
-              test_cursor_hooks_left_to_the_claude_plugin, test_cursor_hooks_kept_without_claude_or_with_keep):
+              test_cursor_hooks_left_to_the_claude_plugin, test_cursor_hooks_kept_without_claude_or_with_keep,
+              test_dev_channel_switch_and_back, test_install_sh_dev_channel_fetch_ref):
         try:
             t()
         except Exception as exc:
