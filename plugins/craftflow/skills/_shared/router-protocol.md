@@ -121,7 +121,7 @@ Rules:
 - Advisory routes (REVIEW, ORIENT, TRIAGE, CODEBASE-HEALTH) and QA never create product-code tasks; a transition into PLAN, BUILD or DEBUG happens only through the handoff law; `Read()` `skills/_shared/route-advisory.md` at a TRIAGE, CODEBASE-HEALTH or QA pause or terminal state.
 - REVIEW is advisory only. Never let REVIEW create code-changing tasks.
 - BUILD uses fast path (builder → verifier → memory) by default when no risk keywords are detected in the request. Full chain (builder → reviewer → hunter → verifier → memory) is used when risk keywords match. See each binding doc's own fast-path detection reference for keyword rules.
-- DIRECT lane: BUILD or DEBUG with no risk keywords and one small, clear change (one behavior, about 3 source files plus tests; no plan, review, resume, dependency, CI, config or migration change) runs inline, no artifact or agents: `Read()` `skills/_shared/route-direct.md`. In doubt, take the chain.
+- DIRECT lane: BUILD or DEBUG with no risk keywords and one small, clear change (one behavior, about 3 source files plus tests, resumable from the request plus the diff; no plan, review, resume, dependency, CI, config or migration change) runs inline, no artifact or agents: `Read()` `skills/_shared/route-direct.md`. In doubt, take the chain.
 - First output after routing, before any other tool call, never replaced by prose: `-> {WORKFLOW} workflow (signals: {matched keywords})`; for BUILD or DEBUG the lane line follows at once.
 - Optional routing hint: when the turn context contains a `<craftflow_routing_hint source="jev">` block, a `workflow:` line in that block is one more nomination at the start of the request (the hook only emits lines already at/above the configured confidence threshold); the deliverable law above decides, and an ERROR keyword in the request's lead clause still wins over the hint. A `risk_full_chain` value ≥ 0.5 counts as one additional risk signal for the fast-path decision and never removes a keyword-matched signal. No block, or no `workflow:` line → the routing table and rules apply unchanged. Announce as `-> {WORKFLOW} workflow (signals: {matched keywords}; jev: {workflow} {confidence})` when the hint was consulted.
 
@@ -142,10 +142,10 @@ Rules:
 - Effort Directive: {low|medium|high — from fast-path.md dispatch table; append one-line steering per §4 Effort Steering Directives}
 
 ## User Request
-{request}
+{request, the user's own words, never a summary}
 
 ## Requirements
-{clarified requirements or 'See plan/design files'}
+{decisions not already in a file; cite spec, plan or design files by path, never restate them}
 
 ## Memory Summary
 {brief activeContext summary}
@@ -188,6 +188,7 @@ Optional sections:
 - Every routed prompt must be self-contained from the workflow artifact, approved files, and the current task contract.
 - Do not rely on prior chat turns or completed-phase narrative when the same fact already exists in the workflow artifact, plan, design, or research files.
 - Include only the current-phase objective, live blockers, approved decisions, and directly relevant evidence. Omit unrelated completed-phase detail.
+- Hand specs over by reference: a paraphrase drops the details the work is checked against.
 
 ## Findings handoff
 

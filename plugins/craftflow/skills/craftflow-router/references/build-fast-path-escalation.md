@@ -2,25 +2,25 @@
 
 ### Fast Path Escalation
 
-When `build_mode == "fast_path"` AND integration-verifier returns FAIL:
+When `build_mode == "fast_path"` AND integration-verifier returns FAIL, or the diff risk check after the builder exits 1 (`{reason}`: `verifier FAIL` or `diff risk: {items}`):
 
 ```text
 1. Update artifact: build_mode → "fast_path_escalated", fast_path_escalated → true
-2. Append event: {"event":"fast_path_escalated","reason":"verifier FAIL on fast path","ts":"{iso_now}"}
-3. Announce: "-> FAST-PATH BUILD [ESCALATED] (verifier FAIL — reviewer + hunter spawned)"
+2. Append event: {"event":"fast_path_escalated","reason":"{reason} on fast path","ts":"{iso_now}"}
+3. Announce: "-> FAST-PATH BUILD [ESCALATED] ({reason} — reviewer + hunter spawned)"
 4. Spawn reviewer + hunter in parallel (identical to the standard BUILD dispatch, step 5 of `SKILL.md`'s Chain Execution Loop):
 
 **Arch Lint (advisory):** before dispatching code-reviewer, run the check per `references/harness-self-checks.md § Arch Lint` and fold any findings into its dispatch prompt.
 
 TaskCreate({
   subject: "CRAFTFLOW code-reviewer: Review implementation (escalated)",
-  description: "wf:{workflow_uuid}\nkind:agent\norigin:router\nphase:re-review\nplan:{plan_file or 'N/A'}\nscope:N/A\nreason:Fast-path escalation — verifier FAIL triggered reviewer spawn\n\nReview the files and scope of the current phase. Verifier failed on fast path — this is the first reviewer pass.",
+  description: "wf:{workflow_uuid}\nkind:agent\norigin:router\nphase:re-review\nplan:{plan_file or 'N/A'}\nscope:N/A\nreason:Fast-path escalation — verifier FAIL triggered reviewer spawn\n\nReview the files and scope of the current phase. Escalated on fast path ({reason}) — this is the first reviewer pass.",
   activeForm: "Reviewing code (escalated)"
 }) -> escalated_reviewer_task_id
 
 TaskCreate({
   subject: "CRAFTFLOW silent-failure-hunter: Hunt edge cases (escalated)",
-  description: "wf:{workflow_uuid}\nkind:agent\norigin:router\nphase:re-hunt\nplan:{plan_file or 'N/A'}\nscope:N/A\nreason:Fast-path escalation — verifier FAIL triggered hunter spawn\n\nFind silent failures and edge cases adjacent to the current phase. Verifier failed on fast path — this is the first hunter pass.",
+  description: "wf:{workflow_uuid}\nkind:agent\norigin:router\nphase:re-hunt\nplan:{plan_file or 'N/A'}\nscope:N/A\nreason:Fast-path escalation — verifier FAIL triggered hunter spawn\n\nFind silent failures and edge cases adjacent to the current phase. Escalated on fast path ({reason}) — this is the first hunter pass.",
   activeForm: "Hunting failures (escalated)"
 }) -> escalated_hunter_task_id
 

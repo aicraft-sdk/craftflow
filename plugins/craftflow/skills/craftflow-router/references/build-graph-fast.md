@@ -23,6 +23,8 @@ TaskCreate({
 TaskUpdate({ taskId: verifier_task_id, addBlockedBy: [builder_task_id] })
 ```
 
+**Diff risk check:** when the builder completes, run `python3 {plugin_root}/scripts/craftflow_direct_lane.py risk --root {worktree_path or project root}` before the verifier starts. Exit 1 means the change touched a high-risk item the request-text scan missed: mark the pending verifier task deleted and run Fast Path Escalation now with reason `diff risk: {items}`; its re-verify is the verifier.
+
 Track `chain_tail_task_id` starting as `verifier_task_id` (no doc-sync on fast path). Apply the SAME Learn-Distill Gate and Skill-Distill Gate described in `build-graph-standard.md` — identical gate checks, identical `phase:learn-distill` / `phase:skill-distill` `TaskCreate` shape, identical `chain_tail_task_id` update rule (the shapes and the rule are repeated for this path in `references/verify-dispatch.md → ### Distill gate task shapes`, loaded at verifier PASS) — the only difference is the starting chain tail (`verifier_task_id` here vs `doc_sync_task_id` in standard BUILD). On a clean fast-path pass, `remediation_history` is empty so the Learn-Distill Gate never fires (see `fast-path.md`'s own Learn-Distill Gate note); the Skill-Distill Gate is independent of `remediation_history` and can still fire on a clean fast-path pass if the ledger has an eligible candidate. On an escalated fast path (verifier FAIL → reviewer/hunter/REM-FIX → re-verify), `remediation_history` is populated and `learn-distill` runs exactly like standard BUILD.
 
 **Feature Backlog (advisory):** before creating the Memory Update task below, when `integration-verifier` returned PASS on the final phase, run the complete + VCR calls per `references/harness-self-checks.md § Feature Backlog`.
