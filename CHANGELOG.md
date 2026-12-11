@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.61.0] - 2026-12-11
+
+### Features
+
+- route line required + hook (ADR-0089); bench replay tasks r1-r6 (plan 3a) (#148)
+
 ## [1.60.0] - 2026-12-11
 
 ### Features
