@@ -87,7 +87,7 @@ Max one REM-FIX cycle after escalation. After one REM-FIX + re-verify:
 
 #### Announcement Protocol
 
-Router announces path before child task creation (one line each):
+Router announces path right after the workflow line (one line each):
 - `-> FAST-PATH BUILD (no risk signals)` — fast path taken
 - `-> FULL BUILD (risk signals: {matched keywords})` — standard path taken
 - `-> FAST-PATH BUILD [ESCALATED] (verifier FAIL — reviewer + hunter spawned)` — escalation event

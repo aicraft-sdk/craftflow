@@ -18,5 +18,6 @@
   "machineShadow": "audit",
   "qaGuard": "block",
   "skillShellGuard": "block",
-  "modelOverride": "apply"
+  "modelOverride": "apply",
+  "routeAnnounce": "block"
 }

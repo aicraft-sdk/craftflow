@@ -233,6 +233,17 @@
             "statusMessage": "CRAFTFLOW repeat-tool-call advisory nudge"
           }
         ]
+      },
+      {
+        "matcher": "Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/craftflow_route_announce.py\"",
+            "timeout": 3,
+            "statusMessage": "CRAFTFLOW route line reminder after the router loads"
+          }
+        ]
       }
     ],
     "TaskCompleted": [
@@ -315,6 +326,12 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/craftflow_stop_gate.py\"",
             "timeout": 5,
             "statusMessage": "CRAFTFLOW opt-in stop gate (inert unless stop-gate.json enables it; acts only when armed)"
+          },
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/craftflow_route_announce.py\"",
+            "timeout": 5,
+            "statusMessage": "CRAFTFLOW route line check (blocks once when the router ran without printing its route line)"
           }
         ]
       }

@@ -133,6 +133,7 @@ Every script that `hooks/hooks.json` (Claude Code) binds, the events that run it
 | `craftflow_posttooluse_artifact_guard.py` | Audit workflow artifact integrity after a write | PostToolUse (Edit, Write) | afterFileEdit |
 | `craftflow_memory_protect_restore.py` | Restore memory placeholders an agent damaged | PostToolUse (Edit, Write)<br>SubagentStop<br>Stop | postToolUse |
 | `craftflow_sdd_cache_post.py` | Store a fetched spec URL in the cache | PostToolUse (WebFetch) | postToolUse |
+| `craftflow_route_announce.py` | Route line check (ADR-0089): reminds after the router loads, blocks a stop once when the turn routed without a `-> {WORKFLOW} workflow` line (BUILD also needs its lane line); mode `routeAnnounce` | PostToolUse (Skill)<br>Stop | not mapped |
 | `craftflow_posttooluse_repeat_guard.py` | Throttle repeated identical tool calls | PostToolUse | postToolUse |
 | `craftflow_task_completed_guard.py` | Validate CRAFTFLOW task metadata (block mode) | TaskCompleted | subagentStop |
 | `craftflow_postcompact_context.py` | Record the compaction and re-inject workflow context | PostCompact | not mapped |
