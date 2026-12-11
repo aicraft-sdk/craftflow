@@ -326,7 +326,7 @@ driver = load("harvest_routes_roundtrip")
 for sid in ("LV-QA", "LV-QA-ROUTE"):
     check("%s is registered and no longer pending" % sid, sid in driver.REGISTERED and sid not in driver.NOT_REGISTERED, True)
     check("%s has a runner" % sid, callable(driver.RUNNERS.get(sid)), True)
-check("LV-ROUTE stays pending (LV-TRIAGE is live, H7)", [s for s in ("LV-TRIAGE", "LV-ROUTE") if s in driver.NOT_REGISTERED], ["LV-ROUTE"])
+check("LV-TRIAGE and LV-ROUTE are live (H7, H13)", [s for s in ("LV-TRIAGE", "LV-ROUTE") if s in driver.NOT_REGISTERED], [])
 check("the LV-QA seed names the router in a project CLAUDE.md", "craftflow:craftflow-router" in qa.CLAUDE_MD, True)
 check("the LV-QA seed carries no headless hint: the law has to carry non-interactive behaviour itself", any(w in qa.CLAUDE_MD.lower() for w in ("headless", "claude -p", "no one answers", "non-interactive")), False)
 check("the LV-QA session waits for its background subagents instead of stopping them 10 minutes after the last turn", qa.RUN_ENV, {"CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS": "0"})
