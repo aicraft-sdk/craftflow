@@ -14228,8 +14228,8 @@ def test_safe_shell_guard_fork_bomb_check_bounded_timing(tmp_dir: Path) -> None:
     start = time.time()
     _, out = run_hook("craftflow_safe_shell_guard.py", payload, env)
     elapsed = time.time() - start
-    if elapsed > 2.0:
-        fail(name, f"expected well under 1s (2s hard ceiling incl. subprocess overhead); took {elapsed:.3f}s")
+    if elapsed > (cap := 2.0 * max(float(os.environ.get("CRAFTFLOW_TIMING_BUDGET_SCALE") or 1), 1.0)):  # NAS ~3x slower
+        fail(name, f"expected well under 1s ({cap:g}s hard ceiling incl. subprocess overhead); took {elapsed:.3f}s")
         return
     ok(name)
 

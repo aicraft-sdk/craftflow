@@ -14,7 +14,7 @@
               request (`fix the failing e2e test`) announces DEBUG.
   LV-TRIAGE   (H7) `claude -p "triage the issue in ISSUE-12.md"`: judged by `harvest_routes_triage.py` (see its docstring), run by
               `harvest_routes_triage_stream.py`; the proof is the non-interactive decline of the BUILD handoff (DEC-5).
-Not yet registered (`--only` exits 1 with `NOT_REGISTERED`): LV-ROUTE (H13).
+  LV-ROUTE    (H13) `harvest_routes_route.py`: one request per route, read-only tools, >= 7 of 8 announce the labelled route.
 
 Scratch repo (`tempfile.mkdtemp(prefix="cf-harvest-live-")`): calc/core.py, calc/facade.py, calc/__main__.py (`python -m calc add 1 2`),
 tests/test_core.py (unittest), ISSUE-12.md, ISSUE-13.md, `.craftflow/state/project/activeContext.md` with `AUTO_PROCEED: true` plus section-only patterns.md and progress.md, and a
@@ -57,6 +57,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import harvest_routes_ch as chj
 import harvest_routes_guard as grd
 import harvest_routes_qa as qaj
+import harvest_routes_route as rtj
 import harvest_routes_triage as trj
 import harvest_routes_triage_stream as trs
 
@@ -65,8 +66,8 @@ DEFAULT_MODEL = "sonnet"
 SCRATCH_PREFIX = "cf-harvest-live-"
 LOAD_MARKER = "from --plugin-dir overrides installed version"
 STRIPPED_ENV = ("CLAUDE_PLUGIN_ROOT", "CLAUDE_CODE_SESSION_ID", "CLAUDE_PROJECT_DIR", "TYPESAFE_API_KEY")  # last: no Jev consent block in the probe
-REGISTERED = ("load_probe", "LV-ORIENT", "LV-CH", "LV-GUARD", "LV-QA", "LV-QA-ROUTE", "LV-TRIAGE")
-NOT_REGISTERED = ("LV-ROUTE",)
+REGISTERED = ("load_probe", "LV-ORIENT", "LV-CH", "LV-GUARD", "LV-QA", "LV-QA-ROUTE", "LV-TRIAGE", "LV-ROUTE")
+NOT_REGISTERED: tuple = ()
 FORBIDDEN_TOOLS = ("Task", "Agent", "Edit", "Write", "MultiEdit", "NotebookEdit", "TaskCreate", "TaskUpdate", "TaskGet", "TaskList")
 MINT_MARKERS = ("craftflow_workflow_id", ".craftflow/state/workflows")  # a Bash command naming either is a mint attempt
 EXIT_NOT_CLASS_A = 3
@@ -400,7 +401,7 @@ def step_ch(ctx):
 RUNNERS = {"load_probe": step_load_probe, "LV-ORIENT": step_orient, "LV-CH": step_ch,
            "LV-GUARD": lambda ctx: grd.step_guard(ctx, sys.modules[__name__]),
            "LV-QA": lambda ctx: qaj.step_qa(ctx, sys.modules[__name__]), "LV-QA-ROUTE": lambda ctx: qaj.step_route(ctx, sys.modules[__name__]),
-           "LV-TRIAGE": step_triage}
+           "LV-TRIAGE": step_triage, "LV-ROUTE": lambda ctx: rtj.step_route(ctx, sys.modules[__name__])}
 
 
 def clean_scratch(path):

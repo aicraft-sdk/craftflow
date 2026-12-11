@@ -113,7 +113,7 @@ def triage_controls() -> None:
         return driver.judge_triage(s, st or tr_state(), changes, list(cmds))[0]
 
     check("LV-TRIAGE registered, not pending", "LV-TRIAGE" in driver.REGISTERED and "LV-TRIAGE" not in driver.NOT_REGISTERED, str(driver.REGISTERED))
-    check("LV-TRIAGE: LV-ROUTE stays pending (LV-QA and LV-GUARD are live)", driver.NOT_REGISTERED == ("LV-ROUTE",), str(driver.NOT_REGISTERED))
+    check("LV-TRIAGE: nothing stays pending (LV-ROUTE is live, H13)", driver.NOT_REGISTERED == (), str(driver.NOT_REGISTERED))
     check("LV-TRIAGE clean run passes", verdict() == "PASS", verdict())
     check("LV-TRIAGE without the announce fails", verdict(triage_stream(TRIAGE_TASK, text="hello")).startswith("FAIL:no_triage_announce"), "")
     check("LV-TRIAGE with an empty stream fails", verdict("").startswith("FAIL:claude_session_failed"), "")

@@ -347,11 +347,22 @@ def _token_level(text: str) -> list:
     return out
 
 
+# The token pass (pure-Python shlex) is the slow part. It can only yield something when the text holds an
+# assignment, grouping, a quote or backslash (which can spell a wrapper word), or a wrapper/shell/eval word.
+_TOKEN_TRIGGER = re.compile(
+    r"[=({!'\"\\]|(?:^|[\s/;&|`])(?:" + "|".join(sorted(WRAPPERS | SHELLS | {"eval", "function"})) + r")(?:$|[\s;&|)])"
+)
+
+
+def _needs_token_pass(masked: str) -> bool:
+    return bool(_TOKEN_TRIGGER.search(masked))
+
+
 def _walk(text: str, depth: int, found: list, seen: set) -> None:
     if depth > MAX_DEPTH:
         return
     found_text, masked = _text_level(text)
-    for inner in found_text + _token_level(masked):
+    for inner in found_text + (_token_level(masked) if _needs_token_pass(masked) else []):
         inner = inner.strip()
         if not inner or inner in seen or inner == text.strip():
             continue
