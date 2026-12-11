@@ -90,6 +90,8 @@ def main() -> int:
     check(len(unwrap.inner_commands(nested)) <= unwrap.MAX_RESULTS, "nesting is bounded")
     check(unwrap.inner_commands("x" * (unwrap.MAX_INPUT + 1)) == [], "oversized input is skipped")
     check(unwrap.inner_commands(None) == [], "non-string input gives []")
+    check(unwrap.inner_commands("'su'do rm -rf /") == ["rm -rf /"], "quoted wrapper word still takes the token pass")
+    check(not unwrap._needs_token_pass("a" * 100000), "a plain long word skips the slow token pass")
 
     payload = {"hook_event_name": "PreToolUse", "tool_name": "Bash", "cwd": "/w",
                "tool_input": {"command": "echo $(rm -rf /)", "description": "d"}}
