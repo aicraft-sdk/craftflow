@@ -8,6 +8,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.60.0] - 2026-12-11
+
+### Features
+
+- run evals on non-Claude models through a gateway (#147)
+
+### Documentation
+
+- eval results + perf fix for the shell-unwrap timing regression (#146)
+
+### Tests
+
+- live injection scenarios and router eval (plan PRs 1d + 2a) (#145)
+
 ## [1.59.1] - 2026-12-10
 
 ### Fixes
