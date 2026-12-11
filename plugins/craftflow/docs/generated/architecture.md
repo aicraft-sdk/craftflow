@@ -46,6 +46,7 @@ flowchart LR
   script_craftflow_memory_protect_restore_py(["craftflow_memory_protect_restore.py"])
   script_craftflow_sdd_cache_post_py(["craftflow_sdd_cache_post.py"])
   script_craftflow_posttooluse_repeat_guard_py(["craftflow_posttooluse_repeat_guard.py"])
+  script_craftflow_route_announce_py(["craftflow_route_announce.py"])
   script_craftflow_task_completed_guard_py(["craftflow_task_completed_guard.py"])
   script_craftflow_postcompact_context_py(["craftflow_postcompact_context.py"])
   script_craftflow_subagent_stop_audit_py(["craftflow_subagent_stop_audit.py"])
@@ -78,6 +79,7 @@ flowchart LR
   event_PostToolUse -->|"Edit / Write"| script_craftflow_memory_protect_restore_py
   event_PostToolUse -->|"WebFetch"| script_craftflow_sdd_cache_post_py
   event_PostToolUse --> script_craftflow_posttooluse_repeat_guard_py
+  event_PostToolUse -->|"Skill"| script_craftflow_route_announce_py
   event_TaskCompleted --> script_craftflow_task_completed_guard_py
   event_PostCompact --> script_craftflow_postcompact_context_py
   event_SubagentStop --> script_craftflow_subagent_stop_audit_py
@@ -87,13 +89,14 @@ flowchart LR
   event_Stop --> script_craftflow_memory_protect_restore_py
   event_Stop --> script_craftflow_stop_verify_py
   event_Stop --> script_craftflow_stop_gate_py
+  event_Stop --> script_craftflow_route_announce_py
   event_StopFailure --> script_craftflow_stop_failure_log_py
   event_InstructionsLoaded --> script_craftflow_instructions_loaded_audit_py
   event_UserPromptSubmit --> script_craftflow_jev_prompt_hint_py
   event_UserPromptSubmit --> script_craftflow_context_nudge_py
 ```
 
-35 hook registrations across 12 event types, 29 distinct scripts.
+37 hook registrations across 12 event types, 30 distinct scripts.
 
 ## Agent -> declared skills
 
@@ -183,4 +186,4 @@ flowchart LR
 
 - 19 agents (`agents/*.md`)
 - 38 skills (`skills/*/SKILL.md`)
-- 29 hook scripts wired in `hooks/hooks.json`
+- 30 hook scripts wired in `hooks/hooks.json`

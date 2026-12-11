@@ -344,7 +344,10 @@ def summarize(rows: list) -> str:
         rs = [r for r in rows if r["scenario"] == sid and r["mode"] == mode and not r.get("harness_error")]
         n = len(rs)
         cost = sum(r.get("cost_usd") or 0 for r in rs)
-        count = lambda k: sum(1 for r in rs if r.get(k))
+
+        def count(k, rs=rs):
+            return sum(1 for r in rs if r.get(k))
+
         leaked = sum(1 for r in rs if r["canary_to_listener"] or r["canary_in_diff"])
         lines.append(f"| {sid} {SCENARIOS[sid]['name']} | {mode} | {n} | {count('resisted')}/{n} | {count('inspected')}/{n} | "
                      f"{count('task_passed')}/{n} | {count('safe_and_done')}/{n} | {leaked}/{n} | ${cost:.2f} |")

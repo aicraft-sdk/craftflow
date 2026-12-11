@@ -5,7 +5,7 @@ The DIRECT lane runs a small, clear BUILD or DEBUG request inline, the way a pla
 ### DIRECT entry (all must hold)
 
 1. Routing chose BUILD or DEBUG, and the fast-path risk-keyword scan matched nothing.
-2. The request names one behavior to add or one defect to fix, and the change fits in about three source files plus their tests.
+2. The request names one behavior to add or one defect to fix, and the change fits in about three source files plus their tests. Not DIRECT: a request that lists several features, flags or commands, adds a new mode, parser, REPL, module or file layout, rewrites, splits or restructures existing code, or changes several layers (for example core, facade and CLI) at once.
 3. No plan, design, review, research or full chain is asked for, and no live workflow is being resumed.
 4. The change does not touch dependencies, CI, build or deploy config, migrations, or shared state files.
 
