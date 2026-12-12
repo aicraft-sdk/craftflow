@@ -81,47 +81,6 @@ def test_scope_counts_tracked_and_untracked() -> None:
     ok("scope")
 
 
-def test_risk_names_high_risk_items() -> None:
-    root = git_repo()
-    if dl.risk_result(root, dl.changed_paths(root))["risky"]:
-        fail("risk", "clean tree flagged")
-    (root / "src" / "a.py").write_text("x = 2\n")
-    (root / "src" / "author.py").write_text("name = 'ann'\n")
-    (root / "tests").mkdir()
-    (root / "tests" / "test_a.py").write_text("PASSWORD = 'x'\n")
-    got = dl.risk_result(root, dl.changed_paths(root))
-    if got["risky"]:
-        fail("risk", "ordinary change flagged: " + repr(got["hits"]))
-    result = run(["risk"], root)
-    if result.returncode != 0 or "no high-risk item" not in result.stdout:
-        fail("risk-cli", repr((result.returncode, result.stdout)))
-    cases = {"src/auth/session.py": "security", ".github/workflows/ci.yml": "delivery", "package.json": "dependencies",
-             "db/migrations/001_init.py": "data", "schema.sql": "data"}
-    for rel, item in cases.items():
-        repo = git_repo()
-        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
-        (repo / rel).write_text("x\n")
-        got = dl.risk_result(repo, dl.changed_paths(repo))
-        if item not in got["items"]:
-            fail("risk-path", rel + " want " + item + ", got " + repr(got))
-    for line, item in (("api_key = load()", "security"), ("cur.execute('DROP TABLE users')", "data"),
-                       ("requests.get(u, verify=False)", "security")):
-        repo = git_repo()
-        (repo / "src" / "a.py").write_text("x = 1\n" + line + "\n")
-        got = dl.risk_result(repo, dl.changed_paths(repo))
-        if got["items"] != [item]:
-            fail("risk-line", line + " want " + item + ", got " + repr(got))
-    repo = git_repo()
-    (repo / "src" / "a.py").write_text("x = 1\ntoken = jwt.decode(raw)\n")
-    result = run(["risk", "--json"], repo)
-    if result.returncode != 1 or json.loads(result.stdout)["items"] != ["security"]:
-        fail("risk-cli", repr((result.returncode, result.stdout)))
-    result = run(["scope"], repo)
-    if result.returncode != 1 or "high-risk" not in result.stdout:
-        fail("scope-risk", "a small risky change must escalate: " + repr((result.returncode, result.stdout)))
-    ok("risk")
-
-
 def test_scope_outside_git_is_a_usage_error() -> None:
     result = run(["scope"], Path(tempfile.mkdtemp()))
     if result.returncode != 2:
@@ -165,12 +124,9 @@ def test_router_wiring() -> None:
     if "skills/_shared/route-direct.md" not in protocol:
         fail("wiring", "router-protocol.md does not point at route-direct.md")
     for needle in ("craftflow_direct_lane.py log", "craftflow_direct_lane.py scope", "craftflow_staged_files_check.py",
-                   "-> DIRECT lane", "escalated", "high-risk", "git diff"):
+                   "-> DIRECT lane", "escalated"):
         if needle not in route:
             fail("wiring", "route-direct.md lacks " + repr(needle))
-    fast = (PLUGIN_ROOT / "skills" / "craftflow-router" / "references" / "build-graph-fast.md").read_text(encoding="utf-8")
-    if "craftflow_direct_lane.py risk" not in fast:
-        fail("wiring", "build-graph-fast.md does not run the diff risk check after the builder")
     entries = [e for e in readmap["files"] if e["file"] == "skills/_shared/route-direct.md"]
     if len(entries) != 1 or set(entries[0]["workflows"]) != {"BUILD", "DEBUG"}:
         fail("wiring", "readmap entry: " + repr(entries))

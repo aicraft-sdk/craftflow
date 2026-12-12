@@ -25,14 +25,14 @@
   "reach_amendment": null,
   "ceilings": {
     "kernel_bytes": 36382,
-    "protocol_bytes": 17682,
+    "protocol_bytes": 17640,
     "reference_max_bytes": 19097,
     "description_chars": 4209,
     "readset": {
-      "BUILD": 97399,
-      "PLAN": 93053,
-      "DEBUG": 81068,
-      "REVIEW": 78859
+      "BUILD": 97357,
+      "PLAN": 93011,
+      "DEBUG": 81026,
+      "REVIEW": 78817
     }
   },
   "ceiling_raises": [
@@ -703,7 +703,7 @@
     {
       "phase": "H15",
       "key": "protocol_bytes",
-      "to": 17682,
+      "to": 17640,
       "envelope": "ADR-0074",
       "at_sha": "2ec9552299b0c8b76f37cfb0a94f2942f4d4c9fa",
       "from": 17466
@@ -711,7 +711,7 @@
     {
       "phase": "H15",
       "key": "readset.BUILD",
-      "to": 97399,
+      "to": 97357,
       "envelope": "ADR-0074",
       "at_sha": "2ec9552299b0c8b76f37cfb0a94f2942f4d4c9fa",
       "from": 97183
@@ -719,7 +719,7 @@
     {
       "phase": "H15",
       "key": "readset.PLAN",
-      "to": 93053,
+      "to": 93011,
       "envelope": "ADR-0074",
       "at_sha": "2ec9552299b0c8b76f37cfb0a94f2942f4d4c9fa",
       "from": 92837
@@ -727,7 +727,7 @@
     {
       "phase": "H15",
       "key": "readset.DEBUG",
-      "to": 81068,
+      "to": 81026,
       "envelope": "ADR-0074",
       "at_sha": "2ec9552299b0c8b76f37cfb0a94f2942f4d4c9fa",
       "from": 80852
@@ -735,7 +735,7 @@
     {
       "phase": "H15",
       "key": "readset.REVIEW",
-      "to": 78859,
+      "to": 78817,
       "envelope": "ADR-0074",
       "at_sha": "2ec9552299b0c8b76f37cfb0a94f2942f4d4c9fa",
       "from": 78643
