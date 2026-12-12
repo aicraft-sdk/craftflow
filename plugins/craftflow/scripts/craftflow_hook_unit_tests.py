@@ -1317,7 +1317,7 @@ def test_router_kernel_agent_stamps_carry_utc_rule() -> None:
     # compute bullets, but the dispatch-time agent_started / agent_completed stamps stay in the kernel and are written
     # before memory-finalize is ever read, so the kernel must state the UTC rule beside them.
     name = "router/kernel-agent-stamps-carry-utc-iso-rule"
-    skill = (PLUGIN_ROOT / "skills" / "craftflow-router" / "SKILL.md").read_text(encoding="utf-8")
+    skill = (PLUGIN_ROOT / "skills" / "craftflow-router" / "references" / "workflow-kernel.md").read_text(encoding="utf-8")  # step 5 slice 2
     start = skill.find('append `"agent_started"`')
     end = skill.find('append `"agent_completed"`')
     if start < 0 or end < 0 or end < start:
@@ -1361,7 +1361,7 @@ def test_router_p10_kernel_relocation_wiring() -> None:
     name = "router/p10-kernel-relocation-wiring"
     corpus = router_corpus.read_corpus(PLUGIN_ROOT)
     ref = "skills/craftflow-router/references/"
-    kernel = corpus["skills/craftflow-router/SKILL.md"]
+    kernel = corpus["skills/craftflow-router/SKILL.md"] + "\n\n" + corpus["skills/craftflow-router/references/workflow-kernel.md"]  # slice 2
     moved = (
         ("### Doubt-Verify Dispatch Rule", "verify-dispatch.md"), ("### Fix-Verify Dispatch Rule", "verify-dispatch.md"),
         ("#### fix_verify_keyword_scan — Keyword Table", "verify-dispatch.md"),
@@ -1464,7 +1464,7 @@ def test_router_corpus_has_no_stale_moved_section_pointers() -> None:
         bad = [p for p in hits if home not in p]
         return f"{label}: a paragraph matching {trigger!r} does not name {home}: {bad[0][:160]!r}" if bad else None
 
-    kernel = corpus["skills/craftflow-router/SKILL.md"]
+    kernel = corpus["skills/craftflow-router/SKILL.md"] + "\n\n" + corpus["skills/craftflow-router/references/workflow-kernel.md"]  # slice 2
     bw, fp, hsc = corpus[ref + "build-workflow.md"], corpus[ref + "fast-path.md"], corpus[ref + "harness-self-checks.md"]
     pw, ttf = corpus[ref + "plan-workflow.md"], corpus[ref + "task-tool-fallback.md"]
     # P11: the BUILD graphs left build-workflow.md (the Clean-State Check paragraph is in both graph files) and the bake-off body
@@ -1625,7 +1625,7 @@ def test_router_p11_split_wiring_and_content_pins() -> None:
         ("### PLAN post-judge validation", ref + "plan-bakeoff.md"), ("## Chain loop step 5b (PLAN)", ref + "plan-bakeoff.md"),
     )
     allowed_extra = {  # headings the kernel and fast-path.md legitimately repeat (pointer heading; the fast-path gate notes)
-        "### BUILD task graph": {"skills/craftflow-router/SKILL.md"},
+        "### BUILD task graph": {"skills/craftflow-router/references/workflow-kernel.md"},  # step 5 slice 2: kernel sections 5-12
         "#### Learn-Distill Gate": set(),  # P14 slice 1: the fast-path and standard gates both live in distill-gates.md
         "#### Skill-Distill Gate": set(),
     }
@@ -1679,7 +1679,7 @@ def test_router_p11_split_wiring_and_content_pins() -> None:
         row = rows.get(f)
         if not row or row["class"] != cls or trig not in row["trigger"]:
             problems.append(f"read map row for {f} must be class {cls} with a trigger naming {trig!r}: {row}")
-    kernel = corpus["skills/craftflow-router/SKILL.md"]
+    kernel = corpus["skills/craftflow-router/SKILL.md"] + "\n\n" + corpus["skills/craftflow-router/references/workflow-kernel.md"]  # slice 2
     prose = re.sub(r"<!-- readmap:begin -->.*?<!-- readmap:end -->", "", kernel, flags=re.S)
     for needle in ("references/build-graph-standard.md", "references/build-graph-fast.md", "references/build-fast-path-escalation.md", "references/plan-bakeoff.md"):
         if needle not in prose:
@@ -2533,7 +2533,7 @@ def test_dispatcher_scaffold_workflow_artifact_anchored_to_project_root() -> Non
     if not shared_path.exists():
         fail(name, f"shared router-protocol.md not found at {shared_path}")
         return
-    skill_content = skill_path.read_text(encoding="utf-8")
+    skill_content = skill_path.read_text(encoding="utf-8") + (skill_path.parent / "references" / "workflow-kernel.md").read_text(encoding="utf-8")
     shared_content = shared_path.read_text(encoding="utf-8")
 
     # Same anchor fragility class as the fallback-wired test above: "### Prompt
@@ -12195,19 +12195,19 @@ def test_selfcheck_version_drift_line(tmp_dir: Path) -> None:
         (cfg / "plugins" / "installed_plugins.json").write_text(
             json.dumps({"version": 2, "plugins": {"craftflow@craftflow": [{"scope": "user", "version": version}]}}), encoding="utf-8")
 
-    drift = _selfcheck_policy_layout(tmp_dir / "drift", shipped, version="1.2.3")
-    installed(tmp_dir / "drift-cfg", "1.1.0")
+    drift = _selfcheck_policy_layout(tmp_dir / "drift", shipped, version="1.1.0")
+    installed(tmp_dir / "drift-cfg", "1.2.3")
     result = _selfcheck_run_policy(drift, tmp_dir / "drift-cfg")
     try:
         context = json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
     except (ValueError, KeyError):
         fail(name, f"expected a drift line on mismatch; got: {result.stdout!r}")
         return
-    if context != "CRAFTFLOW version drift: loaded 1.2.3, installed 1.1.0. Run craftflow:update.":
+    if context != "CRAFTFLOW version drift: session runs 1.1.0, 1.2.3 installed. Restart to load it; tell the user, don't act now.":
         fail(name, f"unexpected drift text: {context!r}")
         return
-    synced = _selfcheck_policy_layout(tmp_dir / "synced", shipped, version="1.2.3")
-    installed(tmp_dir / "synced-cfg", "1.2.3")
+    synced = _selfcheck_policy_layout(tmp_dir / "synced", shipped, version="1.2.3")  # newer than installed = --plugin-dir
+    installed(tmp_dir / "synced-cfg", "1.1.0")
     result = _selfcheck_run_policy(synced, tmp_dir / "synced-cfg")
     if result.stdout.strip():
         fail(name, f"expected silence when versions match; got: {result.stdout!r}")
@@ -17515,7 +17515,7 @@ def test_craftflow_router_shared_protocol_extraction_no_stale_reembed() -> None:
     if not shared_path.exists():
         fail(name, f"shared router-protocol.md not found at {shared_path}")
         return
-    skill_content = skill_path.read_text(encoding="utf-8")
+    skill_content = skill_path.read_text(encoding="utf-8") + (skill_path.parent / "references" / "workflow-kernel.md").read_text(encoding="utf-8")
     shared_content = shared_path.read_text(encoding="utf-8")
 
     # P12: count the "(shared)" tags only (six section pointers: Intent Routing, Resolve Project Root, Required sections, Explicit
@@ -18232,7 +18232,7 @@ def test_router_dispatcher_table_includes_skill_distill() -> None:
     if not shared_path.exists():
         fail(name, f"shared router-protocol.md not found at {shared_path}")
         return
-    skill_content = skill_path.read_text(encoding="utf-8")
+    skill_content = skill_path.read_text(encoding="utf-8") + (skill_path.parent / "references" / "workflow-kernel.md").read_text(encoding="utf-8")
     shared_content = shared_path.read_text(encoding="utf-8")
 
     skill_start = skill_content.find("### Explicit dispatcher")

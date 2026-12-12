@@ -32,7 +32,7 @@ import craftflow_routing_law as law  # noqa: E402
 FIXTURE = PLUGIN_ROOT / "tests" / "fixtures" / "orient-inline.json"
 PROTOCOL = "skills/_shared/router-protocol.md"
 ROUTE_FILE = "skills/_shared/route-orient.md"
-KERNEL = "skills/craftflow-router/SKILL.md"
+KERNEL = "skills/craftflow-router/references/workflow-kernel.md"  # router sections 5-12 (lean step 5 slice 2)
 WORKFLOW_START = "skills/craftflow-router/references/workflow-start.md"
 CURSOR_ROUTES = "skills/cursor-router/references/routes.md"
 MINT = PLUGIN_ROOT / "scripts" / "craftflow_workflow_id.py"

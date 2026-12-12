@@ -124,13 +124,13 @@ def test_risk_signals_and_skill_rule() -> None:
 
 
 def test_skill_rule_source_lines_still_present() -> None:
-    text = (PLUGIN_ROOT / "skills" / "craftflow-router" / "SKILL.md").read_text(encoding="utf-8")
+    text = (PLUGIN_ROOT / "skills" / "craftflow-router" / "references" / "workflow-kernel.md").read_text(encoding="utf-8")
     checks = (
         "Include `craftflow:frontend-patterns` only when" in text,
         "Include `craftflow:architecture-patterns` only for multi-component, API, schema, auth, or integration-heavy work." in text,
     )
     if all(checks) and SKILL_RULES:
-        ok("skill-rule source lines still present in craftflow-router/SKILL.md")
+        ok("skill-rule source lines still present in craftflow-router/references/workflow-kernel.md")
     else:
         fail("skill-rule-source-lines", f"checks={checks!r}")
 

@@ -745,16 +745,16 @@ def test_enforce_ratchet_vs_origin_main() -> None:
 
 
 def test_revision_phases_are_merged_phases() -> None:
-    """A relabelled last phase (P14 -> P15) leaves the P13 revision entry naming a phase that is not merged: the entry is the tell."""
+    """A relabelled last phase (P15 -> P16) leaves the P14 revision entry naming a phase that is not merged: the entry is the tell."""
     live = load_budget()
-    relabel = dict(live, merged_phases=live["merged_phases"][:-1] + ["P15"], last_phase="P15")
+    relabel = dict(live, merged_phases=live["merged_phases"][:-1] + ["P16"], last_phase="P16")
     ceiling_34203 = dict(relabel, ceilings=dict(live["ceilings"], kernel_bytes=34203), enforce=True)
     controls = {
         "relabel_p15": len(revision_phase_problems(relabel)) == 1,
         "relabel_p15_with_ceiling_34203": len(revision_phase_problems(ceiling_34203)) == 1,
         "all_revisions_merged": revision_phase_problems(dict(live, projection_revisions=[{"phase": "P5"}])) == [],
         "no_revisions": revision_phase_problems(dict(live, projection_revisions=[])) == [],
-        "revision_for_unmerged_phase": len(revision_phase_problems(dict(live, projection_revisions=[{"phase": "P15"}]))) == 1,
+        "revision_for_unmerged_phase": len(revision_phase_problems(dict(live, projection_revisions=[{"phase": "P16"}]))) == 1,
     }
     problems = revision_phase_problems(live)
     check("revision_phases_are_merged_phases", all(controls.values()) and not problems, f"controls={controls} live={problems}")

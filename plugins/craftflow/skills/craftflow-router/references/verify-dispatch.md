@@ -93,7 +93,7 @@ In task-tool fallback mode (`references/task-tool-fallback.md`) include `## Cycl
   `POST_FIX_OUTPUT` in the direction the fix claims is downgraded to `NOT_LOAD_BEARING` before
   the router acts on it.
 - If `doubt_verify_gate` also fired on this same phase, the two verdicts are independent —
-  treat the stricter of the two as authoritative (existing Hard Rule, `SKILL.md → ## 12. Chain Execution
+  treat the stricter of the two as authoritative (existing Hard Rule, `references/workflow-kernel.md → ## 12. Chain Execution
   Loop` step 6, "if two agents in the same phase return contradictory verdicts... treat the
   stricter verdict as authoritative"). Either a `DOUBT_VERDICT: REFUTED` or a
   `FIX_VERDICT: NOT_LOAD_BEARING`/`SIBLING_FOUND` blocks phase-exit; never average or reconcile

@@ -28,6 +28,7 @@ import craftflow_gate_check as gc  # noqa: E402
 import craftflow_policy as pol  # noqa: E402
 
 SKILL = "skills/craftflow-router/SKILL.md"
+WK = "skills/craftflow-router/references/workflow-kernel.md"  # lean step 5 slice 2: SKILL.md sections 5-12
 RR = "skills/craftflow-router/references/remediation-and-research.md"
 VD = "skills/craftflow-router/references/verify-dispatch.md"  # P10: Doubt-Verify and Fix-Verify moved here
 PLAN = "skills/craftflow-router/references/plan-workflow.md"
@@ -81,7 +82,7 @@ CALL_LINE = "- First run `python3"
 XREF_P10 = (
     ("`references/post-agent-validation.md \u2192 ### Contract overrides`, in the Post-Agent Validation section 8)",
      "`## 8. Post-Agent Validation \u2192 Contract overrides`)"),
-    ("`SKILL.md \u2192 ## 12. Chain Execution\n  Loop`", "`## 12. Chain Execution\n  Loop`"),
+    ("`references/workflow-kernel.md \u2192 ## 12. Chain Execution\n  Loop`", "`## 12. Chain Execution\n  Loop`"),  # S5.2 file name
 )
 
 
@@ -311,7 +312,7 @@ def test_not_wired_remediation_264_and_plan_review_blocks_untouched():
 
 def test_dd9_script_resolution_sentence_once_in_shared_preparation():
     print("\n[DD-9 CRAFTFLOW_SCRIPTS]")
-    kernel = current(SKILL)
+    kernel = current(WK)  # S5.2: section 5 lives in workflow-kernel.md
     shared = segment(kernel, "### Shared preparation", "### BUILD preparation") or ""
     check("dd9_sentence_in_shared_preparation", shared.count("`CRAFTFLOW_SCRIPTS`") == 1 and "Base directory" in shared and "$CRAFTFLOW_INSTALL/scripts" in shared
           and kernel.count("**Script directory (DD-9):**") == 1, shared[-400:])
@@ -337,11 +338,11 @@ def test_loop_cap_check_failed_ask_line_present():
 SHARED_TAGS = (
     (SKILL, "**(shared) `_shared/router-protocol.md` §\n\"Intent Routing\""),
     (SKILL, "**(shared) `_shared/router-protocol.md` §\n\"Resolve Project Root\""),
-    (SKILL, "**(shared) `_shared/router-protocol.md` §\n\"Explicit Dispatcher (Phase-to-Agent Table)\""),
-    (SKILL, "**(shared) `_shared/router-protocol.md` § \"Dispatch\nPrompt Scaffold\" (full field list"),
-    (SKILL, "**(shared) `_shared/router-protocol.md` § \"Dispatch\nPrompt Scaffold\" section referenced immediately above**"),
+    (WK, "**(shared) `_shared/router-protocol.md` §\n\"Explicit Dispatcher (Phase-to-Agent Table)\""),
+    (WK, "**(shared) `_shared/router-protocol.md` § \"Dispatch\nPrompt Scaffold\" (full field list"),
+    (WK, "**(shared) `_shared/router-protocol.md` § \"Dispatch\nPrompt Scaffold\" section referenced immediately above**"),
     (SKILL, "Required sections — (shared) `_shared/router-protocol.md` §\n\"Memory File Required Sections\""),
-    (SKILL, "(shared) `_shared/verifier-handoff.md` §\n\"Previous Agent Findings Handoff\". DEBUG skips hunter findings."),
+    (WK, "(shared) `_shared/verifier-handoff.md` §\n\"Previous Agent Findings Handoff\". DEBUG skips hunter findings."),
     ("skills/craftflow-router/references/post-agent-validation.md", "**(shared) `_shared/skill-distill-approval.md` §\n\"Skill-Distill Approval Flow\""),
     ("skills/craftflow-router/references/post-agent-validation.md", "(shared) `_shared/verifier-handoff.md` §\n\"Verifier Findings Handoff\"."),
 )

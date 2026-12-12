@@ -134,6 +134,8 @@ check("empty payload allows", code == 0 and out == "")
 code, out = run({"hook_event_name": "PostToolUse", "tool_name": "Skill", "tool_input": {"skill": "craftflow:craftflow-router"}})
 ctx = json.loads(out or "{}").get("hookSpecificOutput", {}).get("additionalContext", "") if out else ""
 check("router load adds reminder", code == 0 and "route line" in ctx)
+check("router load names the kernel file to read unless DIRECT", "Unless the route is DIRECT" in ctx and ctx.count("/skills/craftflow-router/references/workflow-kernel.md") == 1
+      and Path(ctx.split("`")[-2]).is_file())
 code, out = run({"hook_event_name": "PostToolUse", "tool_name": "Skill", "tool_input": {"skill": "craftflow:status"}})
 check("other skill: no reminder", code == 0 and out == "")
 code, out = run({"hook_event_name": "PostToolUse", "tool_name": "Read", "tool_input": {"file_path": "x"}})

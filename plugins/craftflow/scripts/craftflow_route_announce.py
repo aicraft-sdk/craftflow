@@ -9,7 +9,10 @@ the eval.
 
 Two events, one script:
 - PostToolUse on Skill: when the loaded skill is the craftflow router, add a
-  one-line reminder as additionalContext. Never blocks.
+  one-line reminder as additionalContext, naming the absolute path of
+  references/workflow-kernel.md to read unless the route is DIRECT (the
+  2026-12-12 slice 2 bench: Codex read it in 0 of 21 non-DIRECT runs from
+  the SKILL.md pointer alone). Never blocks.
 - Stop: when the router was loaded during the current turn and no route
   line appears in the assistant text of that turn, block once and ask for
   the line. When the route line was printed but no tool call followed it
@@ -43,6 +46,11 @@ REMINDER = (
     "`-> {WORKFLOW} workflow (signals: ...)`, and for BUILD or DEBUG the lane line "
     "(`-> DIRECT lane (...)`, `-> FAST-PATH BUILD (...)` or `-> FULL BUILD (...)`). "
     "Describing the route in prose does not replace it."
+)
+KERNEL = Path(__file__).resolve().parents[1] / "skills" / "craftflow-router" / "references" / "workflow-kernel.md"
+KERNEL_READ = (
+    " Unless the route is DIRECT, next `Read()` `{path}` before any other work: it holds the router's "
+    "sections 5-12 (preparation, dispatch, chain loop) that every other workflow follows."
 )
 BLOCK_REASON = (
     "Craftflow: the router ran this turn but no route line was printed. "
@@ -173,7 +181,7 @@ def turn_verdict(rows: List[Dict[str, Any]]) -> str:
 
 def handle_post_tool(payload: Dict[str, Any]) -> None:
     if payload.get("tool_name") == "Skill" and is_router_skill(payload.get("tool_input")):
-        posttool_context(REMINDER)
+        posttool_context(REMINDER + KERNEL_READ.format(path=KERNEL.as_posix()))
 
 
 def handle_stop(payload: Dict[str, Any], mode: str) -> None:
