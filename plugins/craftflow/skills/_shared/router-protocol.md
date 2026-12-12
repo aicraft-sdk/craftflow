@@ -142,10 +142,10 @@ Rules:
 - Effort Directive: {low|medium|high — from fast-path.md dispatch table; append one-line steering per §4 Effort Steering Directives}
 
 ## User Request
-{request}
+{request, the user's own words, never a summary}
 
 ## Requirements
-{clarified requirements or 'See plan/design files'}
+{decisions not already in a file; cite spec, plan or design files by path, never restate them}
 
 ## Memory Summary
 {brief activeContext summary}
@@ -188,6 +188,7 @@ Optional sections:
 - Every routed prompt must be self-contained from the workflow artifact, approved files, and the current task contract.
 - Do not rely on prior chat turns or completed-phase narrative when the same fact already exists in the workflow artifact, plan, design, or research files.
 - Include only the current-phase objective, live blockers, approved decisions, and directly relevant evidence. Omit unrelated completed-phase detail.
+- Hand specs over by reference: a paraphrase drops the details the work is checked against.
 
 ## Findings handoff
 

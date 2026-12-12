@@ -580,7 +580,7 @@ Do not modify files outside WORKTREE_PATH.
 {original_user_request}
 
 ## Requirements
-{phase-specific requirements, plan reference, files/surfaces in scope}
+{phase decisions; spec/plan files by path, never restated}
 
 ## Memory Summary
 {condensed activeContext.md / patterns.md / progress.md relevant to this phase}

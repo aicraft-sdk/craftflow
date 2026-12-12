@@ -8,6 +8,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.62.0] - 2026-12-12
+
+### Features
+
+- specs by reference, diff risk check, resume test (ADR-0090)
+
+### Refactoring
+
+- keep only specs by reference in ADR-0090
+
+### Documentation
+
+- phase 3c baseline (Opus hard set, Sonnet easy set, noise arm) (#149)
+
+### Chores
+
+- David signs ADR-0090 and its five rows
+- H15 budget raises for ADR-0090 inside the ADR-0074 envelope
+
 ## [1.61.0] - 2026-12-11
 
 ### Features
