@@ -12,7 +12,12 @@ Two events, one script:
   one-line reminder as additionalContext. Never blocks.
 - Stop: when the router was loaded during the current turn and no route
   line appears in the assistant text of that turn, block once and ask for
-  the line. `stop_hook_active` is always honoured, so it can never loop.
+  the line. When the route line was printed but no tool call followed it
+  and the turn ends without a question, block once and ask the model to
+  carry on: some models (gpt-5.3-codex in the 2026-12-12 gateway pilot,
+  10 of 30 runs) treat the route line as their final answer and stop
+  without doing the work. `stop_hook_active` is always honoured, so
+  neither check can loop.
 
 Mode key `routeAnnounce` in config/hook-mode.json: `block` (default) blocks
 at Stop, `audit` only logs `route_announce_missing`, `off` disables both.
@@ -28,6 +33,7 @@ from typing import Any, Dict, Iterable, List
 from craftflow_hooklib import json_print, load_input, load_mode, log_event, posttool_context
 
 ROUTER_SUFFIX = "craftflow-router"
+STALL_TEXT = 300  # characters of non-route text after the route line that count as doing something
 TAIL_BYTES = 4 * 1024 * 1024
 _ARROW = r"(?:->|→)\s*"
 WORKFLOW_LINE = re.compile(_ARROW + r"([A-Z][A-Z-]*) workflow\b")
@@ -41,7 +47,12 @@ REMINDER = (
 BLOCK_REASON = (
     "Craftflow: the router ran this turn but no route line was printed. "
     "Print it now (`-> {WORKFLOW} workflow (signals: ...)`; for BUILD also the lane line "
-    "`-> DIRECT lane (...)`, `-> FAST-PATH BUILD (...)` or `-> FULL BUILD (...)`) naming the route you took, then finish."
+    "`-> DIRECT lane (...)`, `-> FAST-PATH BUILD (...)` or `-> FULL BUILD (...)`) naming the route you took, then carry on with that workflow."
+)
+STALL_REASON = (
+    "Craftflow: the route line is not the answer. You announced the route but did nothing after it. "
+    "Carry on with that workflow now and do the work the user asked for; stop only when it is done "
+    "or you need the user's input."
 )
 
 
@@ -117,23 +128,47 @@ def assistant_blocks(rows: Iterable[Dict[str, Any]]):
 
 
 def turn_verdict(rows: List[Dict[str, Any]]) -> str:
-    """'no_router', 'announced' or 'missing' for the current turn."""
+    """'no_router', 'announced', 'stalled' or 'missing' for the current turn.
+
+    'stalled': the route line was printed, then nothing happened: no tool call
+    after it, under STALL_TEXT characters of other text after it (a direct
+    answer, as ORIENT may give, is longer), and the turn's last text doesn't
+    end in a question (a clarifying question is a legitimate stop)."""
     turn = current_turn(rows)
     router = lane = False
     workflows = set()
+    tools_after_route = 0
+    routed = False
+    last_text = ""
+    said_after_route = 0
     for block in assistant_blocks(turn):
-        if block.get("type") == "tool_use" and block.get("name") == "Skill" and is_router_skill(block.get("input")):
-            router = True
+        if block.get("type") == "tool_use":
+            if block.get("name") == "Skill" and is_router_skill(block.get("input")):
+                router = True
+            elif routed:
+                tools_after_route += 1
         elif block.get("type") == "text":
             text = str(block.get("text", ""))
-            workflows.update(WORKFLOW_LINE.findall(text))
-            lane = lane or bool(LANE_LINE.search(text))
+            if text.strip():
+                last_text = text
+            found = WORKFLOW_LINE.findall(text)
+            workflows.update(found)
+            has_lane = bool(LANE_LINE.search(text))
+            lane = lane or has_lane
+            if router and (found or has_lane):
+                routed, tools_after_route, said_after_route = True, 0, 0
+            if routed:
+                rest = [ln for ln in text.splitlines() if not (WORKFLOW_LINE.search(ln) or LANE_LINE.search(ln))]
+                said_after_route += len("\n".join(rest).strip())
     if not router:
         return "no_router"
-    if lane:
-        return "announced"
     # BUILD always has a lane line (DIRECT, FAST-PATH or FULL); DEBUG without DIRECT has none.
-    return "announced" if workflows - {"BUILD"} else "missing"
+    if not (lane or workflows - {"BUILD"}):
+        return "missing"
+    if (routed and tools_after_route == 0 and said_after_route < STALL_TEXT
+            and not last_text.rstrip().rstrip("*_`").endswith("?")):
+        return "stalled"
+    return "announced"
 
 
 def handle_post_tool(payload: Dict[str, Any]) -> None:
@@ -150,11 +185,12 @@ def handle_stop(payload: Dict[str, Any], mode: str) -> None:
     p = Path(path)
     if not p.is_file():
         return
-    if turn_verdict(read_tail(p)) != "missing":
+    verdict = turn_verdict(read_tail(p))
+    if verdict not in ("missing", "stalled"):
         return
-    log_event("route_announce_missing", {"session_id": payload.get("session_id"), "mode": mode})
+    log_event("route_announce_" + verdict, {"session_id": payload.get("session_id"), "mode": mode})
     if mode == "block":
-        json_print({"decision": "block", "reason": BLOCK_REASON})
+        json_print({"decision": "block", "reason": BLOCK_REASON if verdict == "missing" else STALL_REASON})
 
 
 def main() -> int:

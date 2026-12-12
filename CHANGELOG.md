@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.62.1] - 2026-12-12
+
+### Fixes
+
+- don't let the route line end the turn (#152)
+
 ## [1.62.0] - 2026-12-12
 
 ### Features
