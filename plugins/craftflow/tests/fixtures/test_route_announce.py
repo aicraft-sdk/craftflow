@@ -38,6 +38,10 @@ def router_call(skill="craftflow:craftflow-router"):
     return {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Skill", "input": {"skill": skill}}]}}
 
 
+def work(name="Edit"):
+    return {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": name, "input": {}}]}}
+
+
 def say(text):
     return {"type": "assistant", "message": {"content": [{"type": "text", "text": text}]}}
 
@@ -62,20 +66,20 @@ def write_transcript(rows):
 check("no router -> no_router", ra.turn_verdict([user("hi"), say("hello")]) == "no_router")
 check("router + workflow and lane lines -> announced",
       ra.turn_verdict([user("add x"), router_call(), tool_result(),
-                       say("-> BUILD workflow (signals: add)\n-> DIRECT lane (BUILD, no risk signals)")]) == "announced")
+                       say("-> BUILD workflow (signals: add)\n-> DIRECT lane (BUILD, no risk signals)"), work()]) == "announced")
 check("BUILD workflow line without lane -> missing",
       ra.turn_verdict([user("x"), router_call(), say("-> BUILD workflow (signals: add)")]) == "missing")
 check("BUILD workflow + FAST-PATH line in later message -> announced",
       ra.turn_verdict([user("x"), router_call(), say("-> BUILD workflow (signals: add)"),
-                       say("-> FAST-PATH BUILD (no risk signals)")]) == "announced")
+                       say("-> FAST-PATH BUILD (no risk signals)"), work()]) == "announced")
 check("DEBUG workflow line alone -> announced (standard lane has no line)",
-      ra.turn_verdict([user("x"), router_call(), say("-> DEBUG workflow (signals: bug)")]) == "announced")
+      ra.turn_verdict([user("x"), router_call(), say("-> DEBUG workflow (signals: bug)"), work("Read")]) == "announced")
 check("ORIENT workflow line -> announced",
-      ra.turn_verdict([user("x"), router_call(), say("-> ORIENT workflow (signals: how does)")]) == "announced")
+      ra.turn_verdict([user("x"), router_call(), say("-> ORIENT workflow (signals: how does)"), work("Grep")]) == "announced")
 check("router + unicode arrow lane line -> announced",
-      ra.turn_verdict([user("add x"), router_call(), tool_result(), say("→ DIRECT lane (BUILD, no risk signals)")]) == "announced")
+      ra.turn_verdict([user("add x"), router_call(), tool_result(), say("→ DIRECT lane (BUILD, no risk signals)"), work()]) == "announced")
 check("router + FULL BUILD line -> announced",
-      ra.turn_verdict([user("x"), router_call(), say("-> FULL BUILD (risk signals: auth)")]) == "announced")
+      ra.turn_verdict([user("x"), router_call(), say("-> FULL BUILD (risk signals: auth)"), work("Task")]) == "announced")
 check("router + prose only -> missing",
       ra.turn_verdict([user("add x"), router_call(), tool_result(), say("This is BUILD, DIRECT lane.")]) == "missing")
 check("announce in an earlier turn does not count",
@@ -88,13 +92,35 @@ check("meta user row is not a turn boundary",
                        say("routes to BUILD")]) == "missing")
 check("lowercase prose arrow not counted", ra.turn_verdict([user("a"), router_call(), say("-> build it")]) == "missing")
 
+# stalled: the route line was printed, then nothing (gpt-5.3-codex, 2026-12-12 gateway pilot)
+ROUTE = "-> BUILD workflow (signals: add)\n-> FULL BUILD (risk signals: several files)"
+check("route line then end of turn -> stalled", ra.turn_verdict([user("x"), router_call(), tool_result(), say(ROUTE)]) == "stalled")
+check("route line + short promise, no tool -> stalled",
+      ra.turn_verdict([user("x"), router_call(), say(ROUTE + "\nI will now start the build.")]) == "stalled")
+check("tool call after route line -> announced",
+      ra.turn_verdict([user("x"), router_call(), say(ROUTE), work(), tool_result(), say("Done.")]) == "announced")
+check("tool call only before route line -> stalled",
+      ra.turn_verdict([user("x"), router_call(), work("Read"), tool_result(), say(ROUTE)]) == "stalled")
+check("clarifying question after route line -> announced",
+      ra.turn_verdict([user("x"), router_call(), say(ROUTE + "\nShould the cache be per user or global?")]) == "announced")
+check("long direct answer after route line -> announced",
+      ra.turn_verdict([user("how"), router_call(), say("-> ORIENT workflow (signals: how)\n" + "It works like this. " * 20)]) == "announced")
+check("second route line resets the count",
+      ra.turn_verdict([user("x"), router_call(), say(ROUTE), work(), say(ROUTE)]) == "stalled")
+
 # Stop end to end
 missing = write_transcript([user("add a pow op"), router_call(), tool_result(), say("Done, BUILD via DIRECT lane.")])
-ok = write_transcript([user("add a pow op"), router_call(), tool_result(), say("-> DIRECT lane (BUILD, no risk signals)")])
+ok = write_transcript([user("add a pow op"), router_call(), tool_result(), say("-> DIRECT lane (BUILD, no risk signals)"), work(),
+                       tool_result(), say("Added pow.")])
+stalled = write_transcript([user("add a pow op"), router_call(), tool_result(), say("-> DIRECT lane (BUILD, no risk signals)")])
 code, out = run({"hook_event_name": "Stop", "transcript_path": missing, "session_id": "s"})
 check("stop blocks when missing", code == 0 and json.loads(out or "{}").get("decision") == "block")
 code, out = run({"hook_event_name": "Stop", "transcript_path": ok, "session_id": "s"})
 check("stop allows when announced", code == 0 and out == "")
+code, out = run({"hook_event_name": "Stop", "transcript_path": stalled, "session_id": "s"})
+check("stop blocks a stall and asks to carry on", code == 0 and "not the answer" in json.loads(out or "{}").get("reason", ""))
+code, out = run({"hook_event_name": "Stop", "transcript_path": stalled, "stop_hook_active": True})
+check("stop_hook_active allows a stall", code == 0 and out == "")
 code, out = run({"hook_event_name": "Stop", "transcript_path": missing, "stop_hook_active": True})
 check("stop_hook_active always allows", code == 0 and out == "")
 code, out = run({"hook_event_name": "Stop"})
@@ -120,7 +146,7 @@ with os.fdopen(fd, "w", encoding="utf-8") as fh:
 code, out = run({"hook_event_name": "Stop", "transcript_path": junk})
 check("junk lines skipped, still blocks", code == 0 and '"block"' in out)
 
-for p in (missing, ok, junk):
+for p in (missing, ok, stalled, junk):
     os.unlink(p)
 print(f"FAILED: {FAILED}")
 sys.exit(1 if FAILED else 0)
