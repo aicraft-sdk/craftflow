@@ -253,6 +253,10 @@ Stratified permutation test, labels shuffled within each task. Full tables, per-
 
 A second plain pass (noise arm, `2026-12-11-3c-hard-opus5.5-noise/`) also passed every hidden test in 12 of 18 runs, so the pass-rate rows are within run-to-run noise (pooled over 36 plain runs: +11 points, p = 0.56). The judge gain holds against it (pooled +0.43, p = 0.0001; Craftflow ahead on all 6 tasks, mostly tests and the final report). On small, easy tasks (Sonnet 5.5, `2026-12-11-3c-easy-sonnet5.5/`) the two modes score the same and Craftflow costs about 12% more.
 
+### On other models
+
+The same harness can swap the model behind Claude Code for a non-Claude one through an Anthropic-compatible gateway, so every hook still fires. On 2026-12-12 (tasks t1-t7, 3 runs each, a Sonnet 5.5 judge) Craftflow cost 1.6x plain with Codex (gpt-5.3-codex) and 1.9x with Qwen3 Coder. For Codex that ratio holds once the stop-after-route-line fix was in, and quality was level. Most of the extra cost was the router file that every routed call carries. Moving its sections 5-12 into a start file cut Codex's Craftflow cost by 8.5% (p = 0.02) at the same quality. Part of that saving came from the model never opening the moved file, so the router-load hook now names it on every non-DIRECT route (Codex read it in 4 of 4 rechecks). The saving therefore holds on DIRECT routes, and other routes pay for that file again. Results: `docs/benchmarks/multi-model/` in the ai-craft monorepo.
+
 ### Structural signals
 
 Three scripts measure structural coverage, runtime cost and behavior. Reports are written to [`docs/benchmarks/`](docs/benchmarks/).
