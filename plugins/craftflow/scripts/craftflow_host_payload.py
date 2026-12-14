@@ -16,14 +16,15 @@ name). normalize() also runs shape_problems() on every tool event and, when some
 `python3 craftflow_host_payload.py --report [--project-root P]` counts those events.
 """
 
+from __future__ import annotations
+
 import json
 import os
 import sys
-from collections import Counter
-from pathlib import Path
-from typing import Any, Dict, List
 
-from craftflow_shell_unwrap import expand as expand_shell_command
+# Every guard imports this module on every tool call, so it keeps to json/os/sys at import time: the disengaged QA
+# guard's latency budget (ADR-0075) has no room for pathlib, collections, typing or shlex. craftflow_shell_unwrap is
+# imported only for a Bash payload, Counter and pathlib only by --report.
 
 UNWRAPPED_FLAG = "craftflow_unwrapped"
 
@@ -54,7 +55,7 @@ PATH_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 AUDIT_SKIP = {"craftflow_cursor_adapter.py"}  # the delegated guard audits the same payload once
 
 
-def shape_problems(payload: Any) -> List[str]:
+def shape_problems(payload: object) -> list[str]:
     """What a tool-event payload lacks for the guards to check it; [] for a good payload or a non-tool event."""
     if not isinstance(payload, dict):
         return ["payload is not an object"]
@@ -80,7 +81,7 @@ def shape_problems(payload: Any) -> List[str]:
     return problems
 
 
-def _audit(payload: Any) -> None:
+def _audit(payload: object) -> None:
     script = os.path.basename(sys.argv[0] or "")
     problems = shape_problems(payload)
     if not problems or script in AUDIT_SKIP:
@@ -100,7 +101,7 @@ def _audit(payload: Any) -> None:
         pass  # the counter must never break a hook
 
 
-def normalize(payload: Dict[str, Any]) -> Dict[str, Any]:
+def normalize(payload: dict) -> dict:
     """Return the payload with Claude Code tool names and input keys; the host's name stays in host_tool_name.
     Tool events whose shape the guards can't check are counted (see _audit)."""
     out = _normalize(payload)
@@ -108,7 +109,7 @@ def normalize(payload: Dict[str, Any]) -> Dict[str, Any]:
     return _unwrap_bash(out)
 
 
-def _unwrap_bash(payload: Dict[str, Any]) -> Dict[str, Any]:
+def _unwrap_bash(payload: dict) -> dict:
     """Append the commands hidden in $(...), sh -c, eval, subshells... as extra lines
     (craftflow_shell_unwrap.py), so every Bash guard checks them like top-level ones.
     The flag keeps a second normalize (Cursor adapter, then the guard) from repeating it."""
@@ -118,13 +119,15 @@ def _unwrap_bash(payload: Dict[str, Any]) -> Dict[str, Any]:
     command = tool_input.get("command") if isinstance(tool_input, dict) else None
     if not isinstance(command, str):
         return payload
+    from craftflow_shell_unwrap import expand as expand_shell_command  # lazy: shlex/io cost the disengaged path
+
     expanded = expand_shell_command(command)
     if expanded == command:
         return payload
     return {**payload, "tool_input": {**tool_input, "command": expanded}, UNWRAPPED_FLAG: True}
 
 
-def _normalize(payload: Dict[str, Any]) -> Dict[str, Any]:
+def _normalize(payload: dict) -> dict:
     if not isinstance(payload, dict):
         return payload
     name = payload.get("tool_name") or payload.get("toolName")
@@ -148,6 +151,7 @@ def _normalize(payload: Dict[str, Any]) -> Dict[str, Any]:
 
 def report(project_root: Path) -> str:
     """Counts of guard_unknown_payload events in one project's hook event log."""
+    from collections import Counter
     log = project_root / ".craftflow" / "state" / "craftflow-hook-events.log"
     rows = []
     if log.exists():
@@ -171,5 +175,6 @@ if __name__ == "__main__":
     ap.add_argument("--report", action="store_true", help="count guard_unknown_payload events")
     ap.add_argument("--project-root", default=os.environ.get("CLAUDE_PROJECT_DIR") or os.getcwd())
     args = ap.parse_args()
+    from pathlib import Path
     if args.report:
         print(report(Path(args.project_root)))

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Subprocess tests for craftflow_qa_guard.py: engagement (Claude session scan, Cursor anchor), fail-open scan,
-audit mode, the Cursor adapter path end to end, hook registrations and the disengaged latency budget.
+audit mode, the Cursor adapter path end to end, hook registrations, and the disengaged import set and latency.
 
     python3 tests/fixtures/test_craftflow_qa_guard_hook.py
 """
@@ -265,19 +265,51 @@ with tempfile.TemporaryDirectory() as tmp:
     for env in ({}, {"CURSOR_PLUGIN_ROOT": ""}, {"CURSOR_PLUGIN_ROOT": "/x"}):
         check("host detection matches hooklib.is_cursor_host for %r" % env, guard_mod.is_cursor_host(env), hooklib.is_cursor_host(env))
 
-    # --- latency: disengaged p95 ---------------------------------------------------------------------------------
+    # --- latency: disengaged path ---------------------------------------------------------------------------------
+    # ADR-0075: disengaged, the guard imports only json/os/re/sys/time (plus the small payload normalizer), so it costs
+    # about as much as a bare interpreter. Two checks hold that line without timing the interpreter itself, which is
+    # what flaked on the shared NAS runners (two runners on one 4-core box; the p95 of 40 runs is the 3rd-worst sample):
+    #   1. imports, deterministic: what the guard imports beyond a stdlib-only interpreter is pinned. This is the
+    #      regression that ate the old p95 headroom (#136 and #144 pulled in pathlib, typing and shlex).
+    #   2. own cost, timed: the guard and a stdlib-only baseline run interleaved after a warm-up, and the median of the
+    #      paired differences must stay within 10 ms x scale. A load spike hits both runs of a pair and cancels out.
     scale = max(float(os.environ.get("CRAFTFLOW_TIMING_BUDGET_SCALE", "1") or "1"), 1.0)
     fill = project("timing", artifacts=[("wf-fill-%03d" % i, artifact(wf="wf-fill-%03d" % i, wtype="BUILD", session="x")) for i in range(100)])
     for i in range(3):
         make_project(fill, artifacts=[("wf-qa-x%d" % i, artifact(wf="wf-qa-x%d" % i, session="someone-else"))])
     payload = json.dumps(read_payload(fill))
-    samples = []
-    for _ in range(40):
+    guard_cmd = [sys.executable, GUARD]
+    baseline = [sys.executable, "-c", "import json, os, re, sys, time; sys.stdin.buffer.read()"]
+
+    def imported(cmd):
+        p = subprocess.run([cmd[0], "-X", "importtime"] + cmd[1:], input=payload, capture_output=True, text=True, env=env_for())
+        return {line.rsplit("|", 1)[1].strip() for line in p.stderr.splitlines() if line.startswith("import time:") and "|" in line}
+
+    extra = sorted(imported(guard_cmd) - imported(baseline) - {"package", "__future__", "craftflow_host_payload"})
+    check("timing: the disengaged guard imports nothing beyond the stdlib baseline", extra, [])
+
+    def timed(cmd):
         t0 = time.perf_counter()
-        subprocess.run([sys.executable, GUARD], input=payload, capture_output=True, text=True, env=env_for())
-        samples.append((time.perf_counter() - t0) * 1000)
-    p95 = sorted(samples)[int(len(samples) * 0.95) - 1]
-    check("timing: disengaged p95 %.1f ms is within 40 ms x scale %.1f" % (p95, scale), p95 <= 40 * scale, True)
+        subprocess.run(cmd, input=payload, capture_output=True, text=True, env=env_for())
+        return (time.perf_counter() - t0) * 1000
+
+    for _ in range(3):  # warm-up: .pyc writes and a cold page cache are not the guard's cost
+        timed(guard_cmd)
+        timed(baseline)
+    guard_ms, base_ms = [], []
+    for i in range(40):
+        if i % 2:  # alternate the order so neither side always runs second
+            base_ms.append(timed(baseline))
+            guard_ms.append(timed(guard_cmd))
+        else:
+            guard_ms.append(timed(guard_cmd))
+            base_ms.append(timed(baseline))
+    own = sorted(g - b for g, b in zip(guard_ms, base_ms))[len(guard_ms) // 2]
+    whole = sorted(guard_ms)
+    print("INFO timing: guard median %.1f ms, p95 %.1f ms; stdlib baseline median %.1f ms"
+          % (whole[len(whole) // 2], whole[int(len(whole) * 0.95) - 1], sorted(base_ms)[len(base_ms) // 2]))
+    check("timing: disengaged own cost %.1f ms (median over the stdlib baseline) is within 10 ms x scale %.1f" % (own, scale),
+          own <= 10 * scale, True)
 
 if FAILS:
     print("FAILED: %d" % len(FAILS))
