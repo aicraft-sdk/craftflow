@@ -111,16 +111,25 @@ def main() -> int:
     except Exception:
         return 0
 
-    if data.get("tool_name") != "WebFetch":
+    # Fail open on any payload shape: a hook crash is noise for the user and
+    # never a decision (hook fail-open audit, tests/fixtures/test_craftflow_hook_fail_open.py).
+    if not isinstance(data, dict) or data.get("tool_name") != "WebFetch":
         return 0
 
-    tool_input = data.get("tool_input") or {}
-    url = tool_input.get("url", "").strip()
+    tool_input = data.get("tool_input")
+    if not isinstance(tool_input, dict):
+        return 0
+    url = tool_input.get("url")
+    url = url.strip() if isinstance(url, str) else ""
     if not url or not url.startswith(("http://", "https://")):
         return 0
 
     prompt = tool_input.get("prompt", "")
-    tool_response = data.get("tool_response") or {}
+    if not isinstance(prompt, str):
+        prompt = ""
+    tool_response = data.get("tool_response")
+    if not isinstance(tool_response, dict):
+        tool_response = {}
 
     headers = _extract_headers(tool_response)
 

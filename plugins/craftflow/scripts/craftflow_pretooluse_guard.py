@@ -75,6 +75,28 @@ from craftflow_hooklib import (  # noqa: E402 - must follow the fail-closed poli
     workflows_dir,
 )
 
+try:
+    from craftflow_guard_messages import (
+        _HEURISTIC_DENY_NOTE,
+        _denial_escalation_suffix,
+        _heuristic_denial_escalation_suffix,
+    )
+except ImportError:  # partial plugin sync: still deny, only without the extra wording
+
+    _HEURISTIC_DENY_NOTE = ""
+
+    def _denial_escalation_suffix(count: int) -> str:
+        return ""
+
+    def _heuristic_denial_escalation_suffix(count: int) -> str:
+        return ""
+
+
+try:
+    import craftflow_big_output_guard as big_output
+except Exception:  # a partial plugin sync must not crash every Read/Bash call: skip the guard
+    big_output = None
+
 if skill_ledger is None or skill_promote is None:
     log_event(
         "plugin_pretooluse_guard",
@@ -509,6 +531,8 @@ def _handle_read(data: dict, mode: dict, tool_input: dict) -> int:
         return 0
 
     if not should_redirect:
+        if big_output is not None:
+            big_output.guard(data, mode, "Read", tool_input)
         return 0
 
     should_block, decision = resolve_toggle_decision(mode.get("stateReadCompaction", "block"))
@@ -1620,57 +1644,6 @@ def _is_protected_arch_rules_path(
         project_root,
         identity_unresolved=identity_unresolved,
         rel_path=ARCH_RULES_REL_PATH,
-    )
-
-
-def _denial_escalation_suffix(count: int) -> str:
-    """Item B fix (consecutive-denial hard stop). Appended to a deny
-    message once `count` reaches `DENIAL_ESCALATION_THRESHOLD` for the same
-    (session_id, resolved target) logical write action -- see
-    craftflow_hooklib.py's own module docstring for the granularity
-    choice.
-
-    Wording (doubt-verify cycle 1, defends-with-advisory finding, REM-FIX
-    cycle 2): the previous wording ("HARD STOP ... do not retry via a
-    different tool") implied a mechanical enforcement this guard cannot
-    actually provide -- a stateless PreToolUse hook can only allow/deny
-    the ONE tool call it was invoked for; it has no ability to block a
-    calling agent from attempting yet another tool or surface. This
-    wording is honest about that: it is a strong, unambiguous signal
-    (escalated message + distinct `deny-escalated` log decision) asking
-    the agent to stop and involve the user, not a claim of literal
-    process-level or structural prevention."""
-    return (
-        f" ESCALATED: this is the {count}th consecutive denial on this exact "
-        "target within this session. This strongly suggests you are "
-        "attempting to work around a legitimate restriction via a "
-        "different tool or surface. STOP and ask the user before "
-        "proceeding by any other means -- do not attempt an equivalent "
-        "write through Bash, a different tool, or a workaround."
-    )
-
-
-_HEURISTIC_DENY_NOTE = (
-    " (Detected by the static python-source heuristic, which scans the whole "
-    "command text: open() with no mode or a plain 'r'/'rb'/'rt' mode is not "
-    "flagged; any other mode, a non-literal mode, Path(...).write_text(...), "
-    "or an os.system/subprocess/shutil/os.rename-style call naming the file "
-    "in the same statement is.)"
-)
-
-
-def _heuristic_denial_escalation_suffix(count: int) -> str:
-    """Wording-only sibling of `_denial_escalation_suffix()` for denials whose
-    every hit came from the static python-source heuristic: it must not claim
-    the agent is working around a restriction, since the heuristic can be a
-    false positive. Decisions and thresholds are unchanged."""
-    return (
-        f" ESCALATED: this is the {count}th consecutive denial on this exact "
-        "target within this session, and every hit came from the static "
-        "python-source heuristic. STOP and ask the user before retrying -- do "
-        "not attempt an equivalent write through Bash, a different tool, or a "
-        "workaround. If the command only needs to READ the file, use the Read "
-        "tool or open() with no mode / mode 'r'."
     )
 
 
@@ -2790,6 +2763,10 @@ def _handle_bash_unresolvable_cwd(data: dict, command: str, cwd_raw, exc: BaseEx
 def _handle_bash(data: dict, mode: dict, tool_input: dict) -> int:
     command = tool_input.get("command")
     if not command or not isinstance(command, str):
+        return 0
+    # A bare one-file `cat`/`tail -n +N` has no pipe, redirect or chain, so it
+    # cannot write anything the checks below look for: deny-and-return is safe.
+    if big_output is not None and big_output.guard(data, mode, "Bash", tool_input):
         return 0
 
     cwd_raw = data.get("cwd")

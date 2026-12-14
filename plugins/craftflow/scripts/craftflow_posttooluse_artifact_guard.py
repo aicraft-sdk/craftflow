@@ -30,9 +30,11 @@ REQUIRED_WORKFLOW_KEYS = (
 def main() -> int:
     data = load_input()
     mode = load_mode()
-    tool_input = data.get("tool_input") or {}
+    tool_input = data.get("tool_input")
+    if not isinstance(tool_input, dict):
+        return 0
     file_path = tool_input.get("file_path")
-    if not file_path:
+    if not file_path or not isinstance(file_path, str):
         return 0
 
     path = Path(file_path)

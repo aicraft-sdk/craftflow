@@ -19,5 +19,6 @@
   "qaGuard": "block",
   "skillShellGuard": "block",
   "modelOverride": "apply",
-  "routeAnnounce": "block"
+  "routeAnnounce": "block",
+  "bigOutputGuard": "block"
 }

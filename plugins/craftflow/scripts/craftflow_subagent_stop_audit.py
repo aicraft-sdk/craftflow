@@ -7,6 +7,8 @@ def _final_message(data, agent_transcript_path):
     stops in one project on 2026-11-23), which hid every CONTRACT from the audit and from shadow mode. Fall back to the
     agent transcript's final text then. Never raises."""
     message = data.get("last_assistant_message", "") or ""
+    if not isinstance(message, str):  # fail open on a malformed payload (test_craftflow_hook_fail_open.py)
+        message = ""
     if message or not agent_transcript_path:
         return message, "hook_last_message"
     try:
@@ -108,9 +110,11 @@ def _log_machine_shadow(mode, agent_type, message) -> None:
 def main() -> int:
     data = load_input()
     mode = load_mode()
-    agent_type = data.get("agent_type", "") or ""
-    agent_id = data.get("agent_id", "") or ""
-    agent_transcript_path = data.get("agent_transcript_path", "") or ""
+    # Non-string fields degrade to "" (fail open, test_craftflow_hook_fail_open.py).
+    agent_type, agent_id, agent_transcript_path = (
+        v if isinstance(v, str) else ""
+        for v in (data.get("agent_type"), data.get("agent_id"), data.get("agent_transcript_path"))
+    )
     stop_hook_active = data.get("stop_hook_active", False)
     message, message_source = _final_message(data, agent_transcript_path)
     contract_found = "CONTRACT {" in message
