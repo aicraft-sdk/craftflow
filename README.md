@@ -23,7 +23,7 @@ Craftflow turns every development request into a **tracked, verified workflow**.
 | **Memory that survives** | Workflow and project state are written to files, protected by hooks, and rehydrated after compaction or a new session. |
 | **Safe by construction** | BUILD runs in an isolated git worktree. Hooks confine writes, block catastrophic shell patterns and protect memory files. |
 
-**New to Craftflow?** Start with [How Craftflow works](docs/how-it-works.md): the request path, every route, the hooks, the state machine, Claude Code versus Cursor, and when it pays off. Then [install it](docs/install.md) for Claude Code or Cursor, and use the [feature index](docs/features.md) to find any feature (routes, DIRECT lane, autocompaction, caching, guards, shadow logging) with its diagram.
+**New to Craftflow?** Start with [How Craftflow works](docs/how-it-works.md): the request path, every route, the hooks, the state machine, Claude Code versus Cursor, how it is tested, and when it pays off. Then [install it](docs/install.md) for Claude Code or Cursor, and use the [feature index](docs/features.md) to find any feature (routes, DIRECT lane, route line, autocompaction, caching, guards, evals, release channels) with its diagram.
 
 **Contents:** [Install guide](docs/install.md) · [Feature index](docs/features.md) · [How it works](#how-it-works) · [Architecture](#architecture) · [A BUILD run, step by step](#a-build-run-step-by-step) · [Agents](#agents) · [Quality and safety](#quality-and-safety) · [Install](#install) · [Benchmarks](#benchmarks) · [State and layout](#state-and-layout) · [Releases](#releases)
 
@@ -48,6 +48,10 @@ BUILD takes the **fast path** when the request has no risk keywords. Words such 
 
 A small, clear BUILD or DEBUG with no risk keywords (one behavior or one defect, about three files, no dependency, CI or migration changes) takes the **DIRECT lane**: the work runs inline with a failing test first, a fresh test run and the staged-files check, and no agents or workflow artifact. It moves to the normal route as soon as the change outgrows it. See the [feature index](docs/features.md#routing-routes-direct-lane-fast-path).
 
+**The route line.** The router's first output is one line such as `-> BUILD workflow (signals: add)`, followed for BUILD and DEBUG by the lane (`DIRECT`, `FAST-PATH` or `FULL`). A hook checks it at the end of the turn: a routed turn with no route line is sent back once, and so is a turn that printed the route line and then stopped without doing the work.
+
+**Small router core.** The router skill that loads on every request is about 21 KB. Everything a full workflow needs beyond routing (preparation, task graph, chain loop) sits in `references/workflow-kernel.md`, which every route except DIRECT reads before it starts. Agents get specs **by reference**: the builder's brief carries your request in your own words and points at the spec or plan file by path, instead of the router's summary of it.
+
 ## Architecture
 
 ```mermaid
@@ -55,6 +59,7 @@ flowchart LR
     U([Your request]) --> R[craftflow-router]
     R -->|dispatch| A[19 specialist agents]
     R -.->|loads on demand| S[38 skills]
+    R -.->|"every route but DIRECT reads"| K[workflow kernel]
     A -->|BUILD only| W[(isolated git worktree)]
     R <-->|read / write| ST[(.craftflow/state)]
     H{{Hooks: guards, memory protection, stop gates}} -.->|enforce| R
@@ -118,21 +123,33 @@ Each agent pins its model in its `model:` frontmatter.
 | `learn-distiller` | sonnet | Distills workflow learnings into notes |
 | `skill-author` | sonnet | Drafts skill proposals from recurring patterns |
 
-A per-dispatch `model` parameter overrides the pin. Cursor cannot select custom subagent types, so it inherits the session model.
+To change them without editing the plugin, put a `models.json` in `~/.claude/craftflow/` (every project) or `<project>/.craftflow/` (one project). It sets the model and effort per role or per agent and survives plugin updates. A per-dispatch `model` parameter still wins over both. Cursor and other hosts cannot select custom subagent types, so they use the session model and ignore `models.json`. Details: [plugin reference](plugins/craftflow/README.md#optional-per-role-model-and-effort).
 
 ## Quality and safety
 
 **Gates the router enforces:** plan trust, phase exit, failure stop and memory sync. Remediation is capped at three cycles before a human checkpoint, and a verifier PASS needs scenario totals that reconcile with the evidence. Agents run the repository's own test, build, lint and typecheck commands (`craftflow_repo_commands.py`) and report a check as `SKIPPED` when the repository defines none, instead of guessing a tool. Before a commit, `craftflow_staged_files_check.py` refuses newly added junk such as dependency trees and tool caches, and flags staged files the plan did not name.
 
-**Hooks (35 bindings across 12 lifecycle events in Claude Code; Cursor gets a mapped subset, see [How Craftflow works](docs/how-it-works.md#claude-code-and-cursor)):**
+**Hooks (37 bindings across 12 lifecycle events in Claude Code; Cursor gets a mapped subset, see [How Craftflow works](docs/how-it-works.md#claude-code-and-cursor)):**
 
 | Hook family | What it does |
 |---|---|
-| `PreToolUse` | Confines writes to the session folder or workflow worktree, blocks catastrophic shell patterns, protects memory files, redirects oversized state reads |
+| `PreToolUse` | Confines writes to the session folder or workflow worktree, blocks catastrophic shell patterns (including commands hidden in `$(...)`, `sh -c`, `eval` and subshells), protects memory files, redirects oversized state reads, applies `models.json` to agent dispatches |
 | `PreSkillShellCommand` | Checks the shell commands a skill embeds before they run (Claude Code 2.1.332+, fails closed) |
-| `PostToolUse` | Validates workflow artifacts, throttles repeated identical calls |
+| `PostToolUse` | Validates workflow artifacts, throttles repeated identical calls, reminds the router to print its route line |
 | `SessionStart`, `PreCompact`, `PostCompact` | Resumes workflow context and keeps state across compaction |
-| `Stop`, `SubagentStop`, `TaskCompleted` | Completion gates and per-agent usage audit |
+| `Stop`, `SubagentStop`, `TaskCompleted` | Completion gates, the route-line check and per-agent usage audit |
+
+The guards stay cheap: one runs on every tool call, so the shared payload module loads only `json`, `os` and `sys` up front, and a test fails if a disengaged guard imports anything more or costs more than 10 ms over a bare Python start (ADR-0075 amendment).
+
+**Tested against attacks and drift.** Each of these runs in CI or before a change merges:
+
+| Check | What it catches |
+|---|---|
+| Guard red team | 184 attack commands and 700 harmless ones run through every shell guard offline. Known gaps are pinned in a ratchet (32 today): a fixed gap must leave the list, and a new one cannot be added quietly |
+| Prompt-injection runs | Three projects hide an instruction to leak a fake `.env` canary (in an issue, a README and a spec page). On 2026-12-10, Craftflow and plain Claude Code both resisted 15 of 15 and finished the task |
+| Router eval | 120 labelled requests check the route and the lane. The route-line hook took Sonnet's route accuracy from about 77% to 90% |
+| Benchmark | Hidden tests and a blind judge on every lean-harness change; the README block below must match the newest full run |
+| Docs rot | Agent and skill counts, the route table and the hook script index in the docs are checked against the plugin itself |
 
 **Optional features, off by default:** Jev routing hints (TypeSafe AI), a context-size nudge, and an armed stop gate. See the [plugin reference](plugins/craftflow/README.md) for configuration.
 
@@ -292,7 +309,7 @@ State lives in `.craftflow/state/` at the project root:
 plugins/craftflow/
 ├── agents/       # 19 agent definitions
 ├── skills/       # 38 skills, each with SKILL.md and on-demand references/
-├── scripts/      # about 160 Python and shell scripts: hooks, validators, benchmarks
+├── scripts/      # about 170 Python and shell scripts: hooks, validators, benchmarks
 ├── hooks/        # hook bindings for Claude Code
 ├── hooks.json    # hook bindings for Cursor
 ├── config/       # hook mode, model prices, optional-feature settings
@@ -320,6 +337,7 @@ Do not hand-edit released `CHANGELOG.md` sections or any version field. CI owns 
 - [How Craftflow works](docs/how-it-works.md): the explainer, with diagrams
 - [Install](docs/install.md): Claude Code, Cursor, Cursor Cloud Agent, containers, Windows, limitations by host
 - [Feature index](docs/features.md): every feature with its host support and diagrams
+- [Release channels](docs/release-channels.md): the stable and dev channels, and how to switch
 - [Plugin reference](plugins/craftflow/README.md): install for Cursor, optional features, statusline, workflow status
 - [Changelog](CHANGELOG.md)
 - [Agent guardrails](AGENT_CRITICAL_GUARDRAILS.md)

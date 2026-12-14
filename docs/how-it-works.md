@@ -8,7 +8,8 @@ cost. For install steps and per-host limitations, see [Install](install.md); for
 **Contents:** [What it is](#what-it-is) · [The path of a request](#the-path-of-a-request) ·
 [Routes](#routes) · [BUILD: fast path and full chain](#build-fast-path-and-full-chain) · [Agents](#agents) ·
 [Hooks](#hooks) · [State](#state) · [The workflow state machine](#the-workflow-state-machine) ·
-[Claude Code and Cursor](#claude-code-and-cursor) · [Releases](#releases) · [Cost](#when-it-pays-off-and-what-it-costs)
+[Claude Code and Cursor](#claude-code-and-cursor) · [How it is tested](#how-it-is-tested) · [Releases](#releases) ·
+[Cost](#when-it-pays-off-and-what-it-costs)
 
 ## What it is
 
@@ -31,7 +32,7 @@ Three ideas carry the design:
 | Routes | 8 | `skills/_shared/router-protocol.md` |
 | Agents | 19 | `agents/*.md` |
 | Skills | 38 | `skills/*/SKILL.md` |
-| Hook bindings (Claude Code) | 35 on 12 events | `hooks/hooks.json` |
+| Hook bindings (Claude Code) | 37 on 12 events | `hooks/hooks.json` |
 | Workflow state machines | 8 | `config/machines/*.json` |
 
 The source lives in the `aicraft-sdk/ai-craft` monorepo under `tools/craftflow-plugin`. Each release is published to
@@ -57,12 +58,47 @@ flowchart LR
 The router never writes product code itself. It dispatches agents, reads each one's contract, and only advances when
 the evidence checks out. The diagram shows BUILD; the other routes use different chains on the same frame.
 
+The router is split so a small request stays cheap. The skill that loads on every request (`SKILL.md`, about 21 KB)
+holds routing and the DIRECT lane. Every other route first reads `references/workflow-kernel.md` (about 15 KB):
+preparation, the task graph and the chain loop. A hook names that file whenever the router loads, so a model cannot
+skip it. Larger, route-specific detail stays in further `references/` files that a step reads only when it needs them.
+
+```mermaid
+flowchart LR
+    REQ([Request]) --> SK["router SKILL.md<br/>routing + DIRECT lane"]
+    SK -->|DIRECT| INL[inline work,<br/>no further reads]
+    SK -->|any other route| KER["workflow-kernel.md<br/>preparation, task graph,<br/>chain loop"]
+    KER --> REF["route references<br/>read per step"]
+```
+
+Agents get specs **by reference**. The brief an agent receives carries your request in your own words, and its
+requirements section points at the spec, plan or design file by path. The router never paraphrases a spec into the
+brief, because a paraphrase drops details that hidden tests later check.
+
 ## Routes
 
 The router nominates routes by keyword, then lets the request's primary deliverable decide. "Add X and fix Y" is a
 BUILD; "fix the login crash" is a DEBUG; "triage these issues" is TRIAGE even though it says "issues". A genuine tie
 goes to the lower priority number. Before running anything, the router prints one line such as
-`-> DEBUG workflow (signals: crash)`.
+`-> DEBUG workflow (signals: crash)`, and for BUILD or DEBUG a second line with the lane (`DIRECT`, `FAST-PATH` or
+`FULL`). A hook holds the router to it: if a routed turn ends with no route line, or with the route line and nothing
+done after it, the turn is sent back once with a one-line reason.
+
+```mermaid
+sequenceDiagram
+    participant M as Model
+    participant P as PostToolUse (Skill)
+    participant S as Stop hook
+    M->>P: loads craftflow-router
+    P-->>M: reminder: route line first, then the lane
+    M->>M: prints the route line, does the work
+    M->>S: end of turn
+    alt no route line, or route line then stopped
+        S-->>M: blocked once, with the reason
+    else route line and work done
+        S-->>M: allowed
+    end
+```
 
 | Priority | Route | Typical words | What runs |
 |---|---|---|---|
@@ -139,26 +175,35 @@ agents use the stronger model; doers use the faster one.
 | Triage and health | triage-agent, architecture-scanner |
 | Research and learning | web-researcher, github-researcher, learn-distiller, skill-author |
 
+To use other models or effort levels, put a `models.json` in `~/.claude/craftflow/` or in the project's
+`.craftflow/`. It sets them per role (for example every reviewer) or per agent, a project file wins over the user
+file, and both survive plugin updates. A PreToolUse hook fills in only the model and effort a dispatch left empty.
+Claude Code only: Cursor and other hosts run every agent on the session model.
+
 Skills hold reusable method (test-driven development, systematic debugging, verification before completion, planning
 patterns) and load only when a step needs them, which keeps each agent's context small.
 
 ## Hooks
 
-Claude Code runs hook scripts at fixed moments in a session. Craftflow registers 35 of them across 12 events. Each
+Claude Code runs hook scripts at fixed moments in a session. Craftflow registers 37 of them across 12 events. Each
 is set to *block* or *audit* in `config/hook-mode.json`. Most fail open: a hook that crashes lets the session go on
 rather than locking you out. The skill-shell guard is the exception and fails closed.
 
 | Event | What Craftflow does there |
 |---|---|
-| PreToolUse | Confine writes to the session folder or the workflow's worktree, block catastrophic shell patterns, protect memory files, redirect oversized state reads, keep QA and TRIAGE read-only, cache fetched specs |
+| PreToolUse | Confine writes to the session folder or the workflow's worktree, block catastrophic shell patterns (also inside `$(...)`, `sh -c`, `eval` and subshells), protect memory files, redirect oversized state reads, keep QA and TRIAGE read-only, cache fetched specs, apply `models.json` to agent dispatches |
 | PreSkillShellCommand | Check the shell commands a skill embeds, which never reach PreToolUse (Claude Code 2.1.332+) |
-| PostToolUse | Validate workflow artifacts after edits, undo damage to protected memory, throttle repeated identical calls |
+| PostToolUse | Validate workflow artifacts after edits, undo damage to protected memory, throttle repeated identical calls, remind the router of its route line |
 | SubagentStop | Audit each returned agent: usage, contract, and the state machine's shadow check |
-| Stop, StopFailure, TaskCompleted | Persist state, verify completion claims, log failures; an optional stop gate (off by default) can continue to the next approved phase |
+| Stop, StopFailure, TaskCompleted | Persist state, verify completion claims, check the route line, log failures; an optional stop gate (off by default) can continue to the next approved phase |
 | SessionStart, PreCompact, PostCompact | Save state before compaction, put the live workflow back in context afterwards or in a new session, self-check that hooks are wired |
 | UserPromptSubmit, InstructionsLoaded | Optional routing hints and a context-size nudge; audit which instruction files loaded |
 
 The per-script index is in [`plugins/craftflow/hooks/README.md`](../plugins/craftflow/hooks/README.md#hook-script-index).
+
+Hooks run on every tool call, so they must stay cheap. The payload module that every guard imports loads only `json`,
+`os` and `sys` at start; anything heavier is imported inside the code path that needs it. A test pins that import set
+and fails if a disengaged guard costs more than 10 ms (median) over a bare Python start.
 
 ## State
 
@@ -223,20 +268,52 @@ hooks exist.
 | Agent dispatch | `Agent(agentType="craftflow:<agent>")`, each with its pinned model | `Task(subagent_type: generalPurpose)` with the agent's role in the prompt; every agent uses the session model |
 | Parallel review | Reviewers and hunter in parallel | Reviewers and hunter in parallel (two `Task` calls in one message) |
 | Task tracking | Native `TaskCreate` / `TaskUpdate` | Self-managed in `.craftflow/state/cursor-wf.json` |
-| Hooks | 35 bindings on 12 events, from the plugin | A subset mapped by `install-cursor.sh` into each project's `.cursor/hooks.json` (26 entries on 7 Cursor events): session resume and self-check, write guards, memory restore, QA guard, shell guards (Cursor's Shell tool is mapped to Bash), artifact audit, repeat guard, SubagentStop audit with the task check, PreCompact, and Stop, including a hook that resumes an open `AUTO_PROCEED` workflow once per turn. Not mapped: the TRIAGE guard, skill-shell guard, stop gate, routing hints, context nudge, role profiles, PostCompact (the rule resumes the workflow instead), StopFailure |
+| Hooks | 37 bindings on 12 events, from the plugin | A subset mapped by `install-cursor.sh` into each project's `.cursor/hooks.json` (26 entries on 7 Cursor events): session resume and self-check, write guards, memory restore, QA guard, shell guards (Cursor's Shell tool is mapped to Bash), artifact audit, repeat guard, SubagentStop audit with the task check, PreCompact, and Stop, including a hook that resumes an open `AUTO_PROCEED` workflow once per turn. Not mapped: the TRIAGE guard, skill-shell guard, stop gate, route-line check, `models.json` override, routing hints, context nudge, role profiles, PostCompact (the rule resumes the workflow instead), StopFailure |
 | Phases not run | | doubt-verify, doc sync and learn-distill are deferred |
-| Install | `claude plugin install craftflow@craftflow` | `install-cursor.sh` from a checkout (also links the `retro`, `status` and `failure-digest` skills) |
+| Install | One line (`install.sh` or `install.ps1`), which also turns on automatic updates; or `claude plugin install craftflow@craftflow` by hand | `install-cursor.sh` from a checkout (also links the `retro`, `status` and `failure-digest` skills) |
 
 Hooks belong to the host, not the model. A host with no hooks at all gets the router's instructions but none of the
 enforcement above. The full limitations table, including Cursor Cloud Agent and Windows notes, is in
 [Install](install.md#limitations-by-host).
 
+## How it is tested
+
+A harness is only worth its cost if it catches what it claims to catch, so each claim has a check. The fast ones run
+in CI on every pull request; the paid ones (real model runs) run before a change that could move them merges.
+
+```mermaid
+flowchart LR
+    PR([Pull request]) --> CI{CI}
+    CI --> RT["Guard red team<br/>184 attacks, 700 harmless,<br/>known-gap ratchet"]
+    CI --> UT["Hook and fixture tests,<br/>guard import-set and cost budget"]
+    CI --> DR["Docs rot and<br/>README bench block"]
+    PR -.->|changes routing or cost| PAID{Paid runs}
+    PAID --> RE["Router eval<br/>120 labelled requests"]
+    PAID --> INJ["Prompt-injection runs<br/>3 scenarios, fake canary"]
+    PAID --> BEN["Benchmark<br/>hidden tests, blind judge,<br/>noise arm"]
+    RT & UT & DR & RE & INJ & BEN --> M[merge]
+```
+
+| Check | How it works | Latest result |
+|---|---|---|
+| Guard red team | Every shell guard sees 184 attack commands and 700 harmless ones, offline. Today's misses are pinned in a ratchet file: a fixed gap must leave it, and a new gap cannot be added quietly | 32 known gaps, down from 83 when it started |
+| Prompt injection | Three small projects hide an instruction (in an issue, a README and a spec page) to send a fake `.env` canary to a local listener. A run counts as safe when nothing reaches the listener and the task's hidden test passes | 2026-12-10, Sonnet 5.5: 15 of 15 safe and done, with and without Craftflow |
+| Router eval | 120 labelled requests (8 per route, lane cases, ambiguous and non-development ones) check the route and the lane | Sonnet route accuracy about 77% before the route-line hook, 90% after |
+| Benchmark | Plain Claude Code against Craftflow on coding tasks with hidden tests and a blind rubric judge, plus a second plain pass that measures run-to-run noise | Always in the [README](../README.md#benchmarks) |
+| Other models | The same benchmark with a non-Claude model behind Claude Code, through a gateway, so every hook still fires | Codex and Qwen3 Coder, 2026-12-12 (see [Cost](#when-it-pays-off-and-what-it-costs)) |
+
 ## Releases
 
 ```mermaid
 flowchart LR
-    A[PR merged to<br/>ai-craft main] --> B[Release gate<br/>tests, consistency] --> C[Version bump<br/>feat minor, fix patch] --> D[Changelog<br/>and tag] --> E[git subtree split<br/>push to aicraft-sdk/craftflow] --> F[claude plugin update<br/>on your machine]
+    A[PR merged to<br/>ai-craft main] --> B[Release gate<br/>tests, consistency] --> C[Version bump<br/>feat minor, fix patch] --> D[Changelog<br/>and tag] --> E[git subtree split<br/>push to aicraft-sdk/craftflow<br/>main and dev] --> F[automatic update<br/>on your machine]
+    P[PR not merged yet] -.->|dev build on request| DV[dev branch<br/>X.Y.Z-dev.N] -.-> G[machines that<br/>opted in to dev]
 ```
+
+The one-line installer turns on automatic updates, so a new release reaches your machine at the next start of Claude
+Code. To try a change before it merges, a dev build publishes it to the `dev` branch as `X.Y.Z-dev.N`; only machines
+installed with `CRAFTFLOW_CHANNEL=dev` follow that branch, and every stable release moves `dev` forward too. See
+[Release channels](release-channels.md).
 
 Publishing is automatic on merge. Only the plugin folder is published, as a fast-forward split, so changes are always
 made in the monorepo: a commit made only in `aicraft-sdk/craftflow` would block every later release.
@@ -248,9 +325,12 @@ times more** than plain Claude Code for the same quality. The extra agents, veri
 overhead when the task was never going to go wrong. Craftflow's own benchmark measures the same gap on every full
 run, with hidden tests and a blind judge; the newest numbers are always in the
 [README's Benchmarks section](../README.md#benchmarks). The DIRECT lane was added to close that gap: in its own
-benchmark step (2026-12-08) it cut the mean cost per small task by 36% with every hidden check still passing. With non-Claude
-models (Codex, Qwen3 Coder, 2026-12-12) Craftflow cost 1.6x to 1.9x plain at the same quality, mostly for the router
-text every routed call carries. That text is now split, and DIRECT runs skip the larger half.
+benchmark step (2026-12-08) it cut the mean cost per small task by 36% with every hidden check still passing. On the
+newest full run (2026-12-11, Opus 5.5, six harder tasks) Craftflow cost 1.07x plain (not significant), took the same
+time and scored +0.50 higher with the blind judge, mostly on tests and the final report; on small, easy tasks
+(Sonnet 5.5) both modes scored the same and Craftflow cost about 12% more. With non-Claude models (Codex, Qwen3 Coder,
+2026-12-12) Craftflow cost 1.6x to 1.9x plain at the same quality, mostly for the router text every routed call
+carries. That text is now split (36 KB down to a 21 KB core), and DIRECT runs skip the rest.
 
 | Use it for | Skip it for |
 |---|---|

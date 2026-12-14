@@ -12,10 +12,11 @@ Every build, debug, review, and plan task routes through a single entry point th
 
 ## What it does
 
-- **Routes all dev tasks** — one router (`craftflow-router`) classifies intent and dispatches to the right agent chain automatically
+- **Routes all dev tasks** — one router (`craftflow-router`) classifies intent and dispatches to the right agent chain automatically; its first output is a route line (plus the lane for BUILD and DEBUG), checked by `craftflow_route_announce.py` at Stop
+- **Small router core** — the router `SKILL.md` (about 21 KB) holds routing and the DIRECT lane; every other route reads `references/workflow-kernel.md` first. Agents get specs by reference: the user's request verbatim, and spec, plan or design files cited by path, never paraphrased
 - **Agent chain** — 19 specialized agents: planner, component-builder, bug-investigator, code-reviewer, silent-failure-hunter, integration-verifier, and more
 - **38 skills** — planning patterns, TDD, code generation, debugging, diff-driven docs, workflow status, workflow retrospectives, and others; the large ones keep a small core and load detail from `references/` on demand
-- **Hook system** — 35 hook bindings across 12 lifecycle events (Python) for memory protection, write guards, URL caching, and session continuity
+- **Hook system** — 37 hook bindings across 12 lifecycle events (Python) for memory protection, write guards, URL caching, the route-line check, per-role models and session continuity; every guard keeps its load-time imports to `json`, `os` and `sys` (ADR-0075 amendment)
 - **Shared state** — `.craftflow/state/` is readable by both Claude Code and Cursor
 - **Repository-aware checks** — agents run the repository's own test, build, lint and typecheck commands, detected by `craftflow_repo_commands.py` from `package.json`, a Makefile, Python, Cargo or Go config; a kind the repository does not define is reported as `SKIPPED`, never replaced by a guessed tool. `craftflow_staged_files_check.py` refuses newly added junk (dependency trees, tool caches, build output) and flags unplanned files before a commit
 - **Workflow state machines** — every route variant is also modelled in `config/machines/*.json` and checked by `craftflow_machine.py validate`; in shadow mode the SubagentStop hook logs whether each real agent return matches the machine, without changing routing
@@ -298,8 +299,8 @@ There is no real task-tracking system in Cursor (no `TaskCreate`/`TaskUpdate`/`T
 |---|---|---|
 | Agent models | each agent's pinned `model:` | the session model for every agent |
 | Task tracking | native Task tools | `.craftflow/state/cursor-wf.json` |
-| Hooks | 35 bindings on 12 events from `hooks/hooks.json` | 26 entries on 7 Cursor events (Cursor's Shell tool is mapped to Bash so the Bash guards fire), written per project into `.cursor/hooks.json` by `install-cursor.sh` from the root `hooks.json` |
-| Not on Cursor | | TRIAGE scope guard, skill-shell guard (Cursor has no skill-injected commands), stop gate, Jev hints and risk gate, context nudge, role-profile injection (Cursor gets generated `.cursor/rules/profile-*.mdc` instead), PostCompact (the always-on rule's "Active Workflow" section resumes instead), StopFailure, statusline; the doubt-verify, doc-sync and learn-distill phases are deferred |
+| Hooks | 37 bindings on 12 events from `hooks/hooks.json` | 26 entries on 7 Cursor events (Cursor's Shell tool is mapped to Bash so the Bash guards fire), written per project into `.cursor/hooks.json` by `install-cursor.sh` from the root `hooks.json` |
+| Not on Cursor | | TRIAGE scope guard, skill-shell guard (Cursor has no skill-injected commands), stop gate, route-line check, `models.json` override, Jev hints and risk gate, context nudge, role-profile injection (Cursor gets generated `.cursor/rules/profile-*.mdc` instead), PostCompact (the always-on rule's "Active Workflow" section resumes instead), StopFailure, statusline; the doubt-verify, doc-sync and learn-distill phases are deferred |
 | Unattended failure | up to 3 remediation cycles, then stop BLOCKED on a non-interactive host | retry once under `AUTO_PROCEED`, then stop BLOCKED |
 
 The SubagentStop audit, including the state machine's shadow check, runs on both hosts.

@@ -5,8 +5,8 @@ Craftflow has two channels. Both come from the same marketplace, `aicraft-sdk/cr
 
 | Channel | Mirror branch | Versions | Who gets it |
 |---|---|---|---|
-| stable (default) | `main` | `1.59.0` | Everyone. Published when a change merges into ai-craft main |
-| dev | `dev` | `1.59.0-dev.48` | Only machines that opted in. Published on request, to test a change live before it merges |
+| stable (default) | `main` | `1.62.2` | Everyone. Published when a change merges into ai-craft main |
+| dev | `dev` | `1.63.0-dev.1` | Only machines that opted in. Published on request, to test a change live before it merges |
 
 A stable release also moves `dev` to that release, so a tester is never behind stable. A dev build of a change that
 never merges stays on `dev` until the next stable release replaces it.

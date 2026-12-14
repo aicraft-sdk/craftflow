@@ -363,10 +363,12 @@ where the host runs Craftflow's hooks.
 | Agent dispatch | Real subagents, each with its pinned model and effort | `Task` calls with the role in the prompt; every agent uses the session model | Same as Cursor | Inline only |
 | Doubt-verify, doc-sync and learn-distill phases | Yes | Deferred: not run | Deferred: not run | No |
 | Task tracking | Native task tools | `.craftflow/state/cursor-wf.json` | Same as Cursor | Artifact phase status |
-| Hooks | 35 entries on 12 events | 26 entries on 7 events (Cursor's Shell tool is mapped to Bash, so the Bash guards fire) | Only what the repo or setup step provides | None |
+| Hooks | 37 entries on 12 events | 26 entries on 7 events (Cursor's Shell tool is mapped to Bash, so the Bash guards fire) | Only what the repo or setup step provides | None |
 | Write confinement, memory protection, shell guards, QA guard | Yes | Yes | If hooks are installed | No |
 | Skill-shell guard (commands a skill embeds) | Yes, Claude Code 2.1.332+ | Not needed: Cursor has no skill-injected commands | Not needed | No |
 | TRIAGE scope guard | Yes | No: TRIAGE stays read-only by instruction only | No | No |
+| Route-line check at Stop | Yes | No (fails open without a transcript) | No | No |
+| Per-role models from `models.json` | Yes | No: every agent uses the session model | No | No |
 | Context restored after compaction | `PreCompact`, `PostCompact` and `SessionStart` hooks | `preCompact` snapshot plus the rule's "Active Workflow" section; no post-compaction hook | Same as Cursor | No |
 | State-machine shadow log (Stage B) | Yes | Yes | Yes, but lost with the machine unless copied out | No |
 | Stop gate, Jev hints, context nudge, role-profile injection, `StopFailure` log | Yes (optional; off or log-only by default) | No (roles come from generated `.cursor/rules/profile-*.mdc` files instead) | No | No |
@@ -380,9 +382,10 @@ Known limits on every host:
   rather than locking you out. The skill-shell guard and a few policy checks (such as the dirty-tree merge check) fail
   closed instead. The session-start self-check catches broken
   scripts, not unknown payloads, so a host that changes its hook format can silently lose enforcement.
-- **Shell guards read text.** The Bash guards parse command text. Indirect command names, `case` statements, command
-  substitution such as `$(...)` and commands built at run time are not fully inspected. The accepted gaps are listed
-  in the [hooks reference](../plugins/craftflow/hooks/README.md).
+- **Shell guards read text.** The Bash guards parse command text. They look inside `$(...)`, backticks, `sh -c`,
+  `eval` and subshells, but indirect command names, `case` statements and commands built at run time are not fully
+  inspected. The remaining gaps are pinned in the guard red team's ratchet (32 known gaps) and listed in the
+  [hooks reference](../plugins/craftflow/hooks/README.md).
 - **Cost on small tasks.** The full workflow costs several times a plain session on small, clear tasks. The DIRECT
   lane and the BUILD fast path exist to cut that; see [When it pays off](how-it-works.md#when-it-pays-off-and-what-it-costs).
 - **Other agent CLIs.** Qwen Code and the Codex CLI have hook systems, but Craftflow ships no adapter for them yet, so
