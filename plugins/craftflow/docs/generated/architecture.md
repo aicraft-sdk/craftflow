@@ -42,6 +42,7 @@ flowchart LR
   script_craftflow_jev_session_check_py(["craftflow_jev_session_check.py"])
   script_craftflow_context_nudge_py(["craftflow_context_nudge.py"])
   script_craftflow_profile_context_py(["craftflow_profile_context.py"])
+  script_craftflow_compaction_journal_py(["craftflow_compaction_journal.py"])
   script_craftflow_posttooluse_artifact_guard_py(["craftflow_posttooluse_artifact_guard.py"])
   script_craftflow_memory_protect_restore_py(["craftflow_memory_protect_restore.py"])
   script_craftflow_sdd_cache_post_py(["craftflow_sdd_cache_post.py"])
@@ -75,6 +76,7 @@ flowchart LR
   event_SessionStart -->|"startup / resume / compact"| script_craftflow_jev_session_check_py
   event_SessionStart -->|"compact"| script_craftflow_context_nudge_py
   event_SessionStart -->|"startup / resume / compact"| script_craftflow_profile_context_py
+  event_SessionStart -->|"compact"| script_craftflow_compaction_journal_py
   event_PostToolUse -->|"Edit / Write"| script_craftflow_posttooluse_artifact_guard_py
   event_PostToolUse -->|"Edit / Write"| script_craftflow_memory_protect_restore_py
   event_PostToolUse -->|"WebFetch"| script_craftflow_sdd_cache_post_py
@@ -85,6 +87,7 @@ flowchart LR
   event_SubagentStop --> script_craftflow_subagent_stop_audit_py
   event_SubagentStop --> script_craftflow_memory_protect_restore_py
   event_PreCompact --> script_craftflow_precompact_state_py
+  event_PreCompact --> script_craftflow_compaction_journal_py
   event_Stop --> script_craftflow_stop_persist_py
   event_Stop --> script_craftflow_memory_protect_restore_py
   event_Stop --> script_craftflow_stop_verify_py
@@ -94,9 +97,10 @@ flowchart LR
   event_InstructionsLoaded --> script_craftflow_instructions_loaded_audit_py
   event_UserPromptSubmit --> script_craftflow_jev_prompt_hint_py
   event_UserPromptSubmit --> script_craftflow_context_nudge_py
+  event_UserPromptSubmit --> script_craftflow_compaction_journal_py
 ```
 
-37 hook registrations across 12 event types, 30 distinct scripts.
+40 hook registrations across 12 event types, 31 distinct scripts.
 
 ## Agent -> declared skills
 
@@ -186,4 +190,4 @@ flowchart LR
 
 - 19 agents (`agents/*.md`)
 - 38 skills (`skills/*/SKILL.md`)
-- 30 hook scripts wired in `hooks/hooks.json`
+- 31 hook scripts wired in `hooks/hooks.json`

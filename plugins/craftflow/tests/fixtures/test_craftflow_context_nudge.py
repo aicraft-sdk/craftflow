@@ -1137,7 +1137,7 @@ def test_module_import_cheap():
 def test_hooks_json_wiring():
     hooks = json.loads((PLUGIN_ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))["hooks"]
     ups = hooks["UserPromptSubmit"]
-    assert len(ups) == 2, len(ups)
+    assert len(ups) == 3, len(ups)  # + compaction journal --prompt (last)
     assert ups[0] == {"hooks": [{"type": "command",
                                  "command": 'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/craftflow_jev_prompt_hint.py"',
                                  "timeout": 5,
@@ -1147,7 +1147,7 @@ def test_hooks_json_wiring():
     assert h["type"] == "command" and h["timeout"] == 5
     assert h["command"] == 'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/craftflow_context_nudge.py"'
     ss = hooks["SessionStart"]
-    assert len(ss) == 6, len(ss)
+    assert len(ss) == 7, len(ss)  # + compaction journal --sessionstart (last)
     assert [e.get("matcher") for e in ss[:4]] == ["startup", "startup|resume|compact",
                                                   "startup|resume|compact", "startup|resume|compact"]
     order = ["craftflow_context_migration.py", "craftflow_sessionstart_context.py",

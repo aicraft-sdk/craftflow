@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.64.0] - 2026-12-14
+
+### Features
+
+- compaction journal (state block after compaction, prompt recall) (#160)
+
 ## [1.63.0] - 2026-12-14
 
 ### Features
