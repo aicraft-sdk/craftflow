@@ -2,7 +2,7 @@
 
 Apply the matching section when `capabilities.task_tools_available == false` or a router-owned native Task* call fails mid-session.
 
-Each section was moved verbatim from the kernel site it names, so read its "above", "below" and "this section" as that site: Resume is `references/resume.md` (kernel `SKILL.md → ## 4. Resume And Hydration`); Parent creation is `references/workflow-start.md` and per-type task graphs are the `references/*-workflow.md` task-graph blocks (kernel `SKILL.md → ## 6. Workflow Task Graphs`); Dispatcher and Task ID are `SKILL.md → ## 7. Dispatcher And Agent Prompt Contract` and Doubt-Verify and Fix-Verify are `references/verify-dispatch.md`; Chain loop step 1 is `SKILL.md → ## 12. Chain Execution Loop` and After agent completion is `references/post-agent-validation.md`.
+Each section was moved verbatim from the kernel site it names, so read its "above", "below" and "this section" as that site: Resume is `references/resume.md` (kernel `SKILL.md → ## 4. Resume And Hydration`); Parent creation is `references/workflow-start.md` and per-type task graphs are the `references/*-workflow.md` task-graph blocks (kernel `references/workflow-kernel.md → ## 6. Workflow Task Graphs`); Dispatcher and Task ID are `references/workflow-kernel.md → ## 7. Dispatcher And Agent Prompt Contract` and Doubt-Verify and Fix-Verify are `references/verify-dispatch.md`; Chain loop step 1 is `references/workflow-kernel.md → ## 12. Chain Execution Loop` and After agent completion is `references/post-agent-validation.md`.
 
 ## Resume fallback
 
@@ -41,7 +41,7 @@ every `TaskCreate()` site in these 5 files — the rule is scoped to "any `TaskC
 in these 5 files," never gated on matching a specific heading name or pattern, so it is not
 invalidated by any file reorganizing its own subsections later. `blockedBy` relationships
 declared at any of these sites become ordering constraints enforced by `phase_cursor` advancement
-in `SKILL.md → ## 12. Chain Execution Loop`'s fallback rather than by task-graph blocker fields. Skip every
+in `references/workflow-kernel.md → ## 12. Chain Execution Loop`'s fallback rather than by task-graph blocker fields. Skip every
 paired `TaskUpdate({ taskId: <var bound by a skipped TaskCreate()>, addBlockedBy: [...] })` call
 in the same block too — do not attempt these; the ordering they would declare is captured
 structurally by insertion order in `phase_status`/`normalized_phases` instead. When
@@ -52,11 +52,11 @@ as written today — no behavior change on that path.
 
 **Task*-tool fallback (Design Success Criterion 3):** when `capabilities.task_tools_available ==
 false`, dispatch every agent via the `Agent` tool directly instead of `Task()`/`TaskCreate()`.
-The `## Task Context` scaffold (per `### Prompt scaffold for every agent` in `SKILL.md` below) already embeds
+The `## Task Context` scaffold (per `### Prompt scaffold for every agent` in `references/workflow-kernel.md`) already embeds
 `wf:`/`kind:`/`phase:` metadata directly in the prompt text — this is the metadata a dispatched
 agent relies on in place of a `TaskCreate()`-backed task description's structured fields, which do
 not exist in this state. Substitute the scaffold's `Task ID:` field with the same no-real-task-id
-placeholder defined in `### Prompt scaffold for every agent` in `SKILL.md` below
+placeholder defined in `### Prompt scaffold for every agent` in `references/workflow-kernel.md`
 (`'n/a — task-tool fallback active (capabilities.task_tools_available=false)'`). This mirrors the
 pattern already documented as used ad hoc across multiple prior sessions before this rule existed.
 When `capabilities.task_tools_available == true`, dispatch continues via
@@ -78,8 +78,8 @@ populated with the real task id exactly as documented today — no behavior chan
 **Task*-tool fallback:** when `capabilities.task_tools_available == false`, skip the
 `TaskCreate()` call above entirely — there is no cycle-tracking task to create. Dispatch
 `craftflow:doubt-verifier` directly (same `## Task Context` prompt scaffold as any other agent
-dispatch, per `SKILL.md`'s `## 7 -> Prompt scaffold for every agent`), substituting `Task ID:` with the same
-no-real-task-id placeholder defined in `### Prompt scaffold for every agent` in `SKILL.md`
+dispatch, per `references/workflow-kernel.md`'s `## 7 -> Prompt scaffold for every agent`), substituting `Task ID:` with the same
+no-real-task-id placeholder defined in `### Prompt scaffold for every agent` in `references/workflow-kernel.md`
 (`'n/a — task-tool fallback active (capabilities.task_tools_available=false)'`). Track the doubt
 cycle via the workflow artifact's own `telemetry.loop_counts.doubt_verify` counter (already
 incremented per cycle today) and the current `phase_cursor`/`phase_status` entry — never via a
@@ -106,10 +106,10 @@ behavior change on that path.
 
 **Task*-tool fallback for step 1:** when `capabilities.task_tools_available == false`, step 1
 below (`TaskList()`) is skipped. Select runnable phases directly from the workflow artifact's
-`phase_status` map and `phase_cursor` (populated per `SKILL.md → ## 6. Workflow Task Graphs`'s fallback
+`phase_status` map and `phase_cursor` (populated per `references/workflow-kernel.md → ## 6. Workflow Task Graphs`'s fallback
 above): a phase is runnable when its `phase_status` entry is `"pending"` or `"in_progress"` and
 every phase it is ordered after (per the `blockedBy`-equivalent ordering constraint established
-in `SKILL.md → ## 6. Workflow Task Graphs`'s fallback) has `phase_status == "completed"`. Steps 2-7 below apply unchanged in
+in `references/workflow-kernel.md → ## 6. Workflow Task Graphs`'s fallback) has `phase_status == "completed"`. Steps 2-7 below apply unchanged in
 spirit — substitute "the selected runnable phase" everywhere the fenced block says "task". When
 `capabilities.task_tools_available == true`, step 1 runs exactly as documented today — no
 behavior change on that path.
@@ -176,7 +176,7 @@ exists only for the narrower "was `true`, then broke" transition.
 - When `capabilities.task_tools_available == false`, no agent's `TaskUpdate` call can succeed —
   the router is the sole writer of `phase_status` completion state for every agent, write-capable
   or read-only alike, derived only from each returned Router Contract YAML's `STATUS` field (see
-  `SKILL.md → ## 12. Chain Execution Loop`'s fallback). A dispatched agent that discovers `TaskGet`/
+  `references/workflow-kernel.md → ## 12. Chain Execution Loop`'s fallback). A dispatched agent that discovers `TaskGet`/
   `TaskUpdate` unavailable or failing mid-task — whether `capabilities.task_tools_available` was
   already `false` at dispatch time or the tools disappeared after — must stop its turn after
   emitting its Router Contract YAML block and state plainly in its final output that

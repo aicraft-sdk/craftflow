@@ -18,7 +18,7 @@ from craftflow_contract_validate_triage import mask_inert
 
 ROUTE = "skills/_shared/route-triage.md"
 GRAPH = "skills/craftflow-router/references/triage-workflow.md"
-KERNEL = "skills/craftflow-router/SKILL.md"
+KERNEL = "skills/craftflow-router/references/workflow-kernel.md"  # router sections 5-12 (lean step 5 slice 2)
 PROTOCOL = "skills/_shared/router-protocol.md"
 START = "skills/craftflow-router/references/workflow-start.md"
 CURSOR_ROUTES = "skills/cursor-router/references/routes.md"

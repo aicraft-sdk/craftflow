@@ -248,7 +248,9 @@ times more** than plain Claude Code for the same quality. The extra agents, veri
 overhead when the task was never going to go wrong. Craftflow's own benchmark measures the same gap on every full
 run, with hidden tests and a blind judge; the newest numbers are always in the
 [README's Benchmarks section](../README.md#benchmarks). The DIRECT lane was added to close that gap: in its own
-benchmark step (2026-12-08) it cut the mean cost per small task by 36% with every hidden check still passing.
+benchmark step (2026-12-08) it cut the mean cost per small task by 36% with every hidden check still passing. With non-Claude
+models (Codex, Qwen3 Coder, 2026-12-12) Craftflow cost 1.6x to 1.9x plain at the same quality, mostly for the router
+text every routed call carries. That text is now split, and DIRECT runs skip the larger half.
 
 | Use it for | Skip it for |
 |---|---|

@@ -53,6 +53,7 @@ def check(name: str, cond: bool, reason: str = "") -> None:
 
 
 SK = "skills/craftflow-router/SKILL.md"
+WK = "skills/craftflow-router/references/workflow-kernel.md"  # lean step 5 slice 2: SKILL.md sections 5-12
 FPM = "skills/craftflow-router/references/fast-path.md"
 BW = "skills/craftflow-router/references/build-workflow.md"
 HSC = "skills/craftflow-router/references/harness-self-checks.md"
@@ -191,9 +192,9 @@ def test_section_any_ambiguous_without_hint_raises() -> None:
 def test_section_any_with_hint_resolves() -> None:
     corpus = cor.read_corpus(PLUGIN_ROOT)
     f1, s1 = cor.section_any("### BUILD preparation", file_hint="build-workflow.md", corpus=corpus)
-    f2, s2 = cor.section_any("### BUILD preparation", file_hint="SKILL.md", corpus=corpus)
+    f2, s2 = cor.section_any("### BUILD preparation", file_hint="workflow-kernel.md", corpus=corpus)
     check("section_any_with_hint_resolves",
-          f1.endswith("references/build-workflow.md") and f2.endswith("craftflow-router/SKILL.md")
+          f1.endswith("references/build-workflow.md") and f2.endswith("references/workflow-kernel.md")
           and s1.startswith("### BUILD preparation") and s1 != s2, f"{f1} {f2}")
 
 
@@ -256,23 +257,23 @@ KNOWN = [
     (SK, "intent routing", "router-protocol.md", 1),
     (SK, "resolve project root", "router-protocol.md", 1),
     (SK, "memory file required sections", "router-protocol.md", 1),
-    (SK, "explicit dispatcher (phase-to-agent table)", "router-protocol.md", 1),
-    (SK, "dispatch prompt scaffold", "router-protocol.md", 2),
-    (SK, "previous agent findings handoff", "verifier-handoff.md", 1),  # P11 cross-reference fix 5
+    (WK, "explicit dispatcher (phase-to-agent table)", "router-protocol.md", 1),
+    (WK, "dispatch prompt scaffold", "router-protocol.md", 2),
+    (WK, "previous agent findings handoff", "verifier-handoff.md", 1),  # P11 cross-reference fix 5
     (PAV, "agent verdict headings", "router-protocol.md", 1),  # P10: section 8 moved to post-agent-validation.md
     (PAV, "skill-distill approval flow", "skill-distill-approval.md", 1),  # P11 cross-reference fix 6
     (PAV, "verifier findings handoff", "verifier-handoff.md", 1),  # P11 cross-reference fix 7
-    (SK, "build preparation", "build-workflow.md", 1),
-    (SK, "build task graph — fast path", "build-graph-fast.md", 1),  # P11 cross-reference fix 8 (the standard file is named without a heading)
+    (WK, "build preparation", "build-workflow.md", 1),
+    (WK, "build task graph — fast path", "build-graph-fast.md", 1),  # P11 cross-reference fix 8 (the standard file is named without a heading)
     ("skills/craftflow-router/references/distill-gates.md", "skill-distill gate", "distill-gates.md", 1),  # P11, P14 slice 1: the skill-author note, moved here
-    (SK, "fast path escalation", "build-fast-path-escalation.md", 1),  # P11 cross-reference fix 9
+    (WK, "fast path escalation", "build-fast-path-escalation.md", 1),  # P11 cross-reference fix 9
     (VD, "gate table", "fast-path.md", 1),  # P10: Doubt-Verify and Fix-Verify moved to verify-dispatch.md
     (VD, "fix_verify_keyword_scan — keyword table", "verify-dispatch.md", 1),  # cross-reference fix 3
     (BW, "risk_keyword_scan — keyword table", "fast-path.md", 1),  # P10: Fast Path Detection moved to build-workflow.md
     (VD, "fix-verify contract", "agents/doubt-verifier.md", 1),
     (VD, "contract overrides", "post-agent-validation.md", 2),  # the two former "## 8. Post-Agent Validation" sites
-    (VD, "12. chain execution loop", "SKILL.md", 1),
-    (WS, "5. workflow preparation", "SKILL.md", 1),  # P10: the section 0a body moved to workflow-start.md
+    (VD, "12. chain execution loop", "workflow-kernel.md", 1),
+    (WS, "5. workflow preparation", "workflow-kernel.md", 1),  # P10: the section 0a body moved to workflow-start.md
     (WS, "2a. workflow artifact and hook policy", "SKILL.md", 1),
     (HSC, "build task graph", "build-graph-standard.md", 1),  # P11 cross-reference fix 10
     (HSC, "fast path escalation", "build-fast-path-escalation.md", 1),  # P11 cross-reference fix 10

@@ -30,7 +30,7 @@ import craftflow_routing_law as law
 
 ROUTE = "skills/_shared/route-codebase-health.md"
 GRAPH = "skills/craftflow-router/references/codebase-health-workflow.md"
-KERNEL = "skills/craftflow-router/SKILL.md"
+KERNEL = "skills/craftflow-router/references/workflow-kernel.md"  # router sections 5-12 (lean step 5 slice 2)
 PROTOCOL = "skills/_shared/router-protocol.md"
 START = "skills/craftflow-router/references/workflow-start.md"
 CURSOR_SKILL = "skills/cursor-router/SKILL.md"

@@ -15,7 +15,7 @@ source-of-truth tables:
 `parse_intent_table` / `parse_risk_table` re-derive the same structures from
 the markdown text at test time so a doc/module drift fails loudly (P7,
 `test_craftflow_jev_heuristic.py`). `SKILL_RULES` ports the deterministic
-skill-hint rules from `craftflow-router/SKILL.md` (frontend-patterns /
+skill-hint rules from `craftflow-router/references/workflow-kernel.md` (frontend-patterns /
 architecture-patterns bullets); the source sentences themselves are asserted
 present verbatim by the same test module.
 
@@ -66,7 +66,7 @@ RISK_KEYWORDS: Dict[str, List[str]] = {
     ],
 }
 
-# Ports craftflow-router/SKILL.md's deterministic skill-hint bullets:
+# Ports craftflow-router/references/workflow-kernel.md's deterministic skill-hint bullets:
 # "Include `craftflow:frontend-patterns` only when the request, changed
 # files, plan, or design clearly targets UI/frontend work." and
 # "Include `craftflow:architecture-patterns` only for multi-component, API,

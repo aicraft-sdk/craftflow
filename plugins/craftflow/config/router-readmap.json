@@ -14,6 +14,7 @@
   "files": [
     {"file": "skills/craftflow-router/SKILL.md", "class": "kernel", "workflows": ["ALL"], "trigger": "skill load", "happy_path": true},
     {"file": "skills/_shared/router-protocol.md", "class": "kernel", "workflows": ["ALL"], "trigger": "read before routing", "happy_path": true},
+    {"file": "skills/craftflow-router/references/workflow-kernel.md", "class": "start", "workflows": ["ALL"], "trigger": "preparation, not DIRECT", "happy_path": true},
     {"file": "skills/craftflow-router/references/workflow-artifact-and-hook-policy.md", "class": "start", "workflows": ["ALL"], "trigger": "workflow start", "happy_path": true},
     {"file": "skills/craftflow-router/references/build-workflow.md", "class": "start", "workflows": ["BUILD"], "trigger": "BUILD preparation", "happy_path": true},
     {"file": "skills/craftflow-router/references/fast-path.md", "class": "start", "workflows": ["BUILD"], "trigger": "fast-path routing during BUILD preparation", "happy_path": true},

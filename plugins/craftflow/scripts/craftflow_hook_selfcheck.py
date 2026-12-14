@@ -253,16 +253,26 @@ def _installed_version() -> str | None:
 
 
 def check_version_drift(plugin_root: Path) -> str | None:
-    """A drift line when the running plugin's version differs from the installed one, else None. Any unreadable input is
-    silence: this line exists to tell the user to run craftflow:update, never to add noise when the data is missing."""
+    """A drift line when the running plugin is older than the installed one (a session started before an update), else
+    None. A newer loaded copy (--plugin-dir, dev checkout) is silence: a restart would not help and an update would
+    downgrade. Any unreadable input is silence too. The line names no skill to run: models read "Run craftflow:update"
+    as an order and loaded a 16 KB skill mid-task (2026-12-12 Codex bench), so it only asks for a mention."""
     try:
         loaded = json.loads((plugin_root / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8")).get("version")
         installed = _installed_version()
+        older = _version_key(loaded) < _version_key(installed)
     except (OSError, ValueError, KeyError, IndexError, TypeError, AttributeError):
         return None
-    if not isinstance(loaded, str) or not loaded or installed is None or loaded == installed:
+    if not older:
         return None
-    return f"CRAFTFLOW version drift: loaded {loaded}, installed {installed}. Run craftflow:update."
+    return f"CRAFTFLOW version drift: session runs {loaded}, {installed} installed. Restart to load it; tell the user, don't act now."
+
+
+def _version_key(version: object) -> tuple[int, ...]:
+    """1.62.1 -> (1, 62, 1); a pre-release tail such as -dev.4 is dropped. Raises ValueError/TypeError when unparsable."""
+    if not isinstance(version, str) or not version:
+        raise ValueError("no version")
+    return tuple(int(part) for part in version.split("-", 1)[0].split("."))
 
 
 def run_selfcheck(

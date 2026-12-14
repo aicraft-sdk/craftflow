@@ -46,7 +46,7 @@ check("the verifier waits for both axes and the hunter",
 check("no single-axis reviewer id is left", "[reviewer_task_id, hunter_task_id]" not in graph)
 
 print("[kernel dispatch]")
-kernel = read("skills/craftflow-router/SKILL.md")
+kernel = read("skills/craftflow-router/references/workflow-kernel.md")  # step 5 slice 2: the chain loop moved here
 check("step 5 dispatches both reviewer axes with the hunter", "both `code-reviewer` axis tasks" in kernel)
 check("sequential fallback runs spec, standards, then hunter", "(spec, standards, then hunter)" in kernel)
 

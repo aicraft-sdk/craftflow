@@ -24,7 +24,7 @@ from craftflow_dispatch_table import dispatcher_rows, duplicate_cells
 
 BUILD = "skills/craftflow-router/references/qa-build-and-review.md"
 PROTOCOL = "skills/_shared/router-protocol.md"
-KERNEL = "skills/craftflow-router/SKILL.md"
+KERNEL = "skills/craftflow-router/references/workflow-kernel.md"  # router sections 5-12 (lean step 5 slice 2)
 FILE_CAP = 18_500
 CARVE_OUT = ("A completed QA `re-qa-build` never enters this loop: it re-enters a fresh `qa-review`/`qa-hunt` pair "
              "per `references/qa-build-and-review.md`.")

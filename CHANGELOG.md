@@ -8,6 +8,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.62.2] - 2026-12-14
+
+### Fixes
+
+- flaky QA-guard timing check; restore the guard's lean disengaged path (#156)
+
+### Documentation
+
+- craftflow cost-cut bench results (Codex, Qwen, Sonnet routing) + non-Claude cost note (#155)
+
+### Other
+
+- cut per-call cost (router core 36 KB -> 21 KB, enforced kernel read, drift notice, bench connectors) (#154)
+
 ## [1.62.1] - 2026-12-12
 
 ### Fixes

@@ -32,7 +32,7 @@ NEEDLE = NAME
 SKIP_DIRS = {".git", "node_modules", "__pycache__"}
 # DD-12: files that already carried the string on origin/main, pinned to their count.
 PREEXISTING_HITS = {
-    "skills/craftflow-router/SKILL.md": 1,
+    "skills/craftflow-router/references/workflow-kernel.md": 1,  # moved from SKILL.md (lean step 5 slice 2)
     "skills/craftflow-router/references/memory-finalize.md": 1,
     "skills/craftflow-router/references/post-agent-validation.md": 1,
     "scripts/craftflow_memory_repair.py": 5,

@@ -1,7 +1,7 @@
 ## Task tool capability detection
 
 Runs once per session, immediately after `## 0.` resolves `PROJECT_ROOT` and before the first
-workflow artifact write of that session (i.e. before `SKILL.md → ## 5. Workflow Preparation` creates a new
+workflow artifact write of that session (i.e. before `references/workflow-kernel.md → ## 5. Workflow Preparation` creates a new
 workflow, and before `SKILL.md → ## 4. Resume And Hydration` needs to decide whether `TaskList()` is safe to
 call). Never re-probe within the same session once a value is recorded — reuse the in-context
 result for every later workflow created or resumed this session. Always re-probe fresh in a new
@@ -17,7 +17,7 @@ Detection procedure:
 4. Any ambiguous, partial, or errored probe result -> fail-safe to `task_tools_available = false`.
    Never assume `true` without an unambiguous positive confirmation.
 5. Record the boolean under `capabilities.task_tools_available` in the workflow artifact JSON
-   (see `SKILL.md → ## 6. Workflow Task Graphs` and `Parent workflow creation` below for the `--task-tools-available`
+   (see `references/workflow-kernel.md → ## 6. Workflow Task Graphs` and `Parent workflow creation` below for the `--task-tools-available`
    flag that stamps this field at artifact creation, and `SKILL.md → ## 2a. Workflow Artifact And Hook Policy` for the schema
    documentation this field is added to).
 
