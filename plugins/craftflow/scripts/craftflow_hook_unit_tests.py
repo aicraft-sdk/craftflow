@@ -22087,9 +22087,9 @@ def test_pretooluse_guard_allows_oversized_read_outside_state_dir(tmp_dir: Path)
     target = tmp_dir / "README.md"
     target.write_text("x" * 60000, encoding="utf-8")
     env = {"CLAUDE_PROJECT_DIR": str(tmp_dir.resolve())}
-    payload = {"tool_name": "Read", "tool_input": {"file_path": str(target.resolve())}}
+    payload = {"tool_name": "Read", "tool_input": {"file_path": str(target.resolve()), "limit": 2000}}  # ranged: big-output guard off
     code, out = run_hook("craftflow_pretooluse_guard.py", payload, env)
-    if code != 0 or "permissionDecision" in out:
+    if code != 0 or "permissionDecision" in out or "craftflow_state_query.py" in out:
         fail(name, f"expected allow outside .craftflow/state, got exit={code} out={out[:200]}")
         return
     ok(name)

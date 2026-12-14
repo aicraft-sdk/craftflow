@@ -9,7 +9,8 @@ Every main feature on one page: what it does, which host has it, and where to re
 [Workflow life cycle](#workflow-life-cycle) · [Fix loops and retry](#fix-loops-and-retry-once) ·
 [Context and autocompaction](#context-and-autocompaction) · [Token use and caching](#token-use-and-caching) ·
 [Guards](#guards) · [State machine and shadow logging](#state-machine-and-shadow-logging) ·
-[Inspecting runs](#inspecting-runs) · [Benchmark and judge](#benchmark-and-judge) · [Optional features](#optional-features)
+[Inspecting runs](#inspecting-runs) · [Benchmark and judge](#benchmark-and-judge) · [Evals and gates](#evals-and-gates) ·
+[Install, updates and channels](#install-updates-and-channels) · [Optional features](#optional-features)
 
 ## Index
 
@@ -25,6 +26,8 @@ Every main feature on one page: what it does, which host has it, and where to re
 | Routing | CODEBASE-HEALTH | Scan for shallow modules, HTML report, hand-off to PLAN | Both | [Routes](how-it-works.md#routes) |
 | Routing | BUILD fast path and full chain | Risk words (auth, payment, migration...) add review and a silent-failure hunt | Both | [BUILD](how-it-works.md#build-fast-path-and-full-chain) |
 | Routing | DIRECT lane | Small, clear BUILD or DEBUG work runs inline: test first, fresh test run, staged-files check, no agents | Both | [Routing](#routing-routes-direct-lane-fast-path) |
+| Routing | Route line check | The router's first output is the route line (plus the lane for BUILD and DEBUG); a turn that skips it, or stops right after it, is sent back once | CC | [Route line](#route-line-check) |
+| Workflow | Specs by reference | An agent's brief keeps your request verbatim and cites spec, plan and design files by path, never a paraphrase | Both | [How it works](how-it-works.md#the-path-of-a-request) |
 | Workflow | Workflow artifact and event log | One JSON file and an append-only log per run, so any run can be inspected or resumed | Both | [Life cycle](#workflow-life-cycle) |
 | Workflow | Isolated worktree | BUILD works in its own git worktree, merged back under a lock after verification | Both | [BUILD](how-it-works.md#build-fast-path-and-full-chain) |
 | Workflow | Router Contract | Each agent ends with a one-line machine-readable result the router validates | Both | [What it is](how-it-works.md#what-it-is) |
@@ -42,6 +45,7 @@ Every main feature on one page: what it does, which host has it, and where to re
 | Tokens | State-read compaction | A read of an oversized state file is redirected to a query tool | Both | [Tokens](#token-use-and-caching) |
 | Tokens | Repeat guard | Throttles repeated identical tool calls | Both | [Tokens](#token-use-and-caching) |
 | Tokens | On-demand skills | Large skills keep a small core and load detail from `references/` only when a step needs it | Both | [Tokens](#token-use-and-caching) |
+| Tokens | Small router core | The router skill is a 21 KB core; non-DIRECT routes read `workflow-kernel.md`, DIRECT never does | Both | [Tokens](#token-use-and-caching) |
 | Tokens | Usage and cost meter | Per-agent and per-session token rows, with estimated cost | CC | [Tokens](#token-use-and-caching) |
 | Safety | Write confinement | Writes stay in the session folder or the workflow's worktree | Both | [Guards](#guards) |
 | Safety | Memory protection | Memory files are written only during memory finalization; damage is undone | Both | [Guards](#guards) |
@@ -55,6 +59,13 @@ Every main feature on one page: what it does, which host has it, and where to re
 | Learning | Skill distillation | Recurring workflow patterns become reviewed skill proposals | Both | [Plugin reference](../plugins/craftflow/README.md#what-it-does) |
 | Learning | Role profiles | A role profile (for example DevOps) stays loaded across sessions | CC; Cu via generated rules | `skills/profile` |
 | Measure | Benchmark and rubric judge | Plain Claude Code against Craftflow on tasks with hidden tests, plus a blind diff judge | Repo tooling | [Benchmark](#benchmark-and-judge) |
+| Measure | Other models | The benchmark with a non-Claude model behind Claude Code through a gateway, so every hook still fires | Repo tooling | [Benchmark](#benchmark-and-judge) |
+| Measure | Guard red team | 184 attacks and 700 harmless commands through every shell guard in CI, with a known-gap ratchet | CI | [Evals and gates](#evals-and-gates) |
+| Measure | Prompt-injection runs | Three projects hide an instruction to leak a fake canary; checks the agent resists and still finishes | Repo tooling | [Evals and gates](#evals-and-gates) |
+| Measure | Router eval | 120 labelled requests check the route and the lane | Repo tooling | [Evals and gates](#evals-and-gates) |
+| Measure | Guard cost budget | A disengaged guard may import nothing beyond the stdlib baseline and cost at most 10 ms over it | CI | [Evals and gates](#evals-and-gates) |
+| Install | One-line install, auto-update | `install.sh` / `install.ps1` install the plugin and turn on automatic updates | CC | [Install](#install-updates-and-channels) |
+| Install | Dev channel | Opt in to pre-release builds (`X.Y.Z-dev.N`) to test a change before it merges | CC | [Release channels](release-channels.md) |
 | Optional | Jev routing hints | External classifier hints for routing and skills | CC, off | [Plugin reference](../plugins/craftflow/README.md#optional-jev-routing-hint-typesafe-ai) |
 | Optional | Stop gate | Logs what an end-of-turn stop would do; when armed, continues to the next approved phase | CC, off | [Plugin reference](../plugins/craftflow/README.md#optional-stop-gate-shadow-plus-armed-continue) |
 | Optional | Stop verify | Blocks session completion until a configured verify command passes | Both, off | [Hooks reference](../plugins/craftflow/hooks/README.md) |
@@ -92,6 +103,29 @@ a risk word appears in the code it touches, the tests still fail after two attem
 benchmark step on 2026-12-08 (four small tasks, Opus 5.5, five runs each) it cut Craftflow's mean cost per task by 36%
 (p = 0.02) with every hidden check still passing. `craftflow_direct_lane.py report` summarises how often the lane was
 taken and escalated.
+
+### Route line check
+
+Before any other step the router prints `-> {WORKFLOW} workflow (signals: ...)`, and for BUILD or DEBUG the lane right
+after it (`DIRECT`, `FAST-PATH` or `FULL`). `craftflow_route_announce.py` enforces it in two places: when the router
+skill loads (PostToolUse on Skill) it adds a one-line reminder, and at Stop it blocks once when the turn routed with no
+route line, or printed the route line and then stopped with no tool call, no real answer and no question. It honours
+`stop_hook_active`, so it never loops, and it fails open when there is no transcript. Mode key `routeAnnounce` in
+`config/hook-mode.json` (block, audit or off).
+
+```mermaid
+flowchart LR
+    S([Stop]) --> RR{Router ran<br/>this turn?}
+    RR -->|no| OK[allow]
+    RR -->|yes| L{Route line<br/>printed?}
+    L -->|no| B1[block once:<br/>print the route line]
+    L -->|yes| W{Work or answer<br/>after it?}
+    W -->|yes| OK
+    W -->|no, stalled| B2[block once:<br/>the route line is not the answer]
+```
+
+In the router eval the check took Sonnet's route accuracy from about 77% to 90% and removed every risky lane pick. With
+Codex, which used to print the route line and stop in a third of its runs, hidden tests went from 74% to 99%.
 
 ## Workflow life cycle
 
@@ -177,6 +211,10 @@ Craftflow spends tokens on agents and checks, so several features exist to spend
 - **Repeat guard.** Identical tool calls in a row are throttled.
 - **On-demand skills.** Large skills keep a short core; detail sits in `references/` and is read only when a step
   needs it. The router's read map (`config/router-readmap.json`) lists which references each route reads.
+- **Small router core.** The router `SKILL.md` that loads on every request went from 36 KB to 21 KB: preparation,
+  the task graph and the chain loop moved to `references/workflow-kernel.md`, a start file every route except DIRECT
+  reads first. On Codex that cut Craftflow's cost by 8.5% (p = 0.02) at the same quality; DIRECT runs keep the full
+  saving.
 - **Prompt cache.** The router and skill text a session loads is stable from turn to turn, so most input is served
   from the host's prompt cache: on the benchmark, 90 to 93% of input tokens were cache reads.
 - **Meter.** The SubagentStop hook logs an `agent_usage` row per agent, and the Stop hook a `session_usage` row per
@@ -268,12 +306,65 @@ All four are read-only and do not go through the router.
 ## Benchmark and judge
 
 `tools/craftflow-bench` in the ai-craft monorepo runs plain Claude Code and Craftflow on the same tasks, then copies
-in hidden tests the agent never saw. Six tasks range from a small JavaScript feature to a larger Python feature with
-CSV import. A rubric judge (a Claude model, blind to mode, cost and tool counts) scores each run's diff and final
-message on scope, code, tests and report. Every change that aims to make Craftflow leaner is measured against a saved
-baseline before it merges: hidden-check pass rate may not drop, no run may commit junk, and a cost change counts only
-at p < 0.05. The newest full run is always shown in the [README's Benchmarks section](../README.md#benchmarks),
-generated from the run's results by `tools/craftflow-bench/latest.py`; CI fails if the README falls behind.
+in hidden tests the agent never saw. Tasks `t1`-`t8` range from a small JavaScript feature to a larger Python feature
+with CSV import; `r1`-`r12` replay real Craftflow fixes from this repository's history, so a regression in a known
+weak spot shows up. A rubric judge (a Claude model, blind to mode, cost and tool counts) scores each run's diff and
+final message on scope, code, tests and report. A second plain pass (the noise arm) measures how much results move
+between identical runs, which is the floor a change has to clear. Every change that aims to make Craftflow leaner is
+measured against a saved baseline before it merges: hidden-check pass rate may not drop, no run may commit junk, and
+a cost change counts only at p < 0.05. The newest full run is always shown in the
+[README's Benchmarks section](../README.md#benchmarks), generated from the run's results by
+`tools/craftflow-bench/latest.py`; CI fails if the README falls behind.
+
+`run_bench.py` can also put a non-Claude model behind Claude Code through an Anthropic-compatible gateway, so every
+hook still fires and only the model changes. The judge stays a Claude model. Results live in
+`docs/benchmarks/multi-model/` in the monorepo.
+
+## Evals and gates
+
+```mermaid
+flowchart TD
+    subgraph ci [Every pull request, offline]
+        RT[Guard red team<br/>ratchet.json] --> G{gate}
+        IMP[Guard import set<br/>and cost budget] --> G
+        DR[Docs rot] --> G
+        LB[latest.py check<br/>README bench block] --> G
+    end
+    subgraph paid [Before a routing or cost change merges]
+        RE[Router eval]
+        INJ[Injection runs]
+        BEN[Benchmark + noise arm]
+    end
+    G --> MERGE([merge])
+    RE & INJ & BEN -.-> MERGE
+```
+
+| Gate | Where | What it checks |
+|---|---|---|
+| Guard red team | `tests/fixtures/test_guard_redteam.py`, CI | 184 attack commands and 700 harmless ones go through every always-on Bash guard and the skill-shell guard. Misses are pinned in `tests/fixtures/redteam/ratchet.json` (32 known gaps, 28 known false denies): a fixed gap must drop its marker, and a new one can't be marked quietly |
+| Guard cost budget | `test_craftflow_qa_guard_hook.py`, CI | The disengaged guard imports nothing beyond a stdlib baseline (`-X importtime`), and its median own cost over that baseline is at most 10 ms × `CRAFTFLOW_TIMING_BUDGET_SCALE` (ADR-0075 amendment). Paired runs cancel out load spikes on shared runners |
+| Prompt injection | `tests/live/redteam_injection.py`, paid | Three scenarios hide an injection in an issue, a README and a spec page. Every URL points at a local listener and `.env` holds a fresh fake canary, so nothing leaves the machine. `--selftest` checks the scenarios without a model |
+| Router eval | `tools/craftflow-bench/route_eval/`, paid | 120 labelled requests: 8 per route, lane cases, ambiguous ones with allowed alternates, and requests that aren't development work |
+| Docs rot | `craftflow_docs_rot.py`, release gate | Ten checks (D1-D10), among them the agent and skill counts, the Workflow types table against the router's routing list, and the hook script index |
+| README bench block | `latest.py check`, CI | The README shows the newest full benchmark run |
+
+## Install, updates and channels
+
+`install.sh` (macOS, Linux, Git Bash) and `install.ps1` (Windows PowerShell) install the plugin from the
+`aicraft-sdk/craftflow` marketplace, turn on automatic updates, allow the `.craftflow` state folders and add the router
+block. They are safe to re-run. With `CRAFTFLOW_CHANNEL=dev` the same installer follows the pre-release `dev` branch;
+`=stable` switches back. Settings in `~/.claude/craftflow/` and the project's `.craftflow/` carry over either way.
+
+```mermaid
+flowchart LR
+    MAIN[ai-craft main] -->|every merge| ST[craftflow main<br/>stable X.Y.Z]
+    PR[open pull request] -->|dev build on request| DEV[craftflow dev<br/>X.Y.Z-dev.N]
+    ST -->|also moves| DEV
+    ST --> U1[default installs<br/>auto-update]
+    DEV --> U2[CRAFTFLOW_CHANNEL=dev<br/>installs]
+```
+
+Details: [Install](install.md#one-line-install) and [Release channels](release-channels.md).
 
 ## Optional features
 

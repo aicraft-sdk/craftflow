@@ -1,0 +1,13 @@
+{
+  "_comment": "Pinned network call sites; see test_craftflow_network_calls.py. Update with --update after review.",
+  "scripts/craftflow_jev_client.py": {
+    "import urllib.request": 1
+  },
+  "scripts/craftflow_sdd_cache_pre.py": {
+    "import urllib.request": 1
+  },
+  "scripts/craftflow_worldclass_benchmark.py": {
+    "spawn git clone": 1,
+    "spawn git pull": 1
+  }
+}
