@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.63.0] - 2026-12-14
+
+### Features
+
+- big-output guard, network-call pin, hook fail-open audit (#158)
+
+### Documentation
+
+- refresh README, docs and diagrams for v1.62.2 (#157)
+
 ## [1.62.2] - 2026-12-14
 
 ### Fixes
