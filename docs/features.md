@@ -40,9 +40,11 @@ Every main feature on one page: what it does, which host has it, and where to re
 | Reliability | Unattended retry-once | With nobody to ask, a failed phase is retried once, then the run stops BLOCKED | Both | [Fix loops](#fix-loops-and-retry-once) |
 | Context | Memory and resume | Project memory survives sessions; an open workflow resumes at the same step | Both | [Context](#context-and-autocompaction) |
 | Context | Autocompaction handling | State is saved before compaction and the live workflow is put back afterwards | CC hooks; Cu snapshot plus rule | [Context](#context-and-autocompaction) |
+| Context | Compaction journal | Prompts, edits, failures and open todos survive compaction as a 2 KB block plus on-demand recall | CC | [Context](#context-and-autocompaction) |
 | Context | Context-size nudge | Warns before the window fills and suggests a ready-to-paste `/compact` line | CC, log-only by default | [Plugin reference](../plugins/craftflow/README.md#optional-context-size-nudge) |
 | Tokens | Spec URL cache | A repeated fetch of an unchanged spec URL is served from a local cache | Both | [Tokens](#token-use-and-caching) |
 | Tokens | State-read compaction | A read of an oversized state file is redirected to a query tool | Both | [Tokens](#token-use-and-caching) |
+| Tokens | Big-output guard | A full read or bare `cat` of a file over 16 KB is denied once, with ranged alternatives | Both | [Tokens](#token-use-and-caching) |
 | Tokens | Repeat guard | Throttles repeated identical tool calls | Both | [Tokens](#token-use-and-caching) |
 | Tokens | On-demand skills | Large skills keep a small core and load detail from `references/` only when a step needs it | Both | [Tokens](#token-use-and-caching) |
 | Tokens | Small router core | The router skill is a 21 KB core; non-DIRECT routes read `workflow-kernel.md`, DIRECT never does | Both | [Tokens](#token-use-and-caching) |
@@ -195,6 +197,7 @@ sequenceDiagram
 | Snapshot before compaction | `PreCompact` hook | `preCompact` hook |
 | Re-inject after compaction | `PostCompact` and `SessionStart(compact)` hooks | No hook: the always-on rule's "Active Workflow" section makes the agent read `cursor-wf.json` and resume |
 | Per-turn pointer | `Stop` hook writes `precompact-state.json` | `stop` hook |
+| Session journal | `PreCompact` writes the journal from the transcript; `SessionStart(compact)` injects a 2 KB block; later prompts re-surface matching rows | None |
 | Early warning | Context-size nudge; at a phase boundary a critical level makes the router save and pause for `/compact` | None |
 
 ## Token use and caching
@@ -208,6 +211,8 @@ Craftflow spends tokens on agents and checks, so several features exist to spend
   returns the cached reading and skips the full fetch. Cache: `.craftflow/sdd-cache/`.
 - **State-read compaction.** Reading an oversized `.craftflow/state` file is denied with a pointer to
   `craftflow_state_query.py`, which returns only the part needed.
+- **Big-output guard.** A Read of any file over 16 KB with no offset or limit, or a bare `cat FILE` / `tail -n +N FILE`,
+  is denied with the ranged alternatives (Read offset/limit, `sed -n`, `head`, Grep). Repeating the same call allows it.
 - **Repeat guard.** Identical tool calls in a row are throttled.
 - **On-demand skills.** Large skills keep a short core; detail sits in `references/` and is read only when a step
   needs it. The router's read map (`config/router-readmap.json`) lists which references each route reads.

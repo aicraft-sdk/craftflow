@@ -193,6 +193,17 @@
             "statusMessage": "CRAFTFLOW role profile context"
           }
         ]
+      },
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/craftflow_compaction_journal.py\" --sessionstart",
+            "timeout": 5,
+            "statusMessage": "CRAFTFLOW compaction journal state block"
+          }
+        ]
       }
     ],
     "PostToolUse": [
@@ -298,6 +309,16 @@
             "statusMessage": "CRAFTFLOW pre-compaction state snapshot"
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/craftflow_compaction_journal.py\" --precompact",
+            "timeout": 10,
+            "statusMessage": "CRAFTFLOW compaction journal (prompts, edits, failures, todos)"
+          }
+        ]
       }
     ],
     "Stop": [
@@ -380,6 +401,16 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/craftflow_context_nudge.py\"",
             "timeout": 5,
             "statusMessage": "CRAFTFLOW context-size nudge (audit-only unless config/hook-mode.json contextNudge is on)"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/craftflow_compaction_journal.py\" --prompt",
+            "timeout": 5,
+            "statusMessage": "CRAFTFLOW compaction journal recall (only after a compaction)"
           }
         ]
       }

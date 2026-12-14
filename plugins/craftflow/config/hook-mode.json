@@ -20,5 +20,6 @@
   "skillShellGuard": "block",
   "modelOverride": "apply",
   "routeAnnounce": "block",
-  "bigOutputGuard": "block"
+  "bigOutputGuard": "block",
+  "compactionJournal": "on"
 }

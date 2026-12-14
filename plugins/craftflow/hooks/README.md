@@ -13,7 +13,7 @@ This directory now serves two different purposes:
    - `TaskCompleted` — task metadata validation (enforced: block mode)
    - `PostCompact` — compaction event capture
    - `SubagentStop` — agent contract presence audit and memory placeholder restore
-   - `PreCompact` — workflow state snapshot before compaction
+   - `PreCompact` — workflow state snapshot before compaction; compaction journal (`craftflow_compaction_journal.py`, also on `SessionStart` (compact) and `UserPromptSubmit`, mode `compactionJournal` `on`/`off`): before compaction it reads the session transcript (last 16 MB) into `.craftflow/state/journal/<session_id>.json` (prompts, files edited, failed commands, tool errors, open todos); after compaction it injects a state block of at most 2 KB with the `show --session ID --kind ...` command that expands any part; on each later prompt it re-surfaces up to 3 journal rows (600 B) that share words with the prompt and were not in the block, each at most once. Before a session's first compaction the prompt hook only checks that no journal file exists. Fails open; Claude Code only. Concept from context-mode (idea only)
    - `Stop` — workflow state snapshot and memory placeholder restore on session stop; opt-in stop-verify gate (`craftflow_stop_verify.py` — inert unless `config/stop-verify.json` sets `{"enabled": true, "command": "..."}`; concept ported from `xai-org/grok-build`, see this plugin's `NOTICE`)
    - `Stop` (second entry) — opt-in stop gate (`craftflow_stop_gate.py` — inert unless `config/stop-gate.json` or `~/.claude/craftflow/stop-gate.json` sets `mode` to `audit` or `on`; `audit` only logs; `on` blocks the stop with a constant continue reason only when the user has armed it with `craftflow_stop_gate_arm.py` (SPEC-0020); never pushes, opens PRs, merges or commits; fail open; see README "Stop gate")
    - `StopFailure` — API error logging (async)
@@ -131,6 +131,7 @@ Every script that `hooks/hooks.json` (Claude Code) binds, the events that run it
 | `craftflow_hook_selfcheck.py` | Check that every hook script still imports | SessionStart (startup, resume, compact) | sessionStart |
 | `craftflow_jev_session_check.py` | Optional Jev consent and canary (off by default) | SessionStart (startup, resume, compact) | not mapped |
 | `craftflow_context_nudge.py` | Context-size nudge (audit only); --reset clears it after compaction | SessionStart (compact)<br>UserPromptSubmit | not mapped |
+| `craftflow_compaction_journal.py` | Journal the session before compaction, inject a 2 KB state block after it, re-surface matching rows on later prompts | PreCompact<br>SessionStart (compact)<br>UserPromptSubmit | not mapped |
 | `craftflow_profile_context.py` | Inject the active role profile | SessionStart (startup, resume, compact) | not mapped |
 | `craftflow_posttooluse_artifact_guard.py` | Audit workflow artifact integrity after a write | PostToolUse (Edit, Write) | afterFileEdit |
 | `craftflow_memory_protect_restore.py` | Restore memory placeholders an agent damaged | PostToolUse (Edit, Write)<br>SubagentStop<br>Stop | postToolUse |
