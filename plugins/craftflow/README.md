@@ -32,6 +32,9 @@ Every build, debug, review, and plan task routes through a single entry point th
   catastrophic shell command patterns pre-execution, `craftflow_stop_verify.py` is an opt-in
   end-of-session verification gate (inert by default), and `craftflow_hook_trust.py` is a standalone
   hash-manifest trust gate for repo-local hook scripts (not itself wired into `hooks.json`)
+- **PowerShell coverage** — Claude Code's `PowerShell` tool (Windows) is checked by the same Bash guards
+  through a translator, `craftflow_powershell.py`; what it covers and misses is in
+  [docs/powershell-guards.md](docs/powershell-guards.md)
 
 ### Default agent models
 

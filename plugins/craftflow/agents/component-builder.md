@@ -4,7 +4,7 @@ description: "Execute the current approved build phase with TDD when implementat
 model: sonnet
 effort: medium
 color: green
-tools: Read, Edit, Write, Bash, Grep, Glob, Skill, LSP, WebFetch, TaskUpdate, mcp__ai-craft-registry__registry_search, mcp__ai-craft-registry__registry_get, mcp__ai-craft-registry__registry_list
+tools: Read, Edit, Write, Bash, PowerShell, Grep, Glob, Skill, LSP, WebFetch, TaskUpdate, mcp__ai-craft-registry__registry_search, mcp__ai-craft-registry__registry_get, mcp__ai-craft-registry__registry_list
 skills:
   - craftflow:test-driven-development
   - craftflow:code-generation

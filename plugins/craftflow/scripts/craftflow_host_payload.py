@@ -24,7 +24,7 @@ import sys
 
 # Every guard imports this module on every tool call, so it keeps to json/os/sys at import time: the disengaged QA
 # guard's latency budget (ADR-0075) has no room for pathlib, collections, typing or shlex. craftflow_shell_unwrap is
-# imported only for a Bash payload, Counter and pathlib only by --report.
+# imported only for a Bash payload, craftflow_powershell only for a PowerShell one, Counter and pathlib only by --report.
 
 UNWRAPPED_FLAG = "craftflow_unwrapped"
 
@@ -106,7 +106,27 @@ def normalize(payload: dict) -> dict:
     Tool events whose shape the guards can't check are counted (see _audit)."""
     out = _normalize(payload)
     _audit(out)
-    return _unwrap_bash(out)
+    return _unwrap_bash(_powershell_to_bash(out))
+
+
+_deny_note = ""
+
+
+def deny_note() -> str:
+    """Text the guards append to a deny reason when the call was a PowerShell command checked as its Bash translation."""
+    return _deny_note
+
+
+def _powershell_to_bash(payload: dict) -> dict:
+    """A PowerShell tool call is checked as its Bash translation (craftflow_powershell.py), so every Bash guard covers it.
+    The translator is imported only for this tool, never at import time."""
+    global _deny_note
+    if not isinstance(payload, dict) or payload.get("tool_name") != "PowerShell":
+        return payload
+    from craftflow_powershell import as_bash  # lazy: a Bash or file-tool call never pays for the translator
+
+    _deny_note = " (This was a PowerShell command; it was checked as its Bash translation, see docs/powershell-guards.md.)"
+    return as_bash(payload)
 
 
 def _unwrap_bash(payload: dict) -> dict:

@@ -59,16 +59,16 @@ flowchart LR
   script_craftflow_instructions_loaded_audit_py(["craftflow_instructions_loaded_audit.py"])
   script_craftflow_jev_prompt_hint_py(["craftflow_jev_prompt_hint.py"])
   event_PreToolUse -->|"Edit / Write"| script_craftflow_pretooluse_guard_py
-  event_PreToolUse -->|"Read / Grep / Glob / Edit / Write / MultiEdit / NotebookEdit / Bash"| script_craftflow_qa_guard_py
-  event_PreToolUse -->|"Edit / Write / MultiEdit / NotebookEdit / Bash"| script_craftflow_triage_guard_py
+  event_PreToolUse -->|"Read / Grep / Glob / Edit / Write / MultiEdit / NotebookEdit / Bash / PowerShell"| script_craftflow_qa_guard_py
+  event_PreToolUse -->|"Edit / Write / MultiEdit / NotebookEdit / Bash / PowerShell"| script_craftflow_triage_guard_py
   event_PreToolUse -->|"Read"| script_craftflow_pretooluse_guard_py
   event_PreToolUse -->|"EnterPlanMode"| script_craftflow_pretooluse_guard_py
   event_PreToolUse -->|"WebFetch"| script_craftflow_sdd_cache_pre_py
-  event_PreToolUse -->|"Bash"| script_craftflow_pretooluse_guard_py
-  event_PreToolUse -->|"Bash"| script_craftflow_pretooluse_bash_guard_py
-  event_PreToolUse -->|"Bash"| script_craftflow_safe_shell_guard_py
+  event_PreToolUse -->|"Bash / PowerShell"| script_craftflow_pretooluse_guard_py
+  event_PreToolUse -->|"Bash / PowerShell"| script_craftflow_pretooluse_bash_guard_py
+  event_PreToolUse -->|"Bash / PowerShell"| script_craftflow_safe_shell_guard_py
   event_PreToolUse -->|"Agent / Task"| script_craftflow_model_override_py
-  event_PreToolUse -->|"Bash / Write / Edit"| script_craftflow_jev_risk_gate_py
+  event_PreToolUse -->|"Bash / PowerShell / Write / Edit"| script_craftflow_jev_risk_gate_py
   event_PreSkillShellCommand -->|"Bash / PowerShell"| script_craftflow_skill_shell_guard_py
   event_SessionStart -->|"startup"| script_craftflow_context_migration_py
   event_SessionStart -->|"startup / resume / compact"| script_craftflow_sessionstart_context_py
@@ -166,25 +166,25 @@ flowchart LR
 
 | Agent | Declared tools |
 |-------|----------------|
-| `architecture-scanner` | `Read`, `Bash`, `Grep`, `Glob`, `Skill`, `LSP`, `Write` |
-| `bug-investigator` | `Read`, `Edit`, `Write`, `Bash`, `Grep`, `Glob`, `Skill`, `LSP`, `WebFetch`, `TaskUpdate` |
-| `code-reviewer` | `Read`, `Bash`, `Grep`, `Glob`, `Skill`, `LSP`, `WebFetch` |
-| `component-builder` | `Read`, `Edit`, `Write`, `Bash`, `Grep`, `Glob`, `Skill`, `LSP`, `WebFetch`, `TaskUpdate`, `mcp__ai-craft-registry__registry_search`, `mcp__ai-craft-registry__registry_get`, `mcp__ai-craft-registry__registry_list` |
-| `doc-syncer` | `Read`, `Edit`, `Write`, `Bash`, `Grep`, `Glob` |
-| `doubt-verifier` | `Read`, `Bash`, `Grep`, `Glob`, `LSP` |
-| `github-researcher` | `Read`, `Write`, `Edit`, `Bash`, `WebFetch`, `WebSearch`, `TaskUpdate` |
-| `integration-verifier` | `Read`, `Bash`, `Grep`, `Glob`, `Skill`, `LSP`, `WebFetch` |
-| `learn-distiller` | `Read`, `Bash`, `Grep`, `Glob` |
-| `plan-bakeoff-judge` | `Read`, `Grep`, `Glob`, `LSP`, `Write`, `Edit`, `Bash` |
+| `architecture-scanner` | `Read`, `Bash`, `PowerShell`, `Grep`, `Glob`, `Skill`, `LSP`, `Write` |
+| `bug-investigator` | `Read`, `Edit`, `Write`, `Bash`, `PowerShell`, `Grep`, `Glob`, `Skill`, `LSP`, `WebFetch`, `TaskUpdate` |
+| `code-reviewer` | `Read`, `Bash`, `PowerShell`, `Grep`, `Glob`, `Skill`, `LSP`, `WebFetch` |
+| `component-builder` | `Read`, `Edit`, `Write`, `Bash`, `PowerShell`, `Grep`, `Glob`, `Skill`, `LSP`, `WebFetch`, `TaskUpdate`, `mcp__ai-craft-registry__registry_search`, `mcp__ai-craft-registry__registry_get`, `mcp__ai-craft-registry__registry_list` |
+| `doc-syncer` | `Read`, `Edit`, `Write`, `Bash`, `PowerShell`, `Grep`, `Glob` |
+| `doubt-verifier` | `Read`, `Bash`, `PowerShell`, `Grep`, `Glob`, `LSP` |
+| `github-researcher` | `Read`, `Write`, `Edit`, `Bash`, `PowerShell`, `WebFetch`, `WebSearch`, `TaskUpdate` |
+| `integration-verifier` | `Read`, `Bash`, `PowerShell`, `Grep`, `Glob`, `Skill`, `LSP`, `WebFetch` |
+| `learn-distiller` | `Read`, `Bash`, `PowerShell`, `Grep`, `Glob` |
+| `plan-bakeoff-judge` | `Read`, `Grep`, `Glob`, `LSP`, `Write`, `Edit`, `Bash`, `PowerShell` |
 | `plan-gap-reviewer` | `Read`, `Grep`, `Glob`, `LSP` |
-| `planner` | `Read`, `Edit`, `Write`, `Bash`, `Grep`, `Glob`, `Skill`, `LSP`, `WebFetch`, `TaskUpdate` |
-| `qa-executor` | `Read`, `Write`, `Bash`, `Grep`, `Glob`, `Skill`, `WebFetch` |
-| `qa-harness-builder` | `Read`, `Edit`, `Write`, `Bash`, `Grep`, `Glob`, `Skill`, `LSP`, `WebFetch` |
-| `qa-researcher` | `Read`, `Grep`, `Glob`, `Bash`, `Skill`, `LSP`, `WebFetch` |
-| `silent-failure-hunter` | `Read`, `Bash`, `Grep`, `Glob`, `Skill`, `LSP`, `WebFetch` |
-| `skill-author` | `Read`, `Edit`, `Write`, `Bash`, `Grep`, `Glob` |
-| `triage-agent` | `Read`, `Bash`, `Grep`, `Glob`, `Skill`, `LSP`, `WebFetch`, `Write` |
-| `web-researcher` | `Read`, `Write`, `Edit`, `Bash`, `WebFetch`, `WebSearch`, `TaskUpdate` |
+| `planner` | `Read`, `Edit`, `Write`, `Bash`, `PowerShell`, `Grep`, `Glob`, `Skill`, `LSP`, `WebFetch`, `TaskUpdate` |
+| `qa-executor` | `Read`, `Write`, `Bash`, `PowerShell`, `Grep`, `Glob`, `Skill`, `WebFetch` |
+| `qa-harness-builder` | `Read`, `Edit`, `Write`, `Bash`, `PowerShell`, `Grep`, `Glob`, `Skill`, `LSP`, `WebFetch` |
+| `qa-researcher` | `Read`, `Grep`, `Glob`, `Bash`, `PowerShell`, `Skill`, `LSP`, `WebFetch` |
+| `silent-failure-hunter` | `Read`, `Bash`, `PowerShell`, `Grep`, `Glob`, `Skill`, `LSP`, `WebFetch` |
+| `skill-author` | `Read`, `Edit`, `Write`, `Bash`, `PowerShell`, `Grep`, `Glob` |
+| `triage-agent` | `Read`, `Bash`, `PowerShell`, `Grep`, `Glob`, `Skill`, `LSP`, `WebFetch`, `Write` |
+| `web-researcher` | `Read`, `Write`, `Edit`, `Bash`, `PowerShell`, `WebFetch`, `WebSearch`, `TaskUpdate` |
 
 ## Inventory
 

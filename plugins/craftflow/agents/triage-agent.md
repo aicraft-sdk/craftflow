@@ -3,7 +3,7 @@ name: triage-agent
 description: "Internal agent. Use craftflow-router for all development tasks."
 model: sonnet
 color: yellow
-tools: Read, Bash, Grep, Glob, Skill, LSP, WebFetch, Write
+tools: Read, Bash, PowerShell, Grep, Glob, Skill, LSP, WebFetch, Write
 skills:
   - craftflow:verification-before-completion
 ---

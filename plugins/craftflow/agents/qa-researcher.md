@@ -3,7 +3,7 @@ name: qa-researcher
 description: "Internal agent. Use craftflow-router for all development tasks."
 model: sonnet
 color: cyan
-tools: Read, Grep, Glob, Bash, Skill, LSP, WebFetch
+tools: Read, Grep, Glob, Bash, PowerShell, Skill, LSP, WebFetch
 skills:
   - craftflow:qa-strategy
 ---

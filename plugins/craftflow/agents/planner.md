@@ -4,7 +4,7 @@ description: "Create a saved execution plan or decision RFC when implementation 
 model: opus
 effort: high
 color: cyan
-tools: Read, Edit, Write, Bash, Grep, Glob, Skill, LSP, WebFetch, TaskUpdate
+tools: Read, Edit, Write, Bash, PowerShell, Grep, Glob, Skill, LSP, WebFetch, TaskUpdate
 skills:
   - craftflow:planning-patterns
 ---

@@ -49,7 +49,7 @@ def test_hooks_json_bash_scripts_match() -> None:
     hooks = json.loads((rt.PLUGIN_ROOT / "hooks" / "hooks.json").read_text())["hooks"]
     found = []
     for group in hooks.get("PreToolUse", []):
-        if group.get("matcher") == "Bash":  # the always-on Bash guards; QA/TRIAGE guards are route-scoped
+        if group.get("matcher") == "Bash|PowerShell":  # the always-on Bash guards; QA/TRIAGE guards are route-scoped
             found += [h.get("command", "").split("scripts/")[-1].strip('"') for h in group["hooks"]]
     check("hooks.json Bash guards are the red team's", found == rt.HOOKS["claude"][1],
           f"hooks.json has {found}, redteam_lib.HOOKS has {rt.HOOKS['claude'][1]}")

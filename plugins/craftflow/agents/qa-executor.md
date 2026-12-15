@@ -3,7 +3,7 @@ name: qa-executor
 description: "Internal agent. Use craftflow-router for all development tasks."
 model: sonnet
 color: orange
-tools: Read, Write, Bash, Grep, Glob, Skill, WebFetch
+tools: Read, Write, Bash, PowerShell, Grep, Glob, Skill, WebFetch
 skills:
   - craftflow:qa-strategy
   - craftflow:verification-before-completion

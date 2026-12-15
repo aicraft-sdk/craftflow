@@ -4,7 +4,7 @@ description: "Sync documentation to reflect the current diff — updates busines
 model: sonnet
 effort: low
 color: cyan
-tools: Read, Edit, Write, Bash, Grep, Glob
+tools: Read, Edit, Write, Bash, PowerShell, Grep, Glob
 skills:
   - craftflow:diff-driven-docs
   - craftflow:verification-before-completion

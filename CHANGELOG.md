@@ -8,6 +8,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.65.0] - 2026-12-15
+
+### Features
+
+- let agents use the PowerShell tool next to Bash (#174)
+- check PowerShell tool calls with the Bash guards (#169)
+
 ## [1.64.0] - 2026-12-14
 
 ### Features

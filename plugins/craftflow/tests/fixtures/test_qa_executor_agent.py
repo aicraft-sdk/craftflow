@@ -74,7 +74,7 @@ def problems(text: str) -> List[str]:
         out.append("name/model/color is not qa-executor/sonnet/orange")
     if fm.get("description") != '"Internal agent. Use craftflow-router for all development tasks."':
         out.append(f"description is {fm.get('description')!r}")
-    if tools != ["Read", "Write", "Bash", "Grep", "Glob", "Skill", "WebFetch"]:
+    if tools != ["Read", "Write", "Bash", "PowerShell", "Grep", "Glob", "Skill", "WebFetch"]:
         out.append(f"tools are {tools}")
     if fm.get("skills") != ["craftflow:qa-strategy", "craftflow:verification-before-completion"]:
         out.append(f"skills are {fm.get('skills')}")
