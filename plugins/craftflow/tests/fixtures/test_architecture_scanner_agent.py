@@ -56,7 +56,7 @@ def problems(text: str) -> List[str]:
     tools = [t.strip() for t in str(fm.get("tools", "")).split(",")]
     if fm.get("name") != "architecture-scanner" or fm.get("model") != "opus":
         out.append("name/model is not architecture-scanner/opus")
-    if tools != ["Read", "Bash", "Grep", "Glob", "Skill", "LSP", "Write"]:
+    if tools != ["Read", "Bash", "PowerShell", "Grep", "Glob", "Skill", "LSP", "Write"]:
         out.append(f"tools are {tools}")
     if fm.get("skills") != ["craftflow:codebase-deepening", "craftflow:diagram-design"]:
         out.append(f"skills are {fm.get('skills')}")

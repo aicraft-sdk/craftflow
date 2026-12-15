@@ -57,7 +57,7 @@ def problems(text: str) -> List[str]:
     tools = [t.strip() for t in str(fm.get("tools", "")).split(",")]
     if fm.get("name") != "triage-agent" or fm.get("model") != "sonnet":
         out.append("name/model is not triage-agent/sonnet")
-    if tools != ["Read", "Bash", "Grep", "Glob", "Skill", "LSP", "WebFetch", "Write"]:
+    if tools != ["Read", "Bash", "PowerShell", "Grep", "Glob", "Skill", "LSP", "WebFetch", "Write"]:
         out.append(f"tools are {tools}")
     if fm.get("skills") != ["craftflow:verification-before-completion"]:
         out.append(f"skills are {fm.get('skills')}")

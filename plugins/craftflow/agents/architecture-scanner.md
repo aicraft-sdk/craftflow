@@ -3,7 +3,7 @@ name: architecture-scanner
 description: "Internal agent. Use craftflow-router for all development tasks."
 model: opus
 color: purple
-tools: Read, Bash, Grep, Glob, Skill, LSP, Write
+tools: Read, Bash, PowerShell, Grep, Glob, Skill, LSP, Write
 skills:
   - craftflow:codebase-deepening
   - craftflow:diagram-design

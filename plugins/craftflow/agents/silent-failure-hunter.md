@@ -4,7 +4,7 @@ description: "Internal agent. Use craftflow-router for all development tasks."
 model: sonnet
 effort: medium
 color: red
-tools: Read, Bash, Grep, Glob, Skill, LSP, WebFetch
+tools: Read, Bash, PowerShell, Grep, Glob, Skill, LSP, WebFetch
 skills:
   - craftflow:code-review-patterns
 ---

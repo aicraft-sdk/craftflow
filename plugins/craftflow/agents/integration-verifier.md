@@ -4,7 +4,7 @@ description: "Verify built or fixed work end-to-end before any pass, completion,
 model: sonnet
 effort: high
 color: yellow
-tools: Read, Bash, Grep, Glob, Skill, LSP, WebFetch
+tools: Read, Bash, PowerShell, Grep, Glob, Skill, LSP, WebFetch
 skills:
   - craftflow:verification-before-completion
 ---

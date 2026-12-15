@@ -3,7 +3,7 @@ name: qa-harness-builder
 description: "Internal agent. Use craftflow-router for all development tasks."
 model: sonnet
 color: pink
-tools: Read, Edit, Write, Bash, Grep, Glob, Skill, LSP, WebFetch
+tools: Read, Edit, Write, Bash, PowerShell, Grep, Glob, Skill, LSP, WebFetch
 skills:
   - craftflow:qa-strategy
   - craftflow:verification-before-completion

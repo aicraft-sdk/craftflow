@@ -4,7 +4,7 @@ description: "Investigate bugs, failing tests, and broken behavior when root cau
 model: opus
 effort: high
 color: red
-tools: Read, Edit, Write, Bash, Grep, Glob, Skill, LSP, WebFetch, TaskUpdate
+tools: Read, Edit, Write, Bash, PowerShell, Grep, Glob, Skill, LSP, WebFetch, TaskUpdate
 skills:
   - craftflow:debugging-patterns
   - craftflow:test-driven-development

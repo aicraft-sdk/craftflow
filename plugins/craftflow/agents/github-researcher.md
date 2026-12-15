@@ -4,7 +4,7 @@ description: "Internal agent. Use craftflow-router for all development tasks."
 model: sonnet
 effort: medium
 color: purple
-tools: Read, Write, Edit, Bash, WebFetch, WebSearch, TaskUpdate
+tools: Read, Write, Edit, Bash, PowerShell, WebFetch, WebSearch, TaskUpdate
 ---
 
 # GitHub Researcher
