@@ -252,7 +252,7 @@ with tempfile.TemporaryDirectory() as tmp:
     claude_entries = [h for group in claude_hooks["hooks"]["PreToolUse"] for h in group["hooks"] if "craftflow_qa_guard.py" in h["command"]]
     matchers = [g["matcher"] for g in claude_hooks["hooks"]["PreToolUse"] if any("craftflow_qa_guard.py" in h["command"] for h in g["hooks"])]
     check("claude hooks.json registers one guard entry", len(claude_entries), 1)
-    check("claude hooks.json matcher covers every guarded tool", matchers, ["Read|Grep|Glob|Edit|Write|MultiEdit|NotebookEdit|Bash"])
+    check("claude hooks.json matcher covers every guarded tool", matchers, ["Read|Grep|Glob|Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell"])
 
     # --- host detection stays in step with the shared helper -----------------------------------------------------
     sys.path.insert(0, os.path.join(PLUGIN, "scripts"))

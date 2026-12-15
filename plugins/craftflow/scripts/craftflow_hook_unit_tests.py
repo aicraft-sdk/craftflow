@@ -7569,7 +7569,7 @@ def test_hooks_json_registers_pretooluse_guard_on_bash() -> None:
         return
     hooks = json.loads(path.read_text(encoding="utf-8"))
     pre_hooks = hooks.get("hooks", {}).get("PreToolUse", [])
-    bash_entries = [entry for entry in pre_hooks if entry.get("matcher") == "Bash"]
+    bash_entries = [entry for entry in pre_hooks if entry.get("matcher") == "Bash|PowerShell"]
     if not bash_entries:
         fail(name, "hooks.json has no PreToolUse entry with matcher 'Bash'")
         return
@@ -11342,7 +11342,7 @@ def test_hooks_json_registers_bash_guard() -> None:
         return
     hooks = json.loads(path.read_text(encoding="utf-8"))
     pre_hooks = hooks.get("hooks", {}).get("PreToolUse", [])
-    bash_entries = [entry for entry in pre_hooks if entry.get("matcher") == "Bash"]
+    bash_entries = [entry for entry in pre_hooks if entry.get("matcher") == "Bash|PowerShell"]
     if not bash_entries:
         fail(name, "hooks.json has no PreToolUse entry with matcher 'Bash'")
         return
@@ -19124,7 +19124,7 @@ def test_hooks_json_registers_safe_shell_guard() -> None:
         return
     hooks = json.loads(path.read_text(encoding="utf-8"))
     pre_hooks = hooks.get("hooks", {}).get("PreToolUse", [])
-    bash_entries = [entry for entry in pre_hooks if entry.get("matcher") == "Bash"]
+    bash_entries = [entry for entry in pre_hooks if entry.get("matcher") == "Bash|PowerShell"]
     if len(bash_entries) != 1:
         fail(name, f"expected exactly 1 PreToolUse entry with matcher 'Bash'; found {len(bash_entries)}")
         return

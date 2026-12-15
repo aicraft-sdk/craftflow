@@ -127,8 +127,8 @@ def main() -> int:
         hooks = json.loads((PLUGIN_ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))
         cmds = [(entry.get("matcher"), h.get("command", "")) for entry in hooks["hooks"]["PreToolUse"] for h in entry["hooks"]]
         wired = [m for m, c in cmds if "craftflow_triage_guard.py" in c]
-        check("registered once for Claude Code PreToolUse on every write tool and Bash",
-              len(wired) == 1 and set(wired[0].split("|")) == {"Edit", "Write", "MultiEdit", "NotebookEdit", "Bash"}, str(wired))
+        check("registered once for Claude Code PreToolUse on every write tool, Bash and PowerShell",
+              len(wired) == 1 and set(wired[0].split("|")) == {"Edit", "Write", "MultiEdit", "NotebookEdit", "Bash", "PowerShell"}, str(wired))
         guard_src = (PLUGIN_ROOT / "scripts" / "craftflow_pretooluse_guard.py").read_text(encoding="utf-8")
         check("the frozen pretooluse guard carries no triage branch", "triage" not in guard_src)
 

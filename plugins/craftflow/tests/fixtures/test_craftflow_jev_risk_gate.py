@@ -1109,8 +1109,8 @@ def test_hooks_json_registers_pretooluse_jev_risk_gate_with_timeout_5() -> None:
         for hook in block["hooks"]
         if "craftflow_jev_risk_gate.py" in hook["command"]
     ]
-    if len(entries) == 1 and entries[0]["timeout"] == 5 and matchers == ["Bash|Write|Edit"]:
-        ok("hooks.json registers exactly one PreToolUse entry for craftflow_jev_risk_gate.py, timeout=5, matcher Bash|Write|Edit")
+    if len(entries) == 1 and entries[0]["timeout"] == 5 and matchers == ["Bash|PowerShell|Write|Edit"]:
+        ok("hooks.json registers exactly one PreToolUse entry for craftflow_jev_risk_gate.py, timeout=5, matcher Bash|PowerShell|Write|Edit")
     else:
         fail("hooks-json-registration", f"entries={entries!r} matchers={matchers!r}")
 

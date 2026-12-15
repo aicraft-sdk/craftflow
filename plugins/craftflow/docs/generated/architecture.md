@@ -59,16 +59,16 @@ flowchart LR
   script_craftflow_instructions_loaded_audit_py(["craftflow_instructions_loaded_audit.py"])
   script_craftflow_jev_prompt_hint_py(["craftflow_jev_prompt_hint.py"])
   event_PreToolUse -->|"Edit / Write"| script_craftflow_pretooluse_guard_py
-  event_PreToolUse -->|"Read / Grep / Glob / Edit / Write / MultiEdit / NotebookEdit / Bash"| script_craftflow_qa_guard_py
-  event_PreToolUse -->|"Edit / Write / MultiEdit / NotebookEdit / Bash"| script_craftflow_triage_guard_py
+  event_PreToolUse -->|"Read / Grep / Glob / Edit / Write / MultiEdit / NotebookEdit / Bash / PowerShell"| script_craftflow_qa_guard_py
+  event_PreToolUse -->|"Edit / Write / MultiEdit / NotebookEdit / Bash / PowerShell"| script_craftflow_triage_guard_py
   event_PreToolUse -->|"Read"| script_craftflow_pretooluse_guard_py
   event_PreToolUse -->|"EnterPlanMode"| script_craftflow_pretooluse_guard_py
   event_PreToolUse -->|"WebFetch"| script_craftflow_sdd_cache_pre_py
-  event_PreToolUse -->|"Bash"| script_craftflow_pretooluse_guard_py
-  event_PreToolUse -->|"Bash"| script_craftflow_pretooluse_bash_guard_py
-  event_PreToolUse -->|"Bash"| script_craftflow_safe_shell_guard_py
+  event_PreToolUse -->|"Bash / PowerShell"| script_craftflow_pretooluse_guard_py
+  event_PreToolUse -->|"Bash / PowerShell"| script_craftflow_pretooluse_bash_guard_py
+  event_PreToolUse -->|"Bash / PowerShell"| script_craftflow_safe_shell_guard_py
   event_PreToolUse -->|"Agent / Task"| script_craftflow_model_override_py
-  event_PreToolUse -->|"Bash / Write / Edit"| script_craftflow_jev_risk_gate_py
+  event_PreToolUse -->|"Bash / PowerShell / Write / Edit"| script_craftflow_jev_risk_gate_py
   event_PreSkillShellCommand -->|"Bash / PowerShell"| script_craftflow_skill_shell_guard_py
   event_SessionStart -->|"startup"| script_craftflow_context_migration_py
   event_SessionStart -->|"startup / resume / compact"| script_craftflow_sessionstart_context_py

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import craftflow_fcntl_compat as fcntl  # fcntl on POSIX; an msvcrt-backed flock on Windows
-from craftflow_host_payload import normalize as normalize_host_payload
+from craftflow_host_payload import deny_note, normalize as normalize_host_payload
 from craftflow_shell_unwrap import is_control_token
 import hashlib
 import io
@@ -1101,7 +1101,7 @@ def pretool_deny(reason: str) -> None:
             "hookSpecificOutput": {
                 "hookEventName": "PreToolUse",
                 "permissionDecision": "deny",
-                "permissionDecisionReason": reason,
+                "permissionDecisionReason": reason + deny_note(),
             }
         }
     )

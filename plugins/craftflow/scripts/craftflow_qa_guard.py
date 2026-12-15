@@ -24,7 +24,7 @@ import re
 import sys
 import time
 
-from craftflow_host_payload import normalize as normalize_host_payload
+from craftflow_host_payload import deny_note, normalize as normalize_host_payload
 
 TOOLS = frozenset(("Read", "Grep", "Glob", "Edit", "Write", "MultiEdit", "NotebookEdit", "Bash"))
 WINDOW_SECONDS = 72 * 3600
@@ -184,7 +184,7 @@ def _hooklib(root):
 
 
 def emit_deny(reason):
-    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason}}))
+    print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": reason + deny_note()}}))
 
 
 def enforce(payload, root, live, skip):
