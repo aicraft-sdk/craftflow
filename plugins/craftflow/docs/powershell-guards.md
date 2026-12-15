@@ -42,6 +42,11 @@ Windows paths become POSIX ones: `C:\` is `/`, `\` between path characters is `/
   passes like `bash x.sh`.
 - Only `.Invoke(`, `.Delete(`, `.Create*(`, `.Start(`, `.Run(`, `.Kill(`, `.Save(` and similar method calls, and static calls on types outside a
   small safe list, count as dynamic; a false deny is possible for a collection's `.Remove(...)`-style methods that look like them.
+  Text inside `'..'` strings, `@'..'@` here-strings and `".."` strings without `$(..)` is data, so Python such as
+  `subprocess.run(` passed to `python -c` does not count. Comments, here-strings and their quotes inside a `{ }` block are
+  skipped when the block is matched. `foreach(`, `if(` and `function f($a){` need no space before the bracket.
+- `[IO.File]::` (or `[System.IO.File]::`) `ReadAll*`, `WriteAll*`, `AppendAll*`, `Delete`, `Copy` and `Move` are read as
+  `cat`, `: > path`, `: >> path`, `rm`, `cp` and `mv` on their path arguments; other `[IO.File]` methods stay dynamic.
 - Rules that exist only for Bash do not exist here: the Bash guard does not deny a redirect that leaves the project, so
   `Out-File ..\..\x` is allowed too. `rm -rf ~` is denied by the traversal guard, not by safe-shell (which denies only the
   filesystem root); `$HOME` is translated to `~` so it is treated alike.

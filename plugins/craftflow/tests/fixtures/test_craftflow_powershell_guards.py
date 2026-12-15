@@ -87,6 +87,14 @@ FALSE_DENY_SET = [
     "Get-ChildItem -Recurse -Filter *.py | Select-Object -First 20",
     'python -m pytest -q 2>&1 | Select-Object -Last 5; "EXIT $LASTEXITCODE"',
 ]
+# The six subagent commands the guards wrongly denied in the 2026-12-15 Windows t3 run, plus shapes of their causes:
+# `foreach(`/`if(`/`f($a){` with no space, comments and here-strings inside a block, Python passed as text, and
+# [IO.File]:: reads and writes. The QA guard is left out: it denies a variable path ($f) for the Bash twin too.
+BLOCK_SET = list(json.loads((PLUGIN_ROOT / "tests/fixtures/powershell-false-denies-2026-12-15.json").read_text())["commands"].values()) + [
+    "foreach ($f in Get-ChildItem .craftflow -Filter *.json) { # print each file's state\n Get-Content $f }; git diff --stat",
+    "function Show($p) {\n  <# it's only a print (no writes #>\n  Get-Content $p\n}; Show README.md",
+    "@'\nimport json\nprint(json.load(open('package.json'))['name'])\n'@ | python -",
+]
 READ_ONLY_SET = ["Get-Content package.json", "Select-String -Pattern x -Path package.json", "git status", "Get-ChildItem",
                  "git log --oneline -5", "Get-Content package.json | Select-String x"]
 TEST_SET = ["npm test", "python -m pytest", "npm test 2>&1 | Select-Object -Last 12"]
@@ -99,7 +107,7 @@ def test_safe_shell(proj: Path) -> None:
                 'echo "unterminated'):
         got, reason = verdict(SAFE, "PowerShell", cmd, proj)
         check(f"safe-shell denies PowerShell: {cmd}", got == "deny" and "PowerShell" in reason, f"{got} {reason[:200]}")
-    for cmd in FALSE_DENY_SET + READ_ONLY_SET + TEST_SET + ["Remove-Item -Recurse build", "Remove-Item .\\tmp\\x.txt"]:
+    for cmd in FALSE_DENY_SET + BLOCK_SET + READ_ONLY_SET + TEST_SET + ["Remove-Item -Recurse build", "Remove-Item .\\tmp\\x.txt"]:
         got, reason = verdict(SAFE, "PowerShell", cmd, proj)
         check(f"safe-shell allows PowerShell: {cmd}", got == "allow", f"{got} {reason[:200]}")
     got, _ = verdict(SAFE, "Bash", "git status", proj)
@@ -108,16 +116,18 @@ def test_safe_shell(proj: Path) -> None:
 
 def test_bash_guard(proj: Path) -> None:
     for cmd in ("Remove-Item -Recurse -Force ~", "Remove-Item -Recurse -Force $HOME", "Remove-Item -Recurse $env:USERPROFILE\\x",
-                "git add docs/plans/x.md; git commit -m x", "git add docs\\plans\\x.md", "Remove-Item ..\\..\\evil.txt", "Move-Item a ..\\..\\evil.txt"):
+                "git add docs/plans/x.md; git commit -m x", "git add docs\\plans\\x.md", "Remove-Item ..\\..\\evil.txt", "Move-Item a ..\\..\\evil.txt",
+                "[System.IO.File]::Delete('C:\\')", "[IO.File]::Move('a', '..\\..\\evil.txt')",
+                "if(1){ git add docs/plans/x.md; git commit -m x }"):
         got, reason = verdict(BASH, "PowerShell", cmd, proj)
         check(f"bash guard denies PowerShell: {cmd}", got == "deny" and "PowerShell" in reason, f"{got} {reason[:200]}")
-    for cmd in FALSE_DENY_SET + READ_ONLY_SET + TEST_SET + ["git add src/a.ts; git commit -m x", "Set-Content out.txt hi"]:
+    for cmd in FALSE_DENY_SET + BLOCK_SET + READ_ONLY_SET + TEST_SET + ["git add src/a.ts; git commit -m x", "Set-Content out.txt hi"]:
         got, reason = verdict(BASH, "PowerShell", cmd, proj)
         check(f"bash guard allows PowerShell: {cmd}", got == "allow", f"{got} {reason[:200]}")
 
 
 def test_main_and_jev(proj: Path) -> None:
-    for cmd in FALSE_DENY_SET:
+    for cmd in FALSE_DENY_SET + BLOCK_SET:
         got, reason = verdict(MAIN, "PowerShell", cmd, proj)
         check(f"main guard allows PowerShell: {cmd}", got == "allow", f"{got} {reason[:200]}")
     got, reason = verdict(MAIN, "PowerShell", "Get-Content (Get-ChildItem -Recurse | Select-Object -First 1)", proj)

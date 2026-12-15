@@ -17,7 +17,7 @@ either, so each applies its own unparseable-input policy.
 """
 import re
 
-from craftflow_powershell_lex import Word, lex, quote
+from craftflow_powershell_lex import Word, _match, lex, quote
 
 DYN = '"$PS_DYNAMIC"'
 UNPARSEABLE = "ps-unparseable '"
@@ -41,6 +41,9 @@ SAFE_TYPES = {"math", "string", "datetime", "environment", "convert", "guid", "r
 SAFE_TYPES |= {"system." + t for t in SAFE_TYPES} | {"io.path", "system.io.path", "text.regularexpressions.regex",
                                                     "diagnostics.stopwatch", "system.diagnostics.stopwatch"}
 STATIC_CALL = re.compile(r"^\[([\w.]+)\]::")
+# Quoted text that PowerShell never runs: '..' strings, @'..'@ here-strings, and ".." strings without a $(..) inside.
+# Python or JSON passed as data (`subprocess.run(` in a here-string) is not a .Run( call.
+LITERAL_TEXT = re.compile(r"@'\r?\n.*?\r?\n'@|'(?:[^']|'')*'|\"(?:[^\"`$]|`.|\$(?!\())*\"", re.S)
 RISKY_METHOD = re.compile(r"\.(?:invoke\w*|delete\w*|moveto|copyto|create\w*|writeall\w*|appendall\w*|kill|start|save|run|exec\w*|shellexecute)\(", re.I)
 PARAM = re.compile(r"-([A-Za-z]\w*)(?::(.*))?$", re.S)
 NUMBER = re.compile(r"[+-]?\d+(?:\.\d+)?$")
@@ -327,12 +330,41 @@ def _named(name, args):
     return _external(name, args)
 
 
+FILE_CALL = re.compile(r"^\[(?:system\.)?io\.file\]::(\w+)\(", re.I)
+FILE_TOOLS = {"readalltext": "cat", "readallbytes": "cat", "readalllines": "cat", "exists": "test -e",
+              "writealltext": ":>", "writeallbytes": ":>", "writealllines": ":>", "appendalltext": ":>>",
+              "appendalllines": ":>>", "delete": "rm", "copy": "cp", "move": "mv"}  # ":>" is Set-Content's own form
+
+
+def _file_call(word):
+    """[IO.File]::Method(a, b, ..) as the shell command with the same reads and writes, or None if not modelled.
+    Path arguments are translated like a cmdlet's; an argument that is not one word becomes "$PS_VAR"."""
+    m = FILE_CALL.match(word.raw)
+    tool = FILE_TOOLS.get(m.group(1).lower()) if m else None
+    if tool is None or _match(word.raw, m.end(), ")") != len(word.raw):
+        return None
+    args, depth, start, body = [], 0, 0, word.raw[m.end():-1]
+    for i, c in enumerate(body + ","):
+        depth += c in "([{" and 1 or c in ")]}" and -1 or 0
+        if c == "," and depth == 0:
+            args.append(body[start:i].strip())
+            start = i + 1
+    keep = 2 if tool in ("cp", "mv") else 1
+    paths = []
+    for arg in args[:keep]:
+        toks = lex(arg, lambda inner: _translate(inner, _DEPTH[0] + 1) or ":")
+        paths.append(toks[0][1].posix if len(toks) == 1 and toks[0][0] == "word" else '"$PS_VAR"')
+    rest = [a for a in args[keep:] if "(" in a]  # later arguments run too: their groups are checked
+    cmd = f": {tool[1:]} {paths[0]}" if tool.startswith(":") else tool + _tail(paths)
+    return (_translate("; ".join(rest)) + " ; " if rest else "") + cmd
+
+
 def _risky(words):
     first = words[0]
     static = STATIC_CALL.match(first.raw)
     if static and static.group(1).lower() not in SAFE_TYPES:
         return True
-    return any(RISKY_METHOD.search(w.raw) for w in words)
+    return any(RISKY_METHOD.search(LITERAL_TEXT.sub("", w.raw)) for w in words)
 
 
 def _command(words, call=False):
@@ -342,6 +374,9 @@ def _command(words, call=False):
         if not target.lit:
             return dyn(_posix(words))
         return _named(target.text, args) if call else ". " + target.posix + _tail([w.posix for w in args])
+    filed = _file_call(first) if len(words) == 1 else None
+    if filed is not None:
+        return filed
     if _risky(words):
         return dyn(_posix(words))
     if first.bare and first.lit and not NUMBER.match(first.text):

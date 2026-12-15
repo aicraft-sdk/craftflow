@@ -81,11 +81,32 @@ def _skip_string(s, i):
     raise ValueError("unterminated string")
 
 
+BLOCK_KEYWORDS = frozenset("if elseif foreach for while switch until catch".split())
+HERE_START = re.compile(r"@(['\"])\r?\n")
+
+
 def _match(s, i, closer):
     """Index after the bracket that closes the group whose body starts at `i`; strings and nested brackets are skipped."""
     stack = [closer]
     while i < len(s):
         c = s[i]
+        if s.startswith("<#", i):  # block comment
+            end = s.find("#>", i + 2)
+            if end < 0:
+                raise ValueError("unterminated block comment")
+            i = end + 2
+            continue
+        if c == "#" and (i == 0 or s[i - 1] in " \t\r\n;{(|"):  # line comment: its quotes and brackets are text
+            while i < len(s) and s[i] != "\n":
+                i += 1
+            continue
+        here = HERE_START.match(s, i)
+        if here:  # here-string: its body may hold unbalanced quotes and brackets
+            m = re.compile(r"\r?\n" + here.group(1) + "@").search(s, here.end())
+            if not m:
+                raise ValueError("unterminated here-string")
+            i = m.end()
+            continue
         if c in "'\"":
             i = _skip_string(s, i)
             continue
@@ -225,6 +246,10 @@ def read_word(s, i, sub):
         group = _group_at(s, i, b, run)
         if c in _STOP:
             break
+        if c == "(" and not b.cur and "".join(run).lower() in BLOCK_KEYWORDS:
+            break  # `foreach(` / `if(`: the keyword is its own word, as with a space
+        if c == "{" and not run and b.text and b.text[-1].endswith(")"):
+            break  # `){`: the script block after `if(..)` or `function f($a)` starts a new word
         if c == ")" or (c == "}" and b.empty and not run):
             raise ValueError("unbalanced bracket")
         if c == "`":
