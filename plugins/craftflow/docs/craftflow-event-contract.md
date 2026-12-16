@@ -134,7 +134,7 @@ How to check these on a real Cursor (payload capture and the `cursor-agent -p` s
 | `InstructionsLoaded` (`craftflow_instructions_loaded_audit.py`) | Runs once on `sessionStart` instead of per load. |
 | `StopFailure` (`craftflow_stop_failure_log.py`) | No Cursor event; API-error stops are not logged. |
 | `Stop` stop gate (`craftflow_stop_gate.py`, Stage B shadow) | Claude Code only: Stage B counts Claude Code workflows. |
-| Decision trace (`craftflow_trace.py` on `Stop` and `SessionEnd`, `/craftflow:trace`) | Not wired: it reads Claude Code's session transcript files. |
+| Decision trace (`craftflow_trace.py` on `Stop` and `SessionEnd`, `/craftflow:trace`) | `stop` only: the report is rewritten from Cursor's `agent-transcripts/<chat>.jsonl` (named by `conversation_id`) after each turn. Cursor has no SessionEnd, so the marker stays until `/craftflow:trace off`. Cursor saves no tool results or thinking, so outcomes are blank. |
 | `TaskCompleted` | Mapped onto `subagentStop`. |
 | jev (`craftflow_jev_session_check.py`, `craftflow_jev_risk_gate.py`) | Claude Code only (optional feature). |
 | TRIAGE write guard (`craftflow_triage_guard.py`) | Not wired: it reads the Claude Code workflow artifact, not `cursor-wf.json`. TRIAGE on Cursor is prompt-only. |

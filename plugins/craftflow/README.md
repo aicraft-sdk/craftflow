@@ -253,7 +253,7 @@ Update with `claude plugin marketplace update craftflow`, then `claude plugin up
 
 For Cursor Cloud Agent and other setups that provision Cursor for you, see [Cursor Cloud Agent and other overlays](../../docs/install.md#cursor-cloud-agent-and-other-overlays): the rules, router path and hooks must come from the repository there.
 
-If you have a local checkout of this plugin, run the script directly — it wires up the MDC rules **and** symlinks the `cursor-router`, `retro`, `status` and `failure-digest` skills into `~/.cursor/skills/` automatically (idempotent; backs up any stale content it finds there):
+If you have a local checkout of this plugin, run the script directly — it wires up the MDC rules **and** symlinks the `cursor-router`, `retro`, `status`, `failure-digest` and `trace` skills into `~/.cursor/skills/` automatically (idempotent; backs up any stale content it finds there):
 
 ```bash
 bash tools/craftflow-plugin/plugins/craftflow/install-cursor.sh
@@ -271,7 +271,7 @@ curl -fsSL https://raw.githubusercontent.com/aicraft-sdk/craftflow/main/plugins/
 
 Run from a local checkout, the script copies the rules from the plugin folder and downloads nothing; `CRAFTFLOW_OFFLINE=1` makes it fail instead of downloading when there is no checkout. Curl-piped, it downloads the rules from `main`; pin a release with `CRAFTFLOW_REF`, for example `curl -fsSL ... | CRAFTFLOW_REF=v1.48.0 bash`.
 
-`craftflow:retro`, `craftflow:status` and `craftflow:failure-digest` run a script that ships next to the skill, so they need a local checkout linked by `install-cursor.sh`; `npx skills add` copies only the skill folder and does not work for them.
+`craftflow:retro`, `craftflow:status`, `craftflow:failure-digest` and `craftflow:trace` run a script that ships next to the skill, so they need a local checkout linked by `install-cursor.sh`; `npx skills add` copies only the skill folder and does not work for them.
 
 Craftflow will activate automatically on every dev request via `alwaysApply: true`.
 
