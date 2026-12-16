@@ -126,13 +126,14 @@ message** (mirrors § 2 Memory Load's "Run this before routing" note): read
 
 ### Router-exempt inspection skills
 
-Three read-only Craftflow skills are inspection tools, not development requests. Each mirrors the
+Four Craftflow skills are inspection tools, not development requests (trace only writes its own on/off marker). Each mirrors the
 router exemption it has in Claude Code.
 
 | Skill | Exempt when the message asks to… (examples) | Skill file | NOT exempt (route normally) |
 |---|---|---|---|
 | retro | *run* a Craftflow retrospective on a workflow ("retro", "/retro", "craftflow:retro", "retro this workflow", "run a retrospective on wf-…") | `~/.cursor/skills/retro/SKILL.md` | a request to implement, apply, or fix a retro proposal |
 | status | *show* the status or progress of a Craftflow workflow ("craftflow status", "/status", "workflow status", "wf status", "where am I", "what phase am I in", "what's done", "what's pending", "show progress", "status --all") | `~/.cursor/skills/status/SKILL.md` | a request to continue, resume, or change a workflow; a status question about something that is not a Craftflow workflow (a PR, a deploy, a ticket) |
+| trace | turn the decision trace on, off or show its status ("/craftflow:trace", "trace this", "trace on", "trace off", "trace status") | `~/.cursor/skills/trace/SKILL.md` | the task that comes with it ("trace: add a flag"): turn tracing on, then route the task |
 | failure-digest | *show* recurring failures across Craftflow workflows ("failure digest", "craftflow failure report", "what keeps failing", "recurring failures", "top blockers") | `~/.cursor/skills/failure-digest/SKILL.md` | a request to fix a recurring failure, add a guard, or otherwise act on a finding |
 
 Precedence: this block runs only AFTER the pending-answer check above. While
@@ -145,7 +146,7 @@ When both are null and the message matches a row's "Exempt when" column, do NOT 
 that row's skill file and follow it exactly, then stop. This path overrides § 2 Memory Load ("Run
 this before routing" does not apply: nothing is routed) and the § 10 ALWAYS-write rules:
 Do not create a workflow artifact, do not write `cursor-wf.json`, do not dispatch any `Task`, no
-memory finalization. Each skill is read-only. Only these three skills are exempt. If the row's skill directory under `~/.cursor/skills/` is missing,
+memory finalization. Each skill is read-only except trace's marker. Only these four skills are exempt. If the row's skill directory under `~/.cursor/skills/` is missing,
 read the workspace copy `tools/craftflow-plugin/plugins/craftflow/skills/<skill>/SKILL.md` instead,
 under the workspace root from `git rev-parse --show-toplevel` (write it as the quoted expression `"$(git rev-parse --show-toplevel || pwd)"`, never unquoted or pasted; a
 Conductor-provisioned workspace carries it with its scripts); only if that is missing too, tell the user

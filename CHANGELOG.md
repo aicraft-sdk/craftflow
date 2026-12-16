@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.67.0] - 2026-12-16
+
+### Features
+
+- /craftflow:trace works in Cursor (#178)
+
 ## [1.66.0] - 2026-12-16
 
 ### Features

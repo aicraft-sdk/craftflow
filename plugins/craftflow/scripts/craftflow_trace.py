@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""/craftflow:trace: write a decisions report for the current Claude Code session after every turn.
+"""/craftflow:trace: write a decisions report for the current Claude Code or Cursor session after every turn.
 
   craftflow_trace.py on [--project DIR]     start tracing: the next session to finish a turn in DIR claims it
   craftflow_trace.py off [--project DIR]    stop tracing (the report stays)
   craftflow_trace.py status [--project DIR] print the marker and the report path, if any
   craftflow_trace.py hook                   Stop / SessionEnd hook: reads the hook payload on stdin
+  craftflow_trace.py < payload               the same, as Cursor's adapter calls it (no arguments, piped stdin)
 
 The marker is <repo>/.craftflow/traces/active.json. `on` writes it without a session id, because a skill does not know
 its own session; the first Stop hook in that project claims it, and from then on only that session writes. Each Stop
 rewrites .craftflow/traces/<date>-<session>.md from the session's transcript (craftflow_session_trace.py), so the file
 is always current up to the last finished turn. SessionEnd writes it once more and removes the marker. The hook only
 parses files and calls no model, so tracing costs no tokens. It never blocks: every failure exits 0.
+In Cursor a chat is named by conversation_id (its transcript's file name), and there is no SessionEnd: the marker stays
+until `off`. Nothing from the payload is saved except the chat id and the model name.
 """
 import json
 import os
@@ -108,12 +111,12 @@ def cmd_status(project):
     return 0
 
 
-def write_report(marker, data, transcript):
+def write_report(marker, data, transcript, model=""):
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import importlib
     trace = importlib.import_module("craftflow_session_trace")
     out = report_path(marker, data["session_id"], data.get("since"))
-    md = trace.render(transcript, data["session_id"], data.get("since") or "")
+    md = trace.render(transcript, data["session_id"], data.get("since") or "", model)
     tmp = out + ".tmp"
     with open(tmp, "w", encoding="utf-8") as fh:
         fh.write(md)
@@ -131,7 +134,8 @@ def cmd_hook(stdin_text):
     marker = find_marker(payload.get("cwd") or os.getcwd())
     if not marker:
         return 0  # tracing off: the common, cheap path
-    sid, transcript = payload.get("session_id"), payload.get("transcript_path")
+    sid = payload.get("conversation_id") or payload.get("session_id")  # Cursor: conversation_id names the chat
+    transcript = payload.get("transcript_path")
     if not sid or not transcript or not os.path.isfile(transcript):
         return 0
     data = _read(marker)
@@ -141,7 +145,8 @@ def cmd_hook(stdin_text):
     if data["session_id"] != sid:
         return 0
     try:
-        write_report(marker, data, transcript)
+        model = payload.get("model")
+        write_report(marker, data, transcript, model if isinstance(model, str) else "")
     except Exception as e:  # a report bug must never disturb the session
         sys.stderr.write(f"craftflow trace: report not written: {e!r}\n")
     if payload.get("hook_event_name") == "SessionEnd":
@@ -156,7 +161,7 @@ def main(argv=None):
     argv = sys.argv[1:] if argv is None else argv
     cmd = argv[0] if argv else ""
     project = argv[argv.index("--project") + 1] if "--project" in argv[:-1] else "."
-    if cmd == "hook":
+    if cmd == "hook" or (not argv and sys.stdin is not None and not sys.stdin.isatty()):
         try:
             return cmd_hook(sys.stdin.read())
         except Exception:  # fail open, never block a turn

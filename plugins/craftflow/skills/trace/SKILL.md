@@ -9,22 +9,21 @@ allowed-tools: Bash, PowerShell, Read
 Turns on a decision report for the session you are in. After every turn a Stop hook rewrites
 `.craftflow/traces/<date>-<session>.md` from this session's own transcript and its subagents' transcripts: every
 route, lane, subagent spawn, guard denial, retry, skip, test run, verdict and tool call, with the reason the agent gave.
-It runs no extra model and costs no tokens. The file is always current up to the last finished turn; closing the
-session writes it a last time and ends tracing.
+It runs no extra model and costs no tokens. Closing a Claude Code session writes it a last time and ends tracing.
 
 **Does NOT go through craftflow-router.** It only flips a switch; the user's task, before or after it, is routed as usual.
 
 ## Step 1 — Resolve the script
 
-`SKILL_FILE` is this skill's own SKILL.md (`<Base directory for this skill>/SKILL.md`). `PY` is `python` on Windows
-(where `python3` may open the Store) and `python3` elsewhere. Run:
+`SKILL_FILE` is this skill's own SKILL.md: in Claude Code, `<Base directory for this skill>/SKILL.md`; in Cursor,
+`~/.cursor/skills/trace/SKILL.md`. `PY` is `python` on Windows, `python3` elsewhere. Run:
 
 ```bash
 PY -c "import pathlib,sys; p=pathlib.Path(sys.argv[1]).expanduser().resolve().parents[2]/'scripts'/'craftflow_trace.py'; print(p if p.is_file() else '')" "<SKILL_FILE>"
 ```
 
 A non-empty output is `SCRIPT`. If it is empty, say that craftflow:trace needs the whole craftflow plugin (skill plus
-`scripts/`), to update the plugin, and stop.
+`scripts/`), to update it (Cursor: re-run `install-cursor.sh`), and stop.
 
 ## Step 2 — Run it
 
@@ -42,7 +41,6 @@ task as a normal request: it goes through craftflow-router like any other.
 
 ## Notes
 
-- Reasons from thinking appear only when Claude Code saved thinking summaries for the session. When it did not, the
-  report says so and the reasons come from the agents' visible text.
+- Reasons from thinking appear only when the host saved thinking; otherwise the report says so.
 - One traced session per project at a time: `on` in another session moves tracing there.
 - Never edit or delete the reports or the marker yourself; `off` is the only way to stop.
