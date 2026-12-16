@@ -145,6 +145,7 @@ Every script that `hooks/hooks.json` (Claude Code) binds, the events that run it
 | `craftflow_stop_persist.py` | Snapshot workflow state when the session stops | Stop | stop |
 | `craftflow_stop_verify.py` | Optional verify command before a stop (off by default) | Stop | stop |
 | `craftflow_stop_gate.py` | Optional stop gate: shadow log, or armed continue (off by default) | Stop | not mapped |
+| `craftflow_trace.py` | Decision trace (`/craftflow:trace`): inert unless `.craftflow/traces/active.json` exists; rewrites `.craftflow/traces/<date>-<session>.md` from the session transcript after each turn, last write on SessionEnd; no model call, fail open | Stop<br>SessionEnd | not mapped |
 | `craftflow_stop_failure_log.py` | Log API failures | StopFailure | not mapped |
 | `craftflow_instructions_loaded_audit.py` | Audit which instruction files loaded | InstructionsLoaded | sessionStart |
 | `craftflow_jev_prompt_hint.py` | Optional Jev routing hint (off by default) | UserPromptSubmit | not mapped |

@@ -216,10 +216,35 @@ def test_as_bash() -> None:
     check("as_bash: another tool is returned unchanged", ps.as_bash({"tool_name": "Read"}), {"tool_name": "Read"})
 
 
+def test_comments_and_here_strings_in_blocks() -> None:
+    got = ps.translate("foreach ($f in 'a','b') { # show it's content\n Get-Content $f }")
+    check("a line comment with an apostrophe inside a block is skipped", got, ": $(echo $f in a,b) $(cat $f)")
+    got = ps.translate("function S($p) {\n  <# it's a (comment #>\n  Get-Content $p\n}")
+    check("a block comment inside a block is skipped", got, ": S$(echo $p) $(cat $p)")
+    got = ps.translate("foreach ($f in 'a') { $py = @'\nprint('x)')\n'@\n$py | python - }")
+    check("a here-string with an unbalanced bracket inside a block parses", got is not None and DYN not in got, True)
+    code = "$py = @'\nimport subprocess\nsubprocess.run(['git'])\n'@\npython -c $py"
+    check("subprocess.run( in a here-string is data, not a .Run( call", DYN in ps.translate(code), False)
+    check("subprocess.run( in a quoted argument is data", DYN in ps.translate("python -c 'import subprocess; subprocess.run([1])'"), False)
+    check("$p.Start() is still dynamic", DYN in ps.translate("$p.Start()"), True)
+    check("$p.Start() inside a $(..) in a string is still dynamic", DYN in ps.translate('"$($p.Start())"'), True)
+    check("foreach( with no space is a block", ps.translate("foreach($f in 'a'){ Get-Content $f }"), ": $(echo $f in a) $(cat $f)")
+    check("if( with no space is a block", ps.translate("if(Test-Path x){ Get-Content x }"), ": $(test-path x) $(cat x)")
+    check("a function body after ($a){ is still checked", ps.translate("function R($j){ Remove-Item -Recurse -Force C:\\ }"),
+          ": R$(echo $j) $(rm -r -f /)")
+    check("[IO.File]::WriteAllText is a write to its path", ps.translate("[IO.File]::WriteAllText('a.txt','x')"), ": > a.txt")
+    check("[IO.File]::AppendAllText appends", ps.translate("[System.IO.File]::AppendAllText('a.txt','x')"), ": >> a.txt")
+    check("[IO.File]::Delete of the drive root is rm /", ps.translate("[System.IO.File]::Delete('C:\\')"), "rm /")
+    check("[IO.File]::Copy keeps both paths", ps.translate("[IO.File]::Copy('a','..\\b')"), "cp a ../b")
+    check("[IO.File]::Open(..).Run() stays dynamic", DYN in ps.translate("[IO.File]::Open('a','x').Run()"), True)
+    check("a comment does not hide the next line", ps.translate("foreach ($x in 1) { # c\n Remove-Item -Recurse -Force C:\\ }"),
+          ": $(echo $x in 1) $(rm -r -f /)")
+
+
 def main() -> int:
     for fn in (test_remove_family, test_copy_move_rename_new, test_write_cmdlets, test_read_cmdlets,
                test_variables_and_call_operator, test_externals_and_operators, test_escapes, test_dynamic_execution,
-               test_nested_shells, test_unparseable_and_classifiers, test_as_bash):
+               test_nested_shells, test_unparseable_and_classifiers, test_as_bash, test_comments_and_here_strings_in_blocks):
         fn()
     print(f"\nResults: {_passes} passed, {len(_errors)} failed")
     for err in _errors:

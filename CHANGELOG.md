@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.66.0] - 2026-12-16
+
+### Features
+
+- /craftflow:trace writes each session's decisions and reasons to a file (#177)
+
+### Fixes
+
+- PowerShell translator stops false-denying comments in blocks and Python in here-strings (#176)
+
 ## [1.65.0] - 2026-12-15
 
 ### Features

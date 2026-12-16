@@ -278,6 +278,7 @@ Excluded tests. `tests/fixtures/router_test_enumerate.py` flags a test when its 
 - Not listed: fx::test_craftflow_installer.py::test_grok_only_writes_grok_rule — checks that the one-line installer writes, keeps or skips the `[Craftflow]|entry:` line and moves old `~/.cursor` copies; it never reads router prose.
 - Not listed: fx::test_craftflow_installer.py::test_cursor_copies_retired_not_deleted — checks that the one-line installer writes, keeps or skips the `[Craftflow]|entry:` line and moves old `~/.cursor` copies; it never reads router prose.
 - Not listed: fx::test_craftflow_installer.py::test_keep_cursor_and_dry_run — checks that the one-line installer writes, keeps or skips the `[Craftflow]|entry:` line and moves old `~/.cursor` copies; it never reads router prose.
+- Not listed: fx::test_craftflow_trace.py::test_skill_and_hooks_wired — checks that the trace skill names its script and that hooks.json wires the trace hook on Stop and SessionEnd; it never reads router prose.
 
 
 Failure messages of the corpus-wide tests still say "SKILL.md missing ..." because rewording `fail(name, ...)` lines would break the P1 assertion-count proof; the Kind column, not the message, says what a test reads.
