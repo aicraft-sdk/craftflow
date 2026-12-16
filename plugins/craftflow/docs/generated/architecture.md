@@ -27,6 +27,7 @@ flowchart LR
   event_StopFailure["StopFailure"]
   event_InstructionsLoaded["InstructionsLoaded"]
   event_UserPromptSubmit["UserPromptSubmit"]
+  event_SessionEnd["SessionEnd"]
   script_craftflow_pretooluse_guard_py(["craftflow_pretooluse_guard.py"])
   script_craftflow_qa_guard_py(["craftflow_qa_guard.py"])
   script_craftflow_triage_guard_py(["craftflow_triage_guard.py"])
@@ -55,6 +56,7 @@ flowchart LR
   script_craftflow_stop_persist_py(["craftflow_stop_persist.py"])
   script_craftflow_stop_verify_py(["craftflow_stop_verify.py"])
   script_craftflow_stop_gate_py(["craftflow_stop_gate.py"])
+  script_craftflow_trace_py(["craftflow_trace.py"])
   script_craftflow_stop_failure_log_py(["craftflow_stop_failure_log.py"])
   script_craftflow_instructions_loaded_audit_py(["craftflow_instructions_loaded_audit.py"])
   script_craftflow_jev_prompt_hint_py(["craftflow_jev_prompt_hint.py"])
@@ -93,14 +95,16 @@ flowchart LR
   event_Stop --> script_craftflow_stop_verify_py
   event_Stop --> script_craftflow_stop_gate_py
   event_Stop --> script_craftflow_route_announce_py
+  event_Stop --> script_craftflow_trace_py
   event_StopFailure --> script_craftflow_stop_failure_log_py
   event_InstructionsLoaded --> script_craftflow_instructions_loaded_audit_py
   event_UserPromptSubmit --> script_craftflow_jev_prompt_hint_py
   event_UserPromptSubmit --> script_craftflow_context_nudge_py
   event_UserPromptSubmit --> script_craftflow_compaction_journal_py
+  event_SessionEnd --> script_craftflow_trace_py
 ```
 
-40 hook registrations across 12 event types, 31 distinct scripts.
+42 hook registrations across 13 event types, 32 distinct scripts.
 
 ## Agent -> declared skills
 
@@ -189,5 +193,5 @@ flowchart LR
 ## Inventory
 
 - 19 agents (`agents/*.md`)
-- 38 skills (`skills/*/SKILL.md`)
-- 31 hook scripts wired in `hooks/hooks.json`
+- 39 skills (`skills/*/SKILL.md`)
+- 32 hook scripts wired in `hooks/hooks.json`

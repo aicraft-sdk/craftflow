@@ -353,6 +353,12 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/craftflow_route_announce.py\"",
             "timeout": 5,
             "statusMessage": "CRAFTFLOW route line check (blocks once when the router ran without printing its route line)"
+          },
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/craftflow_trace.py\" hook",
+            "timeout": 15,
+            "statusMessage": "CRAFTFLOW decision trace (inert unless /craftflow:trace is on)"
           }
         ]
       }
@@ -411,6 +417,18 @@
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/craftflow_compaction_journal.py\" --prompt",
             "timeout": 5,
             "statusMessage": "CRAFTFLOW compaction journal recall (only after a compaction)"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/craftflow_trace.py\" hook",
+            "timeout": 15,
+            "statusMessage": "CRAFTFLOW decision trace (inert unless /craftflow:trace is on)"
           }
         ]
       }

@@ -40,6 +40,7 @@ The 11 event names below are Claude Code's native hook event vocabulary
 | `PreCompact` | context compaction is about to run | unmatched |
 | `Stop` | the main agent turn ends | unmatched |
 | `StopFailure` | the main agent turn ends abnormally | unmatched |
+| `SessionEnd` | the session ends (exit, clear, logout); the opt-in decision trace writes its last report | unmatched |
 | `InstructionsLoaded` | project/global instruction files are loaded | unmatched |
 | `UserPromptSubmit` | the user submits a prompt, before the model sees it (opt-in Jev hint; inert by default; context-size nudge, audit by default) | unmatched |
 
@@ -133,6 +134,7 @@ How to check these on a real Cursor (payload capture and the `cursor-agent -p` s
 | `InstructionsLoaded` (`craftflow_instructions_loaded_audit.py`) | Runs once on `sessionStart` instead of per load. |
 | `StopFailure` (`craftflow_stop_failure_log.py`) | No Cursor event; API-error stops are not logged. |
 | `Stop` stop gate (`craftflow_stop_gate.py`, Stage B shadow) | Claude Code only: Stage B counts Claude Code workflows. |
+| Decision trace (`craftflow_trace.py` on `Stop` and `SessionEnd`, `/craftflow:trace`) | Not wired: it reads Claude Code's session transcript files. |
 | `TaskCompleted` | Mapped onto `subagentStop`. |
 | jev (`craftflow_jev_session_check.py`, `craftflow_jev_risk_gate.py`) | Claude Code only (optional feature). |
 | TRIAGE write guard (`craftflow_triage_guard.py`) | Not wired: it reads the Claude Code workflow artifact, not `cursor-wf.json`. TRIAGE on Cursor is prompt-only. |

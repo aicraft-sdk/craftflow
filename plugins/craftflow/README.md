@@ -15,7 +15,7 @@ Every build, debug, review, and plan task routes through a single entry point th
 - **Routes all dev tasks** — one router (`craftflow-router`) classifies intent and dispatches to the right agent chain automatically; its first output is a route line (plus the lane for BUILD and DEBUG), checked by `craftflow_route_announce.py` at Stop
 - **Small router core** — the router `SKILL.md` (about 21 KB) holds routing and the DIRECT lane; every other route reads `references/workflow-kernel.md` first. Agents get specs by reference: the user's request verbatim, and spec, plan or design files cited by path, never paraphrased
 - **Agent chain** — 19 specialized agents: planner, component-builder, bug-investigator, code-reviewer, silent-failure-hunter, integration-verifier, and more
-- **38 skills** — planning patterns, TDD, code generation, debugging, diff-driven docs, workflow status, workflow retrospectives, and others; the large ones keep a small core and load detail from `references/` on demand
+- **39 skills** — planning patterns, TDD, code generation, debugging, diff-driven docs, workflow status, workflow retrospectives, and others; the large ones keep a small core and load detail from `references/` on demand
 - **Hook system** — 40 hook bindings across 12 lifecycle events (Python) for memory protection, write guards, URL caching, the route-line check, per-role models and session continuity; every guard keeps its load-time imports to `json`, `os` and `sys` (ADR-0075 amendment)
 - **Shared state** — `.craftflow/state/` is readable by both Claude Code and Cursor
 - **Repository-aware checks** — agents run the repository's own test, build, lint and typecheck commands, detected by `craftflow_repo_commands.py` from `package.json`, a Makefile, Python, Cargo or Go config; a kind the repository does not define is reported as `SKIPPED`, never replaced by a guessed tool. `craftflow_staged_files_check.py` refuses newly added junk (dependency trees, tool caches, build output) and flags unplanned files before a commit
@@ -212,6 +212,23 @@ It is read-only and router-exempt: it creates no tasks and writes nothing.
 - Terminal: `alias cfretro='python3 /path/to/craftflow_retro.py'`, then `cfretro --latest` (add `--recurrence` for the cross-workflow view)
 - Cross-workflow view: the skill passes `--recurrence`, which shows how many recorded workflows hit each signal and which skill-ledger candidates this workflow fed. Retro never writes the ledger; the router's Skill-Distill Gate acts on it.
 - To act on a proposal, ask for it as a normal request; it goes through the router.
+
+---
+
+## Trace a session's decisions — /trace
+
+`craftflow:trace` records every decision the agents make in the session you are in, with the reason each one gave
+(route, lane, each subagent spawn, guard denials, retries, skips, test runs, verdicts and every tool call), in the same
+tables as the bench's decision log.
+
+- Claude Code: `/craftflow:trace` to start, `/craftflow:trace off` to stop, `/craftflow:trace status` for the path.
+- After each turn a Stop hook rewrites `.craftflow/traces/<date>-<session>.md` (gitignored) from the session's own
+  transcript and its subagents' transcripts, so the file is always current. Closing the session writes it a last time
+  and ends tracing. It runs no model, so it costs no tokens, and it uses whatever model the session uses.
+- Reasons from thinking appear only when Claude Code saved thinking summaries for the session; otherwise the report
+  says so and reasons come from the agents' visible text.
+- Terminal: `python3 scripts/craftflow_session_trace.py <session>.jsonl -o report.md` renders any saved session.
+- Claude Code only.
 
 ---
 

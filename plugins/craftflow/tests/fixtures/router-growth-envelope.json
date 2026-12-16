@@ -588,6 +588,13 @@
       "to": 79032,
       "at_sha": "970a8ee30ad985c5fab6fa1406c197836cab38a1",
       "from": 78817
+    },
+    {
+      "phase": "H93",
+      "key": "description_chars",
+      "to": 4310,
+      "at_sha": "067d79ca503015132bc07d2db45c44ff462768bf",
+      "from": 4209
     }
   ]
 }

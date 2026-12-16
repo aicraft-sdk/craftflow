@@ -58,7 +58,7 @@ A small, clear BUILD or DEBUG with no risk keywords (one behavior or one defect,
 flowchart LR
     U([Your request]) --> R[craftflow-router]
     R -->|dispatch| A[19 specialist agents]
-    R -.->|loads on demand| S[38 skills]
+    R -.->|loads on demand| S[39 skills]
     R -.->|"every route but DIRECT reads"| K[workflow kernel]
     A -->|BUILD only| W[(isolated git worktree)]
     R <-->|read / write| ST[(.craftflow/state)]
@@ -308,7 +308,7 @@ State lives in `.craftflow/state/` at the project root:
 ```
 plugins/craftflow/
 ├── agents/       # 19 agent definitions
-├── skills/       # 38 skills, each with SKILL.md and on-demand references/
+├── skills/       # 39 skills, each with SKILL.md and on-demand references/
 ├── scripts/      # about 170 Python and shell scripts: hooks, validators, benchmarks
 ├── hooks/        # hook bindings for Claude Code
 ├── hooks.json    # hook bindings for Cursor

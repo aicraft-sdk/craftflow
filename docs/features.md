@@ -308,6 +308,10 @@ toward the 20. See [the workflow state machine](how-it-works.md#the-workflow-sta
 
 All four are read-only and do not go through the router.
 
+`/craftflow:trace` (Claude Code only) is different: it turns on a decisions report for the session you are in. After
+each turn a Stop hook rewrites `.craftflow/traces/<date>-<session>.md` with every decision the agents made and the
+reason each gave; it runs no model and costs no tokens. `/craftflow:trace off` stops it.
+
 ## Benchmark and judge
 
 `tools/craftflow-bench` in the ai-craft monorepo runs plain Claude Code and Craftflow on the same tasks, then copies
