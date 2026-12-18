@@ -47,6 +47,15 @@ def _file_size(path: str) -> int:
     return st.st_size if _stat.S_ISREG(st.st_mode) else -1
 
 
+_SKILLS_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "skills") + os.sep
+
+
+def _own_skill_file(path: str) -> bool:
+    """The plugin's own skill and reference prose: the router must load it whole (router-protocol.md is 17 KB), so
+    capping it only costs a wasted deny per run (2026-12-17 bench: 5 of 5 runs)."""
+    return os.path.abspath(path).startswith(_SKILLS_DIR)
+
+
 def _ranged(value) -> bool:
     return value is not None and value != ""
 
@@ -60,7 +69,7 @@ def read_target(tool_input: dict) -> "tuple[str, int] | None":
         return None
     if any(_ranged(tool_input.get(k)) for k in ("offset", "limit", "pages")):
         return None
-    if file_path.lower().endswith(_READ_SPECIAL_SUFFIXES):
+    if file_path.lower().endswith(_READ_SPECIAL_SUFFIXES) or _own_skill_file(file_path):
         return None
     size = _file_size(file_path)
     if size <= BIG_OUTPUT_BYTES:

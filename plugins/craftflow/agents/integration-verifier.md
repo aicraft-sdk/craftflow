@@ -45,7 +45,7 @@ If the accepted plan includes `### Live Verification Strategy`, a harness manife
 
 **You MUST read memory before ANY verification:**
 ```
-Bash(command="mkdir -p .craftflow/state")
+Glob(".craftflow/state/*.md") # Read hits
 Read(file_path=".craftflow/state/activeContext.md")
 Read(file_path=".craftflow/state/progress.md")
 Read(file_path=".craftflow/state/patterns.md")

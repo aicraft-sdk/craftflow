@@ -22,6 +22,7 @@ from craftflow_router_util import atomic_write, fence_mask, fence_scan, load_jso
 PLUGIN_ROOT = Path(__file__).resolve().parents[1]
 SKILL = "skills/craftflow-router/SKILL.md"
 CURSOR = "skills/cursor-router/SKILL.md"
+CURSOR_REFS = (CURSOR, "skills/cursor-router/references/worktree.md", "skills/cursor-router/references/skill-distill-gate.md")
 REPO_PREFIX = "tools/craftflow-plugin/plugins/craftflow/"
 CF_PREFIX = "{CF}/"  # cursor-router's plugin-root placeholder
 ROUTER_DIRS = ("skills/craftflow-router", "skills/_shared")
@@ -354,7 +355,8 @@ def all_xrefs(plugin_root=None, ref: Optional[str] = None) -> List[Xref]:
     out: List[Xref] = []
     for rel, text in read_corpus(root, ref).items():
         out.extend(find_xrefs(text, rel))
-    out.extend(x for x in find_xrefs(read_text(root, CURSOR, ref), CURSOR) if "_shared/" in x.target_file)
+    for cur in CURSOR_REFS:
+        out.extend(x for x in find_xrefs(read_text(root, cur, ref), cur) if "_shared/" in x.target_file)
     return out
 
 

@@ -7,6 +7,7 @@ shadow row said "unmodeled verdict None" and Stage B could not count a single wo
 
 Run from anywhere: python3 tools/craftflow-plugin/plugins/craftflow/tests/fixtures/test_craftflow_subagent_stop_message.py
 """
+import importlib
 import json
 import os
 import subprocess
@@ -33,7 +34,7 @@ def assistant(mid, text):
                   "cache_creation_input_tokens": 0}}})
 
 
-def run(tmp, message, transcript_lines, with_workflow=True):
+def run(tmp, message, transcript_lines, with_workflow=True, agent_type="craftflow:component-builder"):
     project = tmp / "project"
     state = project / ".craftflow" / "state"
     (state / "workflows").mkdir(parents=True, exist_ok=True)
@@ -43,7 +44,7 @@ def run(tmp, message, transcript_lines, with_workflow=True):
     transcript = tmp / "agent.jsonl"
     if transcript_lines is not None:
         transcript.write_text("\n".join(transcript_lines) + "\n", encoding="utf-8")
-    payload = {"agent_type": "craftflow:component-builder", "agent_id": "a1", "session_id": "s1",
+    payload = {"agent_type": agent_type, "agent_id": "a1", "session_id": "s1",
                "agent_transcript_path": str(transcript), "last_assistant_message": message,
                "stop_hook_active": False}
     env = {**os.environ, "CLAUDE_PROJECT_DIR": str(project)}
@@ -87,6 +88,26 @@ check("source stays hook_last_message", rows.get("subagent_stop", {}).get("messa
       rows.get("subagent_stop"))
 rows = case("corrupt transcript", "", ["{not json"])
 check("corrupt transcript still logs", rows.get("subagent_stop", {}).get("contract_found") is False, rows)
+
+print("[no workflow artifact: the return is judged as a session workflow, or logged as skipped]")
+sys.path.insert(0, str(HOOK.parent))
+report_rows = importlib.import_module("craftflow_machine_shadow").report_rows
+
+rows = case("session route", CONTRACT, None, with_workflow=False)
+sess = rows.get("machine_shadow", {})
+check("the return is judged as session:<id>", sess.get("workflow") == "session:s1" and sess.get("source") == "session", sess)
+check("the route comes from the first agent", sess.get("inferred_route") == "BUILD" and sess.get("machine") == "build-standard", sess)
+rows = case("unknown first agent", CONTRACT, None, with_workflow=False, agent_type="craftflow:doc-syncer")
+skip = rows.get("machine_shadow", {})
+check("an uninferable route logs a no_workflow row", skip.get("source") == "no_workflow" and skip.get("workflow") is None, skip)
+check("the row carries the session id", skip.get("session_id") == "s1", skip)
+rep = report_rows([skip, {**skip, "session_id": "s2"}], need=20)
+check("shadow-report counts skipped returns and sessions", rep["no_workflow_rows"] == 2 and rep["no_workflow_sessions"] == 2, rep)
+check("skipped returns never count toward the 20", rep["clean_workflows"] == 0 and rep["agree_rows"] == 0, rep)
+agreed = [{"event": "machine_shadow", "workflow": "session:a", "source": "session", "agree": True}]
+check("a session workflow with an agreeing row counts toward the 20", report_rows(agreed, need=1)["clean_workflows"] == 1)
+check("a session workflow with a disagreeing row does not",
+      report_rows(agreed + [{**agreed[0], "agree": False}], need=1)["clean_workflows"] == 0)
 
 print()
 print("FAILED: " + ", ".join(FAILS) if FAILS else "ALL PASSED")

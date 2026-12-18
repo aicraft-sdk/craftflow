@@ -1,11 +1,11 @@
 {
   "name": "craftflow",
-  "version": "1.67.0",
+  "version": "1.69.0",
   "description": "Craftflow — David's owned AI-development orchestration plugin. Router-kernel routing, adversarial review, intent-interview gate, doubt-verifier agent, memory-protect hooks, SDD URL caching, TDD-first execution, and proof-of-work workflow artifacts. Continuously extended as part of ai-craft.",
   "author": {
     "name": "David de la Cruz Gracia",
-    "email": "delacruzd93@gmail.com",
-    "url": "https://github.com/delacruzd93"
+    "email": "hello@daviddelacruz.dev",
+    "url": "https://github.com/david-delacruz"
   },
   "homepage": "https://github.com/aicraft-sdk/craftflow",
   "repository": "https://github.com/aicraft-sdk/craftflow",

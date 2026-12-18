@@ -15,7 +15,7 @@ Every build, debug, review, and plan task routes through a single entry point th
 - **Routes all dev tasks** — one router (`craftflow-router`) classifies intent and dispatches to the right agent chain automatically; its first output is a route line (plus the lane for BUILD and DEBUG), checked by `craftflow_route_announce.py` at Stop
 - **Small router core** — the router `SKILL.md` (about 21 KB) holds routing and the DIRECT lane; every other route reads `references/workflow-kernel.md` first. Agents get specs by reference: the user's request verbatim, and spec, plan or design files cited by path, never paraphrased
 - **Agent chain** — 19 specialized agents: planner, component-builder, bug-investigator, code-reviewer, silent-failure-hunter, integration-verifier, and more
-- **39 skills** — planning patterns, TDD, code generation, debugging, diff-driven docs, workflow status, workflow retrospectives, and others; the large ones keep a small core and load detail from `references/` on demand
+- **40 skills** — planning patterns, TDD, code generation, debugging, diff-driven docs, workflow status, workflow retrospectives, and others; the large ones keep a small core and load detail from `references/` on demand
 - **Hook system** — 40 hook bindings across 12 lifecycle events (Python) for memory protection, write guards, URL caching, the route-line check, per-role models and session continuity; every guard keeps its load-time imports to `json`, `os` and `sys` (ADR-0075 amendment)
 - **Shared state** — `.craftflow/state/` is readable by both Claude Code and Cursor
 - **Repository-aware checks** — agents run the repository's own test, build, lint and typecheck commands, detected by `craftflow_repo_commands.py` from `package.json`, a Makefile, Python, Cargo or Go config; a kind the repository does not define is reported as `SKIPPED`, never replaced by a guessed tool. `craftflow_staged_files_check.py` refuses newly added junk (dependency trees, tool caches, build output) and flags unplanned files before a commit
@@ -456,6 +456,31 @@ the router's Intent Routing table always win over any Jev hint (see `router-prot
 - Bad entries (unknown role, agent or key, bad value) are ignored and warned about on each dispatch until you fix them; the hook never blocks and fails open (a one-line `craftflow_model_override: skipped (<error>)` goes to stderr on an internal error). A `CRAFTFLOW_MODELS_USER_CONFIG` that names a missing file is also warned about; a missing default file is silent.
 - Cursor: Cursor runs every phase as a `generalPurpose` subagent on the editor's model and has no hook that can change a subagent's model, so `models.json` is not honored there. Codex and other hosts behave the same.
 - `config/hook-mode.json` key `modelOverride`: `apply` (default), `audit` (only reports what would change), `off`.
+
+## Test guard: existing tests are never changed without asking
+
+On by default (Claude Code). A coding agent that is stuck can make a failing test pass by editing the test. The guard stops that in three layers, so one trick does not get around it:
+
+- **Edit, Write, MultiEdit** (`craftflow_test_guard.py`, PreToolUse): changing an existing test file asks you first. Adding tests is free: a change that keeps every old line and adds no skip, `xfail`, `process.exit` or `assert True` line passes.
+- **Shell** (Bash and PowerShell, after unwrapping `$(...)`, `sh -c` and `eval`): `sed -i`, `perl -i`, `>` and `>>`, `tee`, `mv`, `rm`, `cp`, `truncate`, `find -delete` or `-exec`, `xargs`, `python -c` or heredoc code that names a test path, and snapshot-update flags (`-u`, `--update-snapshots`) ask you first. Reading, running tests and creating a new test file do not.
+- **Backstop** (PostToolUse and Stop): every test file that existed at the first tool call is re-checked after each tool call and at the end of a turn. Anything a script, `make`, `npm run` or a formatter changed without approval is put back from the session baseline, the agent's version is saved under `.craftflow/state/test-guard/<session>/agent-versions/`, and the agent is told. A change you approved at the prompt is accepted.
+
+"Existing" means present when the session's first tool call ran. Tests the agent creates itself stay free to edit. A test file is a file under `test/`, `tests/`, `__tests__/`, `spec/`, `e2e/`, `cypress/`, `playwright/` or a snapshot or `testdata` folder, or one named `test_*.py`, `*_test.go`, `*.test.ts`, `*.spec.js`, `*Test.java`, `*_spec.rb`, `*.snap` and similar.
+
+Contract tests: list globs in `<project>/.craftflow/test-guard.json`, for example `{"contract": ["e2e/*"]}`. Those files are denied outright for any write, new files included, and the message tells the agent to make the code pass or ask you. `extra` adds more test globs and `ignore` removes some.
+
+- `config/hook-mode.json` key `testGuard`: `enforce` (default), `audit` (messages only, nothing blocked or restored), `off`. The env var `CRAFTFLOW_TEST_GUARD` overrides it, for example for unattended benchmark runs where nobody can answer a prompt.
+- Limits: it only sees what the hooks see. A change made outside Claude Code, by a process that runs after the last hook, or to a file over 1 MB or beyond the first 4000 test files is not caught, so keep CI and review on the test folders too. Cursor and other hosts are not covered. Fail-open: an internal error never blocks a session.
+
+## Optional: hard budgets (cost, turns, subagents, wall time)
+
+Off until you create a file. `~/.claude/craftflow/budget.json` (env `CRAFTFLOW_BUDGET_USER_CONFIG` overrides the path) and `<project>/.craftflow/budget.json` take any of `max_cost_usd`, `max_turns`, `max_subagents`, `max_wall_minutes` and `warn_at` (0.5 to 0.99, default 0.8). Both files apply and the stricter value per key wins, so a project can tighten your user cap but never loosen it.
+
+- At `warn_at` of any limit, one notice per session. At 100%, `craftflow_budget_guard.py` (PreToolUse) denies everything except read-only tools, writes under `.craftflow/`, plain `git status|diff|log|show|add|commit|stash` and the budget command, so the work can still be saved. New subagents and MCP tools are denied. The Stop hook then ends the run and says which limit was hit.
+- To go on, raise a limit for that session only: `python3 <plugin>/scripts/craftflow_budget.py --session-id <id> --extend max_cost_usd 5` (the deny message prints the exact command). Without `--extend`, `craftflow_budget.py --session-id <id> --transcript <file>` shows usage against the limits.
+- Cost is an estimate from `config/model-prices.json` and lags by about one model call, so a cap can be overshot by that much. A model with no price makes the cost unknown: it is then never compared, and the turn, subagent and wall limits still apply.
+- Claude Code only (hosts without these hooks get nothing). Fail-open: a broken meter or config never blocks a session; a bad config line is warned about once per session.
+- `config/hook-mode.json` key `budget`: `enforce` (default, inert without a file), `audit` (notices only, nothing denied or stopped), `off`.
 
 ## Optional: Stop gate (shadow, plus armed continue)
 
