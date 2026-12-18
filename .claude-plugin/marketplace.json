@@ -3,7 +3,7 @@
   "owner": {
     "name": "David de la Cruz Gracia",
     "email": "delacruzd93@gmail.com",
-    "url": "https://github.com/delacruzd93"
+    "url": "https://github.com/david-delacruz"
   },
   "metadata": {
     "description": "craftflow v1.67.0 — David's owned AI-development orchestration flow, continuously extended as part of ai-craft.",
@@ -17,10 +17,10 @@
       "author": {
         "name": "David de la Cruz Gracia",
         "email": "delacruzd93@gmail.com",
-        "url": "https://github.com/delacruzd93"
+        "url": "https://github.com/david-delacruz"
       },
-      "homepage": "https://github.com/delacruzd93/ai-craft",
-      "repository": "https://github.com/delacruzd93/ai-craft",
+      "homepage": "https://github.com/aicraft-sdk/ai-craft",
+      "repository": "https://github.com/aicraft-sdk/ai-craft",
       "license": "MIT",
       "keywords": [
         "workflow-routing",
