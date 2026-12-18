@@ -1,5 +1,8 @@
 {
   "_comment": "Pinned network call sites; see test_craftflow_network_calls.py. Update with --update after review.",
+  "scripts/craftflow_corrections_scan.py": {
+    "spawn gh": 1
+  },
   "scripts/craftflow_jev_client.py": {
     "import urllib.request": 1
   },

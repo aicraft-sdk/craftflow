@@ -3,14 +3,15 @@
 </p>
 
 <p align="center">
-  <img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-22d3ee?style=flat-square">
+  <a href="https://github.com/aicraft-sdk/craftflow/actions/workflows/code-health.yml"><img alt="code-health" src="https://github.com/aicraft-sdk/craftflow/actions/workflows/code-health.yml/badge.svg"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-22d3ee?style=flat-square"></a>
   <img alt="Claude Code" src="https://img.shields.io/badge/Claude%20Code-plugin-a78bfa?style=flat-square">
   <img alt="Cursor" src="https://img.shields.io/badge/Cursor-supported-34d399?style=flat-square">
 </p>
 
 Craftflow turns every development request into a **tracked, verified workflow**. One router classifies the request, dispatches a chain of specialist agents, enforces quality gates, and refuses to call anything done without evidence. State lives in plain files under `.craftflow/state/`, shared by Claude Code and Cursor.
 
-**Current version:** 1.67.0
+**Current version:** 1.69.0
 
 > Working on this plugin itself? Read [`AGENT_CRITICAL_GUARDRAILS.md`](AGENT_CRITICAL_GUARDRAILS.md) first.
 
@@ -58,7 +59,7 @@ A small, clear BUILD or DEBUG with no risk keywords (one behavior or one defect,
 flowchart LR
     U([Your request]) --> R[craftflow-router]
     R -->|dispatch| A[19 specialist agents]
-    R -.->|loads on demand| S[39 skills]
+    R -.->|loads on demand| S[40 skills]
     R -.->|"every route but DIRECT reads"| K[workflow kernel]
     A -->|BUILD only| W[(isolated git worktree)]
     R <-->|read / write| ST[(.craftflow/state)]
@@ -308,7 +309,7 @@ State lives in `.craftflow/state/` at the project root:
 ```
 plugins/craftflow/
 ├── agents/       # 19 agent definitions
-├── skills/       # 39 skills, each with SKILL.md and on-demand references/
+├── skills/       # 40 skills, each with SKILL.md and on-demand references/
 ├── scripts/      # about 170 Python and shell scripts: hooks, validators, benchmarks
 ├── hooks/        # hook bindings for Claude Code
 ├── hooks.json    # hook bindings for Cursor
@@ -341,7 +342,8 @@ Do not hand-edit released `CHANGELOG.md` sections or any version field. CI owns 
 - [Plugin reference](plugins/craftflow/README.md): install for Cursor, optional features, statusline, workflow status
 - [Changelog](CHANGELOG.md)
 - [Agent guardrails](AGENT_CRITICAL_GUARDRAILS.md)
+- [Contributing](CONTRIBUTING.md) and [Security policy](SECURITY.md)
 
 ## License
 
-MIT. See [`plugins/craftflow/LICENSE`](plugins/craftflow/LICENSE) and [`NOTICE`](NOTICE).
+MIT. See [`LICENSE`](LICENSE) and [`NOTICE`](NOTICE).

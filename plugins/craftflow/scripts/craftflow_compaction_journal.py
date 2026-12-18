@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 
 BLOCK_MAX_BYTES = 2048
@@ -32,6 +33,12 @@ ROW_TEXT_MAX = 300
 MAX_ROWS = 2000
 KINDS = ("prompt", "edit", "cmd", "error", "todo")
 _EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
+_SHELL_TOOLS = ("Bash", "PowerShell")  # Windows Claude Code offers PowerShell and agents write files through it
+# Files a shell command writes: PowerShell writers, `>`/`>>` redirects and tee. Quoted or bare path; one per match.
+_SHELL_WRITE = re.compile(
+    r"""(?:\b(?:Set-Content|Add-Content|Out-File)\b[^|;\n]*?[\s'"]|(?<![<>\d&-])>>?\s*|\btee\s+(?:-a\s+)?|WriteAllText\(\s*)['"]?([\w./\\:~-]+\.\w+)""",
+    re.I,
+)
 _SKIP_PROMPT_PREFIXES = (
     "<command-name>", "<command-message>", "<local-command", "<system-reminder>", "<user-prompt-submit-hook>",
     "This session is being continued from a previous conversation", "Caveat:", "[Request interrupted",
@@ -139,9 +146,12 @@ def rows_from_transcript(lines) -> list:
                     path = tin.get("file_path") or tin.get("notebook_path")
                     if isinstance(path, str) and path:
                         rows.append({"kind": "edit", "file": path, "text": f"{name} {path}"})
-                elif name == "TodoWrite" and isinstance(tin.get("todos"), list):
+                elif name in _SHELL_TOOLS and isinstance(tin.get("command"), str):
+                    for path in dict.fromkeys(_SHELL_WRITE.findall(tin["command"])):
+                        rows.append({"kind": "edit", "file": path, "text": f"{name} write {path}"})
+                if name == "TodoWrite" and isinstance(tin.get("todos"), list):
                     todos = [t for t in tin["todos"] if isinstance(t, dict)]
-                summary = tin.get("command") if name == "Bash" else tin.get("file_path") or tin.get("pattern") or tin.get("url")
+                summary = tin.get("command") if name in _SHELL_TOOLS else tin.get("file_path") or tin.get("pattern") or tin.get("url")
                 if isinstance(block.get("id"), str):
                     pending[block["id"]] = (name, _clip(summary or "", 200))
             elif kind == "user" and btype == "tool_result" and block.get("is_error"):
@@ -149,7 +159,7 @@ def rows_from_transcript(lines) -> list:
                 text_lines = [ln.strip() for ln in _result_text(block).splitlines() if ln.strip()]
                 code = text_lines.pop(0) if text_lines and text_lines[0].startswith("Exit code ") else ""
                 first = " ".join(x for x in (code, text_lines[0] if text_lines else "") if x)
-                if name == "Bash":
+                if name in _SHELL_TOOLS:
                     rows.append({"kind": "cmd", "text": _clip(f"`{summary}` -> {first}")})
                 else:
                     rows.append({"kind": "error", "text": _clip(f"{name} {summary}: {first}")})

@@ -56,7 +56,7 @@ If variants apply, your regression test MUST cover at least one **non-default** 
 
 ## Memory First
 ```
-Bash(command="mkdir -p .craftflow/state")
+Glob(".craftflow/state/*.md") # Read hits
 Read(file_path=".craftflow/state/activeContext.md")
 Read(file_path=".craftflow/state/patterns.md")  # Check Common Gotchas!
 Read(file_path=".craftflow/state/progress.md")  # Prior attempts + evidence

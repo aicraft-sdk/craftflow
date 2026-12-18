@@ -63,6 +63,8 @@ WS = "skills/craftflow-router/references/workflow-start.md"
 AP = "skills/craftflow-router/references/workflow-artifact-and-hook-policy.md"
 PR = "skills/_shared/router-protocol.md"
 CUR = "skills/cursor-router/SKILL.md"
+CUR_WT = "skills/cursor-router/references/worktree.md"
+CUR_SD = "skills/cursor-router/references/skill-distill-gate.md"
 DV = "agents/doubt-verifier.md"
 PROTO_PATH = "tools/craftflow-plugin/plugins/craftflow/skills/_shared/router-protocol.md"
 
@@ -279,12 +281,12 @@ KNOWN = [
     (HSC, "fast path escalation", "build-fast-path-escalation.md", 1),  # P11 cross-reference fix 10
     (HSC, "review task graph", "review-workflow.md", 1),
     (HSC, "dispatch prompt scaffold", "router-protocol.md", 1),
-    (CUR, "resolve project root", "router-protocol.md", 1),
-    (CUR, "router protocol: multi-repo workspace root resolution", "router-protocol-multirepo.md", 1),  # P11 Cursor pointer
+    (CUR_WT, "resolve project root", "router-protocol.md", 1),
+    (CUR_WT, "router protocol: multi-repo workspace root resolution", "router-protocol-multirepo.md", 1),  # P11 Cursor pointer
     (CUR, "dispatch prompt scaffold", "router-protocol.md", 1),
     (CUR, "previous agent findings handoff", "verifier-handoff.md", 1),  # P11 Cursor pointer
     (CUR, "verifier findings handoff", "verifier-handoff.md", 1),  # P11 Cursor pointer
-    (CUR, "skill-distill approval flow", "skill-distill-approval.md", 1),  # P11 Cursor pointer
+    (CUR_SD, "skill-distill approval flow", "skill-distill-approval.md", 1),  # P11 Cursor pointer
 ]
 
 

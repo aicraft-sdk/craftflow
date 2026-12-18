@@ -37,6 +37,18 @@ Escalate when the change crosses a real boundary:
 
 The test should exercise the real collaboration, not just the local branch.
 
+## Use Real Services At The Boundary
+
+An integration test with a mocked database proves the mock. A real Postgres, Redis or queue in a container (the repo's
+compose file, Testcontainers, or a local instance the repo already starts) catches what mocks cannot: invalid queries,
+missing constraints, a column renamed in code but not in the migration, a timezone stored one way and read another,
+`null` where a consumer expects `[]`.
+
+- Prefer the real thing for anything the project owns or can run locally, with its own seeded data per test.
+- Mock only what you can't control (a payment provider, a third-party API), and use its test mode first when it has one.
+- If the real service can't start in this environment, say so in the evidence as `real service: not run`; a mocked pass
+  is not proof of the boundary.
+
 ## When To Escalate To E2E Or Live Harness Proof
 
 Escalate beyond integration when the user or accepted plan needs confidence in:

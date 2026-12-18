@@ -1658,7 +1658,8 @@ def test_router_p11_split_wiring_and_content_pins() -> None:
     for stale in ("### PLAN bake-off fan-out\n", "valid_count = len(results.bakeoff)", "ROUTER-OWNED CLEANUP"):
         if stale in pw:
             problems.append(f"plan-workflow.md still carries bake-off body text: {stale!r}")
-    cursor = (PLUGIN_ROOT / "skills" / "cursor-router" / "SKILL.md").read_text(encoding="utf-8")
+    cursor = "\n".join((PLUGIN_ROOT / "skills" / "cursor-router" / rel).read_text(encoding="utf-8")
+                        for rel in ("SKILL.md", "references/worktree.md", "references/skill-distill-gate.md"))
     for needle in ("_shared/router-protocol-multirepo.md", "_shared/verifier-handoff.md", "_shared/skill-distill-approval.md"):
         if needle not in cursor:
             problems.append(f"cursor-router/SKILL.md does not name {needle}")
@@ -6677,6 +6678,8 @@ def test_pretooluse_guard_bash_confinement_lane_no_longer_flags_target_once_it_i
     wf_uuid = "wf-fixture-self-target"
     real_target = (leaked / f"{wf_uuid}.json").resolve()
     real_target.write_text(json.dumps({"workflow_uuid": wf_uuid}), encoding="utf-8")
+    # Older than the live workflow below, even when a fast machine writes both in one clock tick.
+    os.utime(real_target, (1, 1))
     symlinked_target = (session / ".craftflow" / "state" / "workflows" / f"{wf_uuid}.json").resolve()
     symlinked_target.parent.mkdir(parents=True, exist_ok=True)
     symlinked_target.symlink_to(real_target)
@@ -6689,9 +6692,7 @@ def test_pretooluse_guard_bash_confinement_lane_no_longer_flags_target_once_it_i
     # RESOLVED real target -- resolve_confinement()'s extra_exact_paths
     # match is by exact resolved-path equality (see its own docstring), so
     # the grant must name `real_target`, not the symlink path.
-    _write_workflow_json_fixture(
-        session, None, wf_uuid="wf-session-live", workspace_writable_paths=[str(real_target)]
-    )
+    _write_workflow_json_fixture(session, None, wf_uuid="wf-session-live", workspace_writable_paths=[str(real_target)])
     env = {"CLAUDE_PROJECT_DIR": str(session), "CLAUDE_PLUGIN_ROOT": str(PLUGIN_ROOT)}
     payload = {
         "tool_name": "Bash",
@@ -18620,7 +18621,7 @@ def test_cursor_router_wires_skill_distill_gate() -> None:
     if not path.exists():
         fail(name, f"cursor-router SKILL.md not found at {path}")
         return
-    content = path.read_text(encoding="utf-8")
+    content = path.read_text(encoding="utf-8") + "\n" + (path.parent / "references" / "skill-distill-gate.md").read_text(encoding="utf-8")
 
     # Proves the old toothless test would have failed here: the deferred
     # bullet this feature replaces must be gone, not just supplemented.
@@ -18632,8 +18633,7 @@ def test_cursor_router_wires_skill_distill_gate() -> None:
     if "## 5a. Skill-Distill Gate" not in content:
         fail(name, "cursor-router SKILL.md missing '## 5a. Skill-Distill Gate' section")
         return
-    gate_section = content.split("## 5a. Skill-Distill Gate", 1)[1]
-    gate_section = gate_section.split("## 6. Post-Agent Validation", 1)[0]
+    gate_section = (path.parent / "references" / "skill-distill-gate.md").read_text(encoding="utf-8")
 
     for marker in (
         "craftflow_skill_ledger.py",
@@ -27343,7 +27343,7 @@ def test_subagent_stop_audit_logs_agent_usage(tmp_dir: Path) -> None:
     if code != 0 or out != "":
         fail(name, f"exit={code} stdout={out!r}; expected 0 and empty")
         return
-    events = [r.get("event") for r in rows]
+    events = [r.get("event") for r in rows if r.get("event") != "machine_shadow"]
     if events != ["subagent_stop", "agent_usage"]:
         fail(name, f"events={events}; expected ['subagent_stop', 'agent_usage']")
         return
@@ -27455,7 +27455,7 @@ def test_subagent_stop_audit_toggle_off(tmp_dir: Path) -> None:
     tp = tmp_dir / "t.jsonl"
     _sa_write_transcript(tp, [_sa_assistant("m1", "claude-sonnet-5", 10)])
     code, _, rows, _ = _sa_run(tmp_dir, _sa_payload(tp), hook_mode={"agentUsageTelemetry": "off"})
-    events = [r.get("event") for r in rows]
+    events = [r.get("event") for r in rows if r.get("event") != "machine_shadow"]
     if code != 0 or events != ["subagent_stop"]:
         fail(name, f"exit={code} events={events}; expected ['subagent_stop'] only")
         return

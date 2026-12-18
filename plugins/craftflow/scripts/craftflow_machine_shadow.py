@@ -27,6 +27,12 @@ PHASE_AGENTS = {"re-review": "code-reviewer", "re-hunt": "silent-failure-hunter"
 LOG_TAIL_BYTES = 2_000_000
 MAX_DIVERGENCE_RATE = 0.005  # ADR-0082 amended 2026-11-23; see allowed_disagreements()
 BACKFILL_SOURCE = "backfill"
+NO_WORKFLOW_SOURCE = "no_workflow"  # a craftflow agent returned and the session's route could not be inferred
+SESSION_SOURCE = "session"  # judged against a route inferred from the session's first craftflow agent (ADR-0093)
+SESSION_PREFIX = "session:"
+# The route a session is judged as, from the first craftflow agent it returns when no workflow artifact exists.
+SESSION_ROUTE_BY_FIRST_AGENT = {"component-builder": "BUILD", "bug-investigator": "DEBUG", "planner": "PLAN",
+                                "code-reviewer": "REVIEW", "triage-agent": "TRIAGE", "qa-researcher": "QA"}
 ROUTES = {"PLAN": "plan", "DEBUG": "debug", "REVIEW": "review", "TRIAGE": "triage"}
 # A TRIAGED triage result that asks for the grill (NEXT_ACTION grill, NEEDS_GRILLING true; H7).
 GRILL_VERDICT = "TRIAGED:grill"
@@ -215,7 +221,13 @@ def report_rows(rows: List[dict], need: int) -> dict:
     counts = {True: 0, False: 0, None: 0}
     days = set()
     backfilled = 0
+    skipped = 0
+    skipped_sessions = set()
     for row in rows:
+        if row.get("event") == "machine_shadow" and row.get("source") == NO_WORKFLOW_SOURCE:
+            skipped += 1
+            skipped_sessions.add(row.get("session_id") or "unknown")
+            continue
         if row.get("event") != "machine_shadow" or not row.get("workflow"):
             continue
         wf = str(row["workflow"])
@@ -240,6 +252,7 @@ def report_rows(rows: List[dict], need: int) -> dict:
             "exit_criterion_met": len(clean) >= need and disagreements <= allowed,
             "agree_rows": counts[True], "disagree_rows": counts[False], "unmodeled_rows": counts[None],
             "backfilled_rows": backfilled,
+            "no_workflow_rows": skipped, "no_workflow_sessions": len(skipped_sessions),
             "divergence_rate": round(counts[False] / judged, 4) if judged else None,
             "first_row": min(days) if days else None, "last_row": max(days) if days else None,
             "active_days": len(days)}
@@ -436,3 +449,24 @@ def hook_observe(log: Path, workflow: dict, agent: str, message: str, machines: 
     row, new = observe(machines, policy, shadow, workflow.get("workflow_type"), mode_of(workflow), agent,
                        verdict_of(message))
     return {"workflow": uuid, **row, "shadow_state": new}
+
+
+def session_observe(log: Path, session_id: str, agent: str, message: str, machines: Dict[str, dict], policy: dict
+                    ) -> Optional[dict]:
+    """ADR-0093: judge a craftflow agent return when no workflow artifact exists, as a workflow named
+    `session:<session_id>`. The first return picks the route (SESSION_ROUTE_BY_FIRST_AGENT); later returns reuse it
+    from the session's last row. Returns None when the route cannot be inferred (the caller logs a no_workflow row)."""
+    uuid = SESSION_PREFIX + session_id
+    shadow: dict = {}
+    route = None
+    for row in reversed(_read_rows(log, LOG_TAIL_BYTES)):
+        if row.get("workflow") == uuid:
+            shadow = row.get("shadow_state") or {}
+            route = row.get("inferred_route")
+            break
+    if route is None:
+        route = SESSION_ROUTE_BY_FIRST_AGENT.get(agent.split(":")[-1])
+    if route is None:
+        return None
+    row, new = observe(machines, policy, shadow, route, None, agent, verdict_of(message))
+    return {"workflow": uuid, "source": SESSION_SOURCE, "inferred_route": route, **row, "shadow_state": new}

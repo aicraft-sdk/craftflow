@@ -37,7 +37,7 @@ A test earns its place when at least one holds. Write which one in the `TEST_GAT
    only at the boundary, with a fake that behaves like the provider (times out, errors, succeeds).
 2. **Costly or irreversible failure**: money, auth and permissions, data deletion, migrations, security, privacy.
 3. **Hard to verify by reading**: concurrency, ordering, time zones and clocks, floating point, caching, retries.
-4. **Large input space**: parsers, serializers, formatters, renderers, validators. Use table, expect or property tests.
+4. **Large input space**: parsers, serializers, formatters, renderers, validators, pricing, permissions, dates. Use table, expect or property tests (see "Property-based tests" in `testing-patterns.md`).
 5. **A regression that actually happened**: link the incident or issue, if it can plausibly come back.
 6. **Public contract**: a library API, CLI output, plugin SDK, protocol, config format, event names others read.
 
@@ -79,6 +79,41 @@ These guard real behavior, so the fix is to repair them, not delete them.
 | A raised timeout | Await the real event, or move slow shared setup to suite-level setup |
 | Live network, or requests answered silently | Fake at the network boundary and make any unexpected request fail the test |
 | Being skipped on every run | Fix and re-enable it, or delete it |
+
+## Give the test its numbers
+
+An agent that writes both the code and its test can be wrong the same way twice: "10% off orders over $100" becomes
+`total >= 100` in the code and a $100 case in the test, and both pass. The oracle for a rule that has numbers is the
+person's own examples, not the agent's reading.
+
+- If the rule has a threshold, a rate, a unit, a format or an ordering, get at least one input and expected output on
+  each side of every boundary ("$100 costs $100, $101 costs $90.90") from the plan, spec, issue or the user. Put them
+  in the test as literals, with the rule id.
+- If the request has no examples, ask for two (one at the boundary, one just past it) before writing the code, and say
+  which reading you will assume if no answer comes. Never invent the expected value by running the new code.
+- The examples go in first and the test must fail before the code exists. A test that never failed proves nothing.
+
+## When a new test fails
+
+Before touching either side, decide which one is wrong and say why in one line: the test (it contradicts the stated
+rule, an example, or an existing passing test) or the code (it contradicts them). Check the rule, not the stack trace.
+If the test is wrong and it already existed in the repository, stop and ask the user; the test guard asks for the same
+thing. If you can't tell, report both readings and ask. Fixing the side that is not at fault hides a real bug.
+
+## Existing tests are not yours to change
+
+A test that existed before this task is the user's statement of intent. Make the code pass it. Never edit, loosen,
+skip, move, delete or regenerate it (including `sed`, `-u` snapshot updates and formatters) without the user's OK, and
+say which test and why when you ask. New tests you write yourself stay yours to edit. Projects can list contract tests
+(for example an `e2e/` folder) in `.craftflow/test-guard.json`; those are never changed at all.
+
+## A miss becomes a test
+
+When a review, a retro or the user points at something that was never tested ("you can't touch date handling without
+checking billing", "check this page by hand before a release"), turn it into a test in the same task, at the strongest
+boundary that can fail for that reason, and name the incident or rule in the `TEST_GATE` row. Knowledge that lives
+only in someone's head is invisible to the next agent; a test makes it a fact the repository enforces. If it can't be
+automated, write it into the README's test section as a one-line rule instead.
 
 ## When code and intent disagree
 

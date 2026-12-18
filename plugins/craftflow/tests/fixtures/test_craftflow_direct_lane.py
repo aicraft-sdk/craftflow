@@ -98,7 +98,7 @@ def test_log_and_report_round_trip() -> None:
             fail("log", repr((result.returncode, result.stdout, result.stderr)))
     log = root / ".craftflow" / "state" / "craftflow-hook-events.log"
     rows = dl.read_rows(log)
-    if len(rows) != 4 or rows[0].get("event") != "route_lane" or rows[0].get("lane") != "direct":
+    if len(rows) != 5 or rows[0].get("event") != "route_lane" or rows[0].get("lane") != "direct":
         fail("log", "rows: " + repr(rows[:1]))
     report = json.loads(run(["report", "--json", "--log", str(log)], root).stdout)
     want = {"BUILD/done": 1, "BUILD/start": 1, "DEBUG/escalated": 1, "DEBUG/start": 1}
@@ -107,6 +107,26 @@ def test_log_and_report_round_trip() -> None:
     if report["escalation_reasons"] != {"scope grew to 5 files": 1}:
         fail("report", repr(report["escalation_reasons"]))
     ok("log-report")
+
+
+def test_done_logs_a_stage_b_shadow_row() -> None:
+    root = git_repo()
+    run(["log", "--workflow", "BUILD", "--outcome", "start"], root)
+    run(["log", "--workflow", "BUILD", "--outcome", "done"], root)
+    log = root / ".craftflow" / "state" / "craftflow-hook-events.log"
+    shadow = [r for r in dl.read_rows(log) if r.get("event") == "machine_shadow"]
+    if len(shadow) != 1 or shadow[0].get("agree") is not True or not str(shadow[0].get("workflow")).startswith("direct:"):
+        fail("shadow-done", repr(shadow))
+    for n in range(5):  # the change outgrew the lane yet was reported done
+        (root / "src" / f"f{n}.py").write_text("y = 2\n")
+    run(["log", "--workflow", "BUILD", "--outcome", "done"], root)
+    shadow = [r for r in dl.read_rows(log) if r.get("event") == "machine_shadow"]
+    if [r.get("agree") for r in shadow] != [True, False] or shadow[0]["workflow"] == shadow[1]["workflow"]:
+        fail("shadow-done", repr(shadow))
+    run(["log", "--workflow", "BUILD", "--outcome", "escalated", "--reason", "x"], root)
+    if len([r for r in dl.read_rows(log) if r.get("event") == "machine_shadow"]) != 2:
+        fail("shadow-done", "escalated must not log a shadow row")
+    ok("shadow-done")
 
 
 def test_bad_arguments_are_rejected() -> None:

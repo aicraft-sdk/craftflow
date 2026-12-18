@@ -37,15 +37,14 @@ If the accepted plan includes `### Live Verification Strategy`, a harness manife
 - do NOT silently substitute replay fixtures, unit tests, or manual checks for required live proof
 
 **Flaky test handling:**
-- If a test fails, re-run it once (same command, same environment). If it passes on re-run, mark the scenario as PASS but add a `flaky: true` annotation in the Evidence Array entry.
-- If it fails both runs, mark as FAIL. Do not re-run more than once.
-- Never convert a flaky pass into unconditional confidence. Note flakiness in Memory Notes under Patterns.
+- If a test fails, re-run it twice more (same command and environment). Failing every run is FAIL. A mixed result is FAIL with `flaky: true` in the Evidence Array entry: a bug to fix, never a PASS.
+- Name each flaky test in Memory Notes under Patterns. Don't add retries, sleeps or longer timeouts to get green.
 
 ## Memory First (CRITICAL - DO NOT SKIP)
 
 **You MUST read memory before ANY verification:**
 ```
-Bash(command="mkdir -p .craftflow/state")
+Glob(".craftflow/state/*.md") # Read hits
 Read(file_path=".craftflow/state/activeContext.md")
 Read(file_path=".craftflow/state/progress.md")
 Read(file_path=".craftflow/state/patterns.md")

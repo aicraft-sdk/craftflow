@@ -28,6 +28,8 @@ flowchart LR
   event_InstructionsLoaded["InstructionsLoaded"]
   event_UserPromptSubmit["UserPromptSubmit"]
   event_SessionEnd["SessionEnd"]
+  script_craftflow_budget_guard_py(["craftflow_budget_guard.py"])
+  script_craftflow_test_guard_py(["craftflow_test_guard.py"])
   script_craftflow_pretooluse_guard_py(["craftflow_pretooluse_guard.py"])
   script_craftflow_qa_guard_py(["craftflow_qa_guard.py"])
   script_craftflow_triage_guard_py(["craftflow_triage_guard.py"])
@@ -43,6 +45,7 @@ flowchart LR
   script_craftflow_jev_session_check_py(["craftflow_jev_session_check.py"])
   script_craftflow_context_nudge_py(["craftflow_context_nudge.py"])
   script_craftflow_profile_context_py(["craftflow_profile_context.py"])
+  script_craftflow_state_exclude_py(["craftflow_state_exclude.py"])
   script_craftflow_compaction_journal_py(["craftflow_compaction_journal.py"])
   script_craftflow_posttooluse_artifact_guard_py(["craftflow_posttooluse_artifact_guard.py"])
   script_craftflow_memory_protect_restore_py(["craftflow_memory_protect_restore.py"])
@@ -60,6 +63,8 @@ flowchart LR
   script_craftflow_stop_failure_log_py(["craftflow_stop_failure_log.py"])
   script_craftflow_instructions_loaded_audit_py(["craftflow_instructions_loaded_audit.py"])
   script_craftflow_jev_prompt_hint_py(["craftflow_jev_prompt_hint.py"])
+  event_PreToolUse --> script_craftflow_budget_guard_py
+  event_PreToolUse -->|"Edit / Write / MultiEdit / NotebookEdit / Bash / PowerShell"| script_craftflow_test_guard_py
   event_PreToolUse -->|"Edit / Write"| script_craftflow_pretooluse_guard_py
   event_PreToolUse -->|"Read / Grep / Glob / Edit / Write / MultiEdit / NotebookEdit / Bash / PowerShell"| script_craftflow_qa_guard_py
   event_PreToolUse -->|"Edit / Write / MultiEdit / NotebookEdit / Bash / PowerShell"| script_craftflow_triage_guard_py
@@ -78,7 +83,9 @@ flowchart LR
   event_SessionStart -->|"startup / resume / compact"| script_craftflow_jev_session_check_py
   event_SessionStart -->|"compact"| script_craftflow_context_nudge_py
   event_SessionStart -->|"startup / resume / compact"| script_craftflow_profile_context_py
+  event_SessionStart -->|"startup"| script_craftflow_state_exclude_py
   event_SessionStart -->|"compact"| script_craftflow_compaction_journal_py
+  event_PostToolUse -->|"Edit / Write / MultiEdit / NotebookEdit / Bash / PowerShell / Agent / Task / Skill"| script_craftflow_test_guard_py
   event_PostToolUse -->|"Edit / Write"| script_craftflow_posttooluse_artifact_guard_py
   event_PostToolUse -->|"Edit / Write"| script_craftflow_memory_protect_restore_py
   event_PostToolUse -->|"WebFetch"| script_craftflow_sdd_cache_post_py
@@ -90,6 +97,8 @@ flowchart LR
   event_SubagentStop --> script_craftflow_memory_protect_restore_py
   event_PreCompact --> script_craftflow_precompact_state_py
   event_PreCompact --> script_craftflow_compaction_journal_py
+  event_Stop --> script_craftflow_budget_guard_py
+  event_Stop --> script_craftflow_test_guard_py
   event_Stop --> script_craftflow_stop_persist_py
   event_Stop --> script_craftflow_memory_protect_restore_py
   event_Stop --> script_craftflow_stop_verify_py
@@ -104,7 +113,7 @@ flowchart LR
   event_SessionEnd --> script_craftflow_trace_py
 ```
 
-42 hook registrations across 13 event types, 32 distinct scripts.
+48 hook registrations across 13 event types, 35 distinct scripts.
 
 ## Agent -> declared skills
 
@@ -193,5 +202,5 @@ flowchart LR
 ## Inventory
 
 - 19 agents (`agents/*.md`)
-- 39 skills (`skills/*/SKILL.md`)
-- 32 hook scripts wired in `hooks/hooks.json`
+- 40 skills (`skills/*/SKILL.md`)
+- 35 hook scripts wired in `hooks/hooks.json`

@@ -68,9 +68,11 @@ Every main feature on one page: what it does, which host has it, and where to re
 | Measure | Guard cost budget | A disengaged guard may import nothing beyond the stdlib baseline and cost at most 10 ms over it | CI | [Evals and gates](#evals-and-gates) |
 | Install | One-line install, auto-update | `install.sh` / `install.ps1` install the plugin and turn on automatic updates | CC | [Install](#install-updates-and-channels) |
 | Install | Dev channel | Opt in to pre-release builds (`X.Y.Z-dev.N`) to test a change before it merges | CC | [Release channels](release-channels.md) |
+| Guard | Test guard | Existing tests are never changed, moved or deleted without asking: edits, shell commands (`sed -i`, `>`, `mv`, `rm`, `find -delete`, snapshot updates), and a backstop that puts back unapproved changes from scripts | CC | [Plugin reference](../plugins/craftflow/README.md#test-guard-existing-tests-are-never-changed-without-asking) |
 | Optional | Jev routing hints | External classifier hints for routing and skills | CC, off | [Plugin reference](../plugins/craftflow/README.md#optional-jev-routing-hint-typesafe-ai) |
+| Optional | Hard budgets | Set a cost, turn, subagent or wall-time cap; at the cap work is saved and the run ends instead of only warning | CC, off | [Plugin reference](../plugins/craftflow/README.md#optional-hard-budgets-cost-turns-subagents-wall-time) |
 | Optional | Stop gate | Logs what an end-of-turn stop would do; when armed, continues to the next approved phase | CC, off | [Plugin reference](../plugins/craftflow/README.md#optional-stop-gate-shadow-plus-armed-continue) |
-| Optional | Stop verify | Blocks session completion until a configured verify command passes | Both, off | [Hooks reference](../plugins/craftflow/hooks/README.md) |
+| Optional | Stop verify | Blocks session completion until a verify command passes; `--enable` turns it on per project with the repo's own test command, and an unchanged tree is not re-tested | Both, off | [Hooks reference](../plugins/craftflow/hooks/README.md) |
 | Optional | Per-role model and effort | Sets the model and effort of craftflow subagents per role or agent from `models.json` | CC, on when a file exists | [Plugin reference](../plugins/craftflow/README.md#optional-per-role-model-and-effort) |
 
 ## Routing: routes, DIRECT lane, fast path
@@ -381,7 +383,7 @@ Details: [Install](install.md#one-line-install) and [Release channels](release-c
 |---|---|---|
 | Context-size nudge | Logs only | `~/.claude/craftflow/context-nudge.json` with `{"contextNudge": "on"}` |
 | Stop gate | Off | `~/.claude/craftflow/stop-gate.json` with `{"mode": "audit"}`; acting needs `on` plus an arm from your own terminal |
-| Stop verify | Off | Configure a verify command (see the hooks reference) |
+| Stop verify | Off | `python3 plugins/craftflow/scripts/craftflow_stop_verify.py --enable` (see the hooks reference) |
 | Per-role model and effort | No effect until a file exists | `~/.claude/craftflow/models.json` or `<project>/.craftflow/models.json` |
 | Jev routing hints | Off | `jev-setup` skill; needs `TYPESAFE_API_KEY`, sends prompt text to an external service |
 | Statusline segment | Off | Point `statusLine` in `~/.claude/settings.json` at `craftflow_statusline.sh` |

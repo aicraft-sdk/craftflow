@@ -60,6 +60,10 @@ def test_read_target(root: Path) -> None:
     check("read: directory allowed", big.read_target({"file_path": str(root)}) is None)
     check("read: non-dict input allowed", big.read_target("x") is None)
     check("read: non-str path allowed", big.read_target({"file_path": 5}) is None)
+    prose = PLUGIN_ROOT / "skills" / "some-skill" / "notes.md"
+    check("read: a file under the plugin's own skills dir is not capped", big._own_skill_file(str(prose)))
+    check("read: a file outside it still is", not big._own_skill_file(str(PLUGIN_ROOT / "scripts" / "notes.md")))
+    check("read: a sibling dir named like skills is not exempt", not big._own_skill_file(str(PLUGIN_ROOT / "skills-extra" / "n.md")))
 
 
 def test_bash_target(root: Path) -> None:

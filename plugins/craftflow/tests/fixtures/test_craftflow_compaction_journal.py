@@ -93,6 +93,21 @@ def test_rows() -> None:
     check("rows: garbage input never raises", journal.rows_from_transcript([b"\xff", "[]", "{}", '{"message": 5}']) == [])
 
 
+def test_shell_writes() -> None:
+    """Windows agents write and test through PowerShell: its writes count as edits, its failures as cmd rows."""
+    recs = [user("build it"),
+            tool_use("p1", "PowerShell", {"command": "Set-Content -Path logkit/parse.py -Value 'x'"}),
+            tool_result("p1", "ok"),
+            tool_use("p2", "Bash", {"command": "cat > logkit/b.py <<'EOF'\nx\nEOF"}),
+            tool_use("p3", "PowerShell", {"command": "python -m pytest -q 2>&1 | tail -3"}),
+            tool_result("p3", "Exit code 1\n2 failed", is_error=True)]
+    rows = journal.rows_from_transcript(lines_of(recs))
+    edits = [r["file"] for r in rows if r["kind"] == "edit"]
+    check("rows: PowerShell and Bash file writes recorded as edits", edits == ["logkit/parse.py", "logkit/b.py"], repr(edits))
+    check("rows: a test run is not an edit", all("pytest" not in r.get("file", "") for r in rows))
+    check("rows: failing PowerShell recorded as cmd", any(r["kind"] == "cmd" and "pytest" in r["text"] for r in rows), repr(rows))
+
+
 def test_block() -> None:
     rows = journal.rows_from_transcript(lines_of(transcript_records()))
     block = journal.build_block(rows, "sess-1", "/p/scripts/craftflow_compaction_journal.py")
@@ -200,6 +215,7 @@ def test_registration() -> None:
 
 def main() -> int:
     test_rows()
+    test_shell_writes()
     test_block()
     test_pick_rows()
     test_end_to_end()

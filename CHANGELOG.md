@@ -8,6 +8,58 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.69.0] - 2026-12-18
+
+### Features
+
+- test guard, existing tests are never changed without asking (#198)
+- opt-in hard budgets (cost, turns, subagents, wall time) (#191)
+- count finished DIRECT-lane turns toward Stage B (ADR-0093 amendment) (#192)
+- corrections quality.md command (slice C) and detector tuning (#187)
+
+### Fixes
+
+- seed empty project memory so the router stops writing it (#195)
+- don't cap the plugin's own skill prose in the big-output guard (#193)
+
+### Performance
+
+- load less Cursor router per task (#188)
+
+### Documentation
+
+- follow the GitHub rename volkz to david-delacruz
+- author url follows the GitHub rename to david-delacruz
+- move internal research out of the public mirror, add CONTRIBUTING and SECURITY, README badges, author url
+- add root LICENSE and point marketplace homepage at the public repo
+
+### Chores
+
+- CODEOWNERS and manifest contact follow the GitHub rename
+
+## [1.68.0] - 2026-12-17
+
+### Features
+
+- learn rules from corrections, slices A and B (#185)
+- judge Stage B returns with no workflow artifact as session workflows (ADR-0093) (#186)
+- long-run and resume eval harness (#183)
+- log shadow rows for agent returns with no workflow artifact (#181)
+
+### Fixes
+
+- cut subagent tool errors and git-status noise in reports (#184)
+
+### CI
+
+- run most test jobs on the Mac runners (#180)
+
+## [1.67.1] - 2026-12-16
+
+### Fixes
+
+- stop the mirror's code-health check going red on releases (#179)
+
 ## [1.67.0] - 2026-12-16
 
 ### Features

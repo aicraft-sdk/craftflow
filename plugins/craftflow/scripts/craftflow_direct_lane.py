@@ -46,6 +46,26 @@ def lane_payload(workflow: str, outcome: str, reason: str = "") -> dict:
     return payload
 
 
+def shadow_row(workflow: str, root: Path) -> dict:
+    """The Stage B row for one finished DIRECT turn (ADR-0093 amendment): the turn agrees with the lane when the working
+    tree still has at most DEFAULT_MAX_FILES source changes, disagrees when the change outgrew the lane yet was reported
+    done instead of escalated, and is unjudged (`agree: null`) when git cannot say. Each turn is its own `direct:<id>`
+    workflow, so it counts toward the 20 when it agrees."""
+    import uuid
+
+    row = {"workflow": "direct:" + uuid.uuid4().hex[:12], "source": "direct_lane", "machine": "direct-lane",
+           "state": "done", "next": None, "expected": [], "agent": "router", "verdict": workflow, "agree": None,
+           "note": None}
+    try:
+        result = scope_result(changed_paths(root), DEFAULT_MAX_FILES)
+    except (OSError, subprocess.CalledProcessError):
+        row["note"] = "unjudged: git could not list the changes"
+        return row
+    row["agree"] = result["within"]
+    row["note"] = f"{result['count']} source file(s) changed, limit {DEFAULT_MAX_FILES}"
+    return row
+
+
 def is_source(path: str) -> bool:
     return not _NOT_SOURCE.search(path.replace("\\", "/"))
 
@@ -111,6 +131,8 @@ def main(argv=None) -> int:
 
     if args.cmd == "log":
         written = log_event("route_lane", lane_payload(args.workflow, args.outcome, args.reason))
+        if args.outcome == "done" and written:
+            log_event("machine_shadow", shadow_row(args.workflow, Path(".")))  # fail-open like log_event
         print(f"direct lane {args.workflow} {args.outcome}" + ("" if written else " (not logged)"))
         return 0
     if args.cmd == "scope":
