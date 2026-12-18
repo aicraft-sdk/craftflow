@@ -21,5 +21,7 @@
   "modelOverride": "apply",
   "routeAnnounce": "block",
   "bigOutputGuard": "block",
-  "compactionJournal": "on"
+  "compactionJournal": "on",
+  "budget": "enforce",
+  "testGuard": "enforce"
 }

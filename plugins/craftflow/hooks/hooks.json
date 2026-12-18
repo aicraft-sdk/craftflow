@@ -2,6 +2,28 @@
   "hooks": {
     "PreToolUse": [
       {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/craftflow_budget_guard.py\"",
+            "timeout": 5,
+            "statusMessage": "CRAFTFLOW hard budget (config/hook-mode.json budget; inert without budget.json)"
+          }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/craftflow_test_guard.py\"",
+            "timeout": 10,
+            "statusMessage": "CRAFTFLOW test guard (existing tests are never changed without asking)"
+          }
+        ]
+      },
+      {
         "matcher": "Edit|Write",
         "hooks": [
           {
@@ -195,6 +217,17 @@
         ]
       },
       {
+        "matcher": "startup",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/craftflow_state_exclude.py\"",
+            "timeout": 5,
+            "statusMessage": "CRAFTFLOW keep scratch state out of git status"
+          }
+        ]
+      },
+      {
         "matcher": "compact",
         "hooks": [
           {
@@ -207,6 +240,17 @@
       }
     ],
     "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell|Agent|Task|Skill",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/craftflow_test_guard.py\"",
+            "timeout": 10,
+            "statusMessage": "CRAFTFLOW test guard backstop (puts back unapproved test changes)"
+          }
+        ]
+      },
       {
         "matcher": "Edit|Write",
         "hooks": [
@@ -324,6 +368,18 @@
     "Stop": [
       {
         "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/craftflow_budget_guard.py\" --stop",
+            "timeout": 5,
+            "statusMessage": "CRAFTFLOW hard budget (ends the run once a limit is reached)"
+          },
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/craftflow_test_guard.py\" --stop",
+            "timeout": 10,
+            "statusMessage": "CRAFTFLOW test guard (no unapproved test changes at the end of a turn)"
+          },
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/craftflow_stop_persist.py\"",

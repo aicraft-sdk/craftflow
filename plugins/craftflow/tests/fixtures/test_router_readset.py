@@ -1365,7 +1365,7 @@ def test_cursor_pointers_cover_shared_files() -> None:
     """P11: the shared protocol is split into three more files under skills/_shared/; every _shared/*.md other than
     router-protocol.md has to exist exactly as planned and be named in cursor-router/SKILL.md, so Cursor can reach each one."""
     shared = {p.name for p in (PLUGIN_ROOT / "skills" / "_shared").glob("*.md")} - {"router-protocol.md"}
-    cursor = (PLUGIN_ROOT / "skills" / "cursor-router" / "SKILL.md").read_text(encoding="utf-8")
+    cursor = "\n".join((PLUGIN_ROOT / "skills" / "cursor-router" / r).read_text(encoding="utf-8") for r in ("SKILL.md", "references/worktree.md", "references/skill-distill-gate.md"))
     protocol = (PLUGIN_ROOT / "skills" / "_shared" / "router-protocol.md").read_text(encoding="utf-8")
     unnamed = sorted(n for n in shared if "_shared/" + n not in cursor)
     # P11 remediation (hunter MED-1): naming a file is not an instruction to load it. A Read() (or an imperative `read ... and follow it`) has to

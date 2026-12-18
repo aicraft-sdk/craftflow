@@ -80,12 +80,13 @@ def _log_agent_usage(data, mode, agent_type, agent_id, agent_transcript_path, me
             pass
 
 
-def _log_machine_shadow(mode, agent_type, message) -> None:
+def _log_machine_shadow(mode, agent_type, message, session_id=None) -> None:
     """P8 Stage B (ADR-0082): log what the workflow machine expected next. Audit only; routing never reads it.
     Fail-open: never raises."""
     try:
         if mode.get("machineShadow", "audit") == "off":
             return
+        import json
         from pathlib import Path
 
         from craftflow_hooklib import latest_workflow_payload, logs_dir
@@ -94,9 +95,17 @@ def _log_machine_shadow(mode, agent_type, message) -> None:
 
         workflow = latest_workflow_payload()
         if not isinstance(workflow, dict) or not workflow.get("workflow_uuid"):
-            return
-        import json
+            # No workflow artifact: judge the return as a session workflow (ADR-0093), else log it as skipped.
+            from craftflow_machine_shadow import session_observe
 
+            log = logs_dir() / "craftflow-hook-events.log"
+            policy = json.loads(Path(POLICY_PATH).read_text(encoding="utf-8"))
+            row = session_observe(log, session_id, agent_type, message, load_all(), policy) \
+                if isinstance(session_id, str) and session_id else None
+            log_event("machine_shadow", row or {"workflow": None, "source": "no_workflow", "agent": agent_type,
+                                                "session_id": session_id if isinstance(session_id, str) else None,
+                                                "agree": None, "note": "no workflow artifact"})
+            return
         policy = json.loads(Path(POLICY_PATH).read_text(encoding="utf-8"))
         row = hook_observe(logs_dir() / "craftflow-hook-events.log", workflow, agent_type, message, load_all(), policy)
         log_event("machine_shadow", row)
@@ -178,7 +187,7 @@ def main() -> int:
 
     # Runs after the existing events so they are written even if this is slow.
     _log_agent_usage(data, mode, agent_type, agent_id, agent_transcript_path, message, message_source)
-    _log_machine_shadow(mode, agent_type, message)
+    _log_machine_shadow(mode, agent_type, message, data.get("session_id"))
 
     return 0
 

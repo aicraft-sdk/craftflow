@@ -25,7 +25,7 @@ skills:
 Read memory before any diff work:
 
 ```
-Bash(command="mkdir -p .craftflow/state")
+Glob(".craftflow/state/*.md") # Read hits
 Read(file_path=".craftflow/state/activeContext.md")
 Read(file_path=".craftflow/state/patterns.md")
 Read(file_path=".craftflow/state/progress.md")

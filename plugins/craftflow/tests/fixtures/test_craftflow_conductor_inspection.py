@@ -41,6 +41,9 @@ FALLBACK_ALLOWLIST = [
     "craftflow_policy.py",
     "craftflow_learn_scan.py",
     "craftflow_rule_proposals.py",
+    "craftflow_shell_unwrap.py",
+    "craftflow_powershell.py",
+    "craftflow_powershell_lex.py",
 ]
 
 _passes = 0
@@ -394,6 +397,12 @@ def import_closure(entries: list[str]) -> set[str]:
 
 
 def test_allowlist() -> None:
+    # A plugin-only checkout (the published craftflow mirror) copies FALLBACK_ALLOWLIST, so check it against the
+    # import closure everywhere, not only when provision.ts is absent: a stale fallback kept the mirror's gate red.
+    fallback = set(FALLBACK_ALLOWLIST)
+    closure = import_closure(list(SKILLS.values()))
+    check("fallback_allowlist_matches_import_closure", fallback == closure,
+          f"only_fallback={sorted(fallback - closure)} only_closure={sorted(closure - fallback)}")
     if not PROVISION_TS.exists():
         print("  SKIP: allowlist (no repo-conductor source)")
     else:

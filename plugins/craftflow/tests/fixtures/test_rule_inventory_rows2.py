@@ -386,10 +386,10 @@ def test_rm2_ci_gate_and_codeowners() -> None:
           "missing step")
     check("R-M2 the rebaseline gate passes the PR text through env, not inline shell interpolation",
           not re.search(r"run:[^\n]*\$\{\{\s*github\.event\.pull_request\.(title|body)", ci), "inline interpolation")
-    owners = {ln.split()[0] for ln in co.splitlines() if ln.strip() and not ln.startswith("#") and "@volkz" in ln}
+    owners = {ln.split()[0] for ln in co.splitlines() if ln.strip() and not ln.startswith("#") and "@david-delacruz" in ln}
     need = {lock, lock.replace("router-baseline.lock.json", "router-rule-inventory.baseline.json"),
             lock.replace("router-baseline.lock.json", "router-readmap.baseline.json")}
-    check("R-M2 CODEOWNERS names @volkz for the lock, the baseline and the read-map baseline", need <= owners, repr(owners))
+    check("R-M2 CODEOWNERS names @david-delacruz for the lock, the baseline and the read-map baseline", need <= owners, repr(owners))
 
 
 # ------------------------------------------------------------------------------------------------ lows

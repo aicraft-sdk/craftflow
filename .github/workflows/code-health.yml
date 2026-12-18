@@ -1,5 +1,9 @@
 # Code health: runs the craftflow local gate (ruff, suppression ratchet, file-size ratchet, clean-state check in block
-# mode, baseline integrity, py-compile, curated test suites) on every pull request and on pushes to main.
+# mode, baseline integrity, py-compile, curated test suites) on every pull request to this repository.
+#
+# Not on pushes to main: every push here is a release published from the ai-craft monorepo, whose PR CI already ran
+# this gate (craftflow-ci "code-health gate") and where the owner approves any deliberate baseline raise by merging.
+# Re-running it on the release push could only go red on raises that were already approved.
 #
 # NOTE FOR THE OWNER: this repository is a published copy of a monorepo subtree. The upstream publish process must carry
 # .github/, .githooks/ and ruff.toml (repo root) through to this repository, or these files are LOST on the next publish.
@@ -12,8 +16,6 @@ name: code-health
 
 on:
   pull_request:
-  push:
-    branches: [main]
 
 permissions:
   contents: read
