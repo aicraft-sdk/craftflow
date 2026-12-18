@@ -373,7 +373,7 @@ def adr_line_cites(a: dict, adr: str, origin_adr: Optional[str], same_change: bo
     whether the line is new against origin/main's ADR or old (REM-FIX 3 let any new line that merely held the sha pass). When `same_change`
     (at_sha is the HEAD of this very change) the citing line must also be new against origin/main's ADR, a visible edit of the PR; with no
     origin ADR newness cannot be judged and that part is skipped. Residual: an amendment and its decision recorded in one PR remain a
-    human-diff control (CODEOWNERS @volkz is also the agent identity)."""
+    human-diff control (CODEOWNERS @david-delacruz, formerly @volkz, is also the agent identity)."""
     old = None if origin_adr is None else set(origin_adr.splitlines())
     values = (str(a["to"]), f"{a['to']:,}") if isinstance(a["to"], int) and not isinstance(a["to"], bool) else ()
     lines = [ln for ln in adr.splitlines() if a["at_sha"] in ln and a["key"] in ln and any(v in ln for v in values)]
@@ -993,8 +993,8 @@ def test_cutplan_change_needs_revision_entry() -> None:
 
 def test_adr_records_codeowner_identity() -> None:
     text = adr_text()
-    check("adr_records_codeowner_identity", "## P2 REM-FIX 2 notes" in text and "@volkz" in text and "second reviewer" in text,
-          "ADR-0073 must note that CODEOWNERS @volkz is also the agent identity")
+    check("adr_records_codeowner_identity", "## P2 REM-FIX 2 notes" in text and any(h in text for h in ("@david-delacruz", "@volkz")) and "second reviewer" in text,
+          "ADR-0073 must note that CODEOWNERS @david-delacruz (formerly @volkz) is also the agent identity")
 
 
 def test_adr_discloses_the_rem_fix_3_findings() -> None:
