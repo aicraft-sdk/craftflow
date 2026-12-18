@@ -47,6 +47,7 @@ Every main feature on one page: what it does, which host has it, and where to re
 | Tokens | Big-output guard | A full read or bare `cat` of a file over 16 KB is denied once, with ranged alternatives | Both | [Tokens](#token-use-and-caching) |
 | Tokens | Repeat guard | Throttles repeated identical tool calls | Both | [Tokens](#token-use-and-caching) |
 | Tokens | On-demand skills | Large skills keep a small core and load detail from `references/` only when a step needs it | Both | [Tokens](#token-use-and-caching) |
+| Tokens | Cursor small-change lane | On Cursor, a question or one behavior in at most 3 files with no risk words and no open workflow is answered under the always-on rule without loading the router; the Cursor router is also split, so plan and worktree detail load only when needed | Cu | `rules/craftflow-router.mdc` |
 | Tokens | Small router core | The router skill is a 21 KB core; non-DIRECT routes read `workflow-kernel.md`, DIRECT never does | Both | [Tokens](#token-use-and-caching) |
 | Tokens | Usage and cost meter | Per-agent and per-session token rows, with estimated cost | CC | [Tokens](#token-use-and-caching) |
 | Safety | Write confinement | Writes stay in the session folder or the workflow's worktree | Both | [Guards](#guards) |
@@ -383,7 +384,7 @@ Details: [Install](install.md#one-line-install) and [Release channels](release-c
 |---|---|---|
 | Context-size nudge | Logs only | `~/.claude/craftflow/context-nudge.json` with `{"contextNudge": "on"}` |
 | Stop gate | Off | `~/.claude/craftflow/stop-gate.json` with `{"mode": "audit"}`; acting needs `on` plus an arm from your own terminal |
-| Stop verify | Off | `python3 plugins/craftflow/scripts/craftflow_stop_verify.py --enable` (see the hooks reference) |
+| Stop verify (tests every turn) | Off | `python3 plugins/craftflow/scripts/craftflow_stop_verify.py --enable` writes `<project>/.craftflow/stop-verify.json` for this project; the command defaults to `auto` (the repository's own test command). A turn that leaves the tree unchanged since the last pass skips the run (see the hooks reference) |
 | Per-role model and effort | No effect until a file exists | `~/.claude/craftflow/models.json` or `<project>/.craftflow/models.json` |
 | Jev routing hints | Off | `jev-setup` skill; needs `TYPESAFE_API_KEY`, sends prompt text to an external service |
 | Statusline segment | Off | Point `statusLine` in `~/.claude/settings.json` at `craftflow_statusline.sh` |
