@@ -26,8 +26,6 @@ This skill scaffolds a complete 5-subsystem harness. Every artifact maps to a su
 | **Scope** | `feature_list.json` (machine-readable, evidence-gated) |
 | **Session Lifecycle** | `init.sh` (START), `clean-state-checklist.md` + `session-handoff.md` (END) |
 
-**Governing principle:** reliability is environment engineering, not prompt engineering. A gap in any subsystem is a predictable failure source.
-
 ---
 
 ## Step 0 — Workspace scope interview
@@ -157,6 +155,7 @@ Include every file from the following set, applying the exclusion rules below:
 | `AGENTS.md` | `assets/charter/AGENTS.root.md.tpl` | |
 | `docs/ai/WAY_OF_WORK.md` | `assets/governance/WAY_OF_WORK.md.tpl` | |
 | `docs/ai/SECURITY.md` | `assets/governance/SECURITY.md.tpl` | |
+| `docs/ai/SECURITY_CONTEXT.md` | `assets/governance/SECURITY_CONTEXT.md.tpl` | |
 | `docs/ai/TESTING.md` | `assets/governance/TESTING.md.tpl` | |
 | `docs/ai/QUALITY.md` | `assets/governance/QUALITY.md.tpl` | |
 | `docs/ai/OBSERVABILITY.md` | `assets/governance/OBSERVABILITY.md.tpl` | |
@@ -476,6 +475,7 @@ This skill reads asset files using skill-relative paths (the same convention use
 - `assets/governance/WAY_OF_WORK.md.tpl`
 - `assets/governance/DESIGN.md.tpl`
 - `assets/governance/SECURITY.md.tpl`
+- `assets/governance/SECURITY_CONTEXT.md.tpl`
 - `assets/governance/TESTING.md.tpl`
 - `assets/governance/QUALITY.md.tpl`
 - `assets/governance/OBSERVABILITY.md.tpl`
