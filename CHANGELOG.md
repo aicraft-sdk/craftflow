@@ -8,6 +8,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.71.0] - 2026-12-21
+
+### Features
+
+- SECURITY_CONTEXT.md trust-boundary file, scaffolded by ai-first-setup and read by the reviewer (#205)
+
+### Documentation
+
+- feature index and site list the test guard, stop-verify per project and the Cursor small-change lane (#204)
+
 ## [1.70.0] - 2026-12-18
 
 ### Features
