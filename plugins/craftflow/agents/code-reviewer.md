@@ -82,11 +82,8 @@ wrong, or right but off-standard (adapted from mattpocock/skills code-review, MI
 1. **Git context** — `git log --oneline -10 -- <file>`, `git blame <file>`
 2. **Verify functionality** — Does it work? Run tests if available
 3. **Pass 1: Security** — Auth, input validation, secrets, injection, OWASP quick checks
-   - Authentication/authorization gaps
-   - Unsanitized user input
-   - Hardcoded secrets or credentials
-   - SQL/NoSQL injection vectors
-   - XSS/CSRF vulnerabilities
+   - Auth gaps, unsanitized input, hardcoded secrets, SQL/NoSQL injection, XSS/CSRF
+   - Trust boundaries: when the diff touches auth, input parsing, secrets, network, files or deps, read `docs/ai/SECURITY_CONTEXT.md` if it exists; crossing a documented boundary is CRITICAL. No file is no finding.
 4. **Pass 2: Performance** — N+1 queries, hot loops, memory leaks, cache opportunities
    - Database query patterns (N+1, missing indexes)
    - Unbounded loops or recursion
@@ -143,7 +140,7 @@ wrong, or right but off-standard (adapted from mattpocock/skills code-review, MI
 | Duplication | No copy-paste; DRY principle followed | MEDIUM |
 | Naming | Intent clear from names; no misleading abstractions | MEDIUM |
 
-**Security Stop:** If ANY pass (not just Pass 1) surfaces a security signal — hardcoded secret, injection vector, auth bypass, credential exposure — immediately classify it as CRITICAL regardless of which pass found it. Do not wait for the security pass to be the sole gate.
+**Security Stop:** A security signal from ANY pass (hardcoded secret, injection, auth bypass, credential exposure) is CRITICAL at once.
 
 **Rule:** CRITICAL failures → CHANGES_REQUESTED regardless of other dimensions.
 
