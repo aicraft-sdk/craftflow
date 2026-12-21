@@ -315,6 +315,13 @@ All four are read-only and do not go through the router.
 each turn a Stop hook rewrites `.craftflow/traces/<date>-<session>.md` with every decision the agents made and the
 reason each gave; it runs no model and costs no tokens. `/craftflow:trace off` stops it.
 
+`/craftflow:map` builds an interactive architecture page for the repository you are in. A script reads the real import
+graph (Python, JavaScript, TypeScript) and writes `.craftflow/architecture/index.html`: areas first, then modules, then
+files, with search, "depends on" and "used by" highlighting, a problems tab (cycles, shared hotspots) and a reading
+order. Up to six read-only Sonnet subagents add a one-line purpose per area and links the imports cannot show; anything
+they claim without a real `path:line` is dropped. `--no-agents` skips them and costs nothing. It does not go through the
+router.
+
 ## Benchmark and judge
 
 `tools/craftflow-bench` in the ai-craft monorepo runs plain Claude Code and Craftflow on the same tasks, then copies

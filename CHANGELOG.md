@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.72.0] - 2026-12-21
+
+### Features
+
+- /craftflow:map interactive architecture page (#206)
+
 ## [1.71.0] - 2026-12-21
 
 ### Features
