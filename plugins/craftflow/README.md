@@ -463,6 +463,7 @@ the router's Intent Routing table always win over any Jev hint (see `router-prot
 
 - User config: `~/.claude/craftflow/models.json` (`CRAFTFLOW_MODELS_USER_CONFIG` points at another file). Project config: `<project>/.craftflow/models.json`.
 - Schema: `{"roles": {"build": {"model": "haiku", "effort": "low"}}, "agents": {"planner": {"model": "opus"}}}`. Both `model` and `effort` are optional.
+- Profiles (opt in): `"profiles": {"low": {"roles": {"build": {"model": "haiku", "effort": "low"}}}}` plus `"profile": "low"` lays that preset over the file's own `roles`/`agents`. `CRAFTFLOW_PROFILE=<name>` beats the project file's `profile`, which beats the user file's. With no profile selected nothing changes. A name that no file defines is ignored with a warning. Switch for one session with `CRAFTFLOW_PROFILE=high claude`. You choose the profile; it is not graded per task.
 - Roles: `plan`, `build`, `review`, `verify`, `debug`, `research`, `docs`, `qa`. Each agent belongs to exactly one role (table `ROLE_OF_AGENT` in the script).
 - Models are aliases only (`sonnet`, `opus`, `haiku`, `fable`); full model ids are rejected. Effort is `low`, `medium`, `high`, `xhigh` or `max`.
 - Precedence, per field (first hit wins): a `model`/`effort` already on the dispatch (for example the router's plan bake-off candidates) > project agents > project roles > user agents > user roles > agent frontmatter > `CLAUDE_CODE_SUBAGENT_MODEL`. `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` and `CLAUDE_CODE_EFFORT_LEVEL` beat everything. The hook only fills fields the dispatch leaves out.

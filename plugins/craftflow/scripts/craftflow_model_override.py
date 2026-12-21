@@ -7,8 +7,10 @@ config that survives plugin updates:
   user:    ~/.claude/craftflow/models.json   (env CRAFTFLOW_MODELS_USER_CONFIG overrides the path)
   project: <project root>/.craftflow/models.json
 
-Schema: {"roles": {ROLE: SETTING}, "agents": {AGENT: SETTING}}, SETTING = {"model": ..., "effort": ...}
-(both optional). Precedence per field: explicit per-call value in tool_input > project.agents >
+Schema: {"roles": {ROLE: SETTING}, "agents": {AGENT: SETTING}, "profiles": {NAME: {"roles": ..., "agents": ...}},
+"profile": NAME}, SETTING = {"model": ..., "effort": ...} (both optional). Profiles are opt-in presets (for example a
+cheap "low" and a strong "high"): the active profile is CRAFTFLOW_PROFILE, else the project file's `profile`, else the
+user file's; its roles/agents replace the same-named entries of the file that defines it, before the precedence below. Precedence per field: explicit per-call value in tool_input > project.agents >
 project.roles > user.agents > user.roles > agent frontmatter. The hook only fills `model`/`effort`
 that are absent from tool_input, so a router bake-off dispatch with an explicit model is never rewritten.
 Only fully qualified `craftflow:<agent>` dispatches are touched; bare names may be a user's own agent.
@@ -39,7 +41,9 @@ EFFORTS = ("low", "medium", "high", "xhigh", "max")
 MODES = ("apply", "audit", "off")
 DEFAULT_MODE = "apply"
 SETTING_KEYS = ("model", "effort")
-TOP_KEYS = ("roles", "agents")
+TOP_KEYS = ("roles", "agents", "profiles", "profile")
+PROFILE_ENV = "CRAFTFLOW_PROFILE"
+PROFILE_NAME_MAX = 32
 CONFIG_MAX_BYTES = 65536
 
 # Fail-open surface of main(): anything these can name means exit 0 with no stdout (never block a dispatch).
@@ -112,15 +116,52 @@ def _validate_setting(label, raw, warnings):
     return {k: raw[k] for k in SETTING_KEYS if k in raw} if ok else None
 
 
+def _valid_profile_name(name):
+    return (isinstance(name, str) and 0 < len(name) <= PROFILE_NAME_MAX
+            and all(c.isalnum() or c in "-_" for c in name))
+
+
+def _parse_profiles(value, source, cfg, warnings):
+    """Fill cfg['profiles'] with {name: {'roles': ..., 'agents': ...}}; bad entries are ignored with a warning."""
+    if not isinstance(value, dict):
+        warnings.append(f"{source}: 'profiles' must be an object, ignored")
+        return
+    for name, body in value.items():
+        if not _valid_profile_name(name) or not isinstance(body, dict):
+            warnings.append(f"{source}: profiles.{name}: expected a short name with an object body, ignored")
+            continue
+        sub, sub_warn = parse_config({k: v for k, v in body.items() if k in ("roles", "agents")}, f"{source} profiles.{name}")
+        extra = [k for k in body if k not in ("roles", "agents")]
+        warnings += sub_warn + [f"{source}: profiles.{name}: unknown key {k!r} (allowed: roles, agents), ignored" for k in extra]
+        cfg["profiles"][name] = {"roles": sub["roles"], "agents": sub["agents"]}
+
+
+def apply_profile(cfg, name):
+    """The config with profile `name` laid over its own roles/agents (unchanged when the profile is not defined)."""
+    prof = cfg["profiles"].get(name) if name else None
+    if not prof:
+        return cfg
+    return {**cfg, "roles": {**cfg["roles"], **prof["roles"]}, "agents": {**cfg["agents"], **prof["agents"]}}
+
+
 def parse_config(data, source):
     """Validate a parsed models.json. Returns ({'roles': {...}, 'agents': {...}}, warnings)."""
-    cfg = {"roles": {}, "agents": {}}
+    cfg = {"roles": {}, "agents": {}, "profiles": {}, "profile": None}
     warnings = []
     if not isinstance(data, dict):
         return cfg, [f"{source}: top level must be an object, ignored"]
     for top, value in data.items():
         if top not in TOP_KEYS:
-            warnings.append(f"{source}: unknown key {top!r} (allowed: roles, agents), ignored")
+            warnings.append(f"{source}: unknown key {top!r} (allowed: {', '.join(TOP_KEYS)}), ignored")
+            continue
+        if top == "profile":
+            if _valid_profile_name(value):
+                cfg["profile"] = value
+            else:
+                warnings.append(f"{source}: profile must be a short name (letters, digits, - or _), ignored")
+            continue
+        if top == "profiles":
+            _parse_profiles(value, source, cfg, warnings)
             continue
         if not isinstance(value, dict):
             warnings.append(f"{source}: {top!r} must be an object, ignored")
@@ -139,7 +180,7 @@ def parse_config(data, source):
 
 def load_config(path, source, warn_missing=False):
     """Read and validate one config file. Missing/None path -> empty config; warns only if warn_missing."""
-    empty = {"roles": {}, "agents": {}}
+    empty = {"roles": {}, "agents": {}, "profiles": {}, "profile": None}
     if path is None:
         return empty, []
     try:
@@ -217,7 +258,13 @@ def compute(data, environ):
                                warn_missing=isinstance(forced, str) and bool(forced.strip()))
     root = project_root(data.get("cwd"), environ)
     project_cfg, w2 = load_config(root.joinpath(*PROJECT_CONFIG_SEGMENTS), "project models.json")
-    desired = resolve(agent, user_cfg, project_cfg)
+    env_name = environ.get(PROFILE_ENV)
+    name = env_name if _valid_profile_name(env_name) else (project_cfg["profile"] or user_cfg["profile"])
+    if isinstance(env_name, str) and env_name.strip() and not _valid_profile_name(env_name):
+        w2 = w2 + [f"{PROFILE_ENV}={env_name!r} is not a short name, ignored"]
+    if name and not any(name in c["profiles"] for c in (user_cfg, project_cfg)):
+        w2 = w2 + [f"profile {name!r} is not defined in any models.json, ignored"]
+    desired = resolve(agent, apply_profile(user_cfg, name), apply_profile(project_cfg, name))
     changes = {k: v for k, v in desired.items() if k not in tool_input}  # explicit per-call value wins
     return agent, desired, changes, w1 + w2
 
