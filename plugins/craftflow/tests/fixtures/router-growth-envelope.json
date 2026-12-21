@@ -602,6 +602,13 @@
       "to": 4420,
       "at_sha": "0647da1680b86fc0e4f80c944cf02e53448663e9",
       "from": 4310
+    },
+    {
+      "phase": "H95",
+      "key": "description_chars",
+      "to": 4487,
+      "at_sha": "90b7e68759358a6e51b919a44e982bf7f07c49b3",
+      "from": 4420
     }
   ]
 }

@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Architecture map</title>
+<style>
+/* tokens from skills/diagram-design/references/style-guide.md, resolved here at render time */
+:root{--paper:#0b1120;--ink:#e2e8f0;--muted:#64748b;--accent:#38bdf8;--accent-tint:rgba(56,189,248,.14);--link:#f59e0b;
+--line:#1e293b;--panel:#0f172a;--sans:system-ui,"Segoe UI",Inter,sans-serif;--mono:ui-monospace,"JetBrains Mono",monospace}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font:14px/1.45 var(--sans)}
+body{display:grid;grid-template-rows:auto auto 1fr;grid-template-columns:1fr 340px;grid-template-areas:"top top" "sum side" "main side"}
+header{grid-area:top;display:flex;gap:16px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+h1{font-size:16px;margin:0;font-weight:650}
+.chips{color:var(--muted);font-size:12px}
+.search{position:relative;margin-left:auto}
+.search input{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:6px 10px;width:260px;font:inherit}
+.results{position:absolute;top:34px;right:0;width:360px;background:var(--panel);border:1px solid var(--line);border-radius:6px;z-index:5;max-height:300px;overflow:auto}
+.results div{padding:6px 10px;cursor:pointer;font-size:13px}.results div:hover{background:var(--accent-tint)}
+.tabs{display:flex;gap:4px}
+.tabs button,.btn{background:none;border:1px solid var(--line);color:var(--muted);padding:5px 10px;border-radius:6px;cursor:pointer;font:inherit}
+.tabs button.on{color:var(--ink);border-color:var(--accent)}
+#sum{grid-area:sum;padding:10px 16px;border-bottom:1px solid var(--line);font-size:13px}
+#sum ul{margin:4px 0 0;padding-left:18px}#sum li{margin:2px 0}
+#main{grid-area:main;overflow:auto;position:relative;min-height:0}
+#crumbs{padding:8px 16px;color:var(--muted);font-size:13px;position:sticky;left:0}
+#crumbs a{color:var(--accent);cursor:pointer}
+#side{grid-area:side;border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:14px 16px;font-size:13px}
+#side h2{font-size:15px;margin:0 0 4px}#side h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:14px 0 4px;font-weight:600}
+#side .row,#side h2{overflow-wrap:anywhere}#side .row{padding:3px 0;cursor:pointer}#side .row:hover{color:var(--accent)}
+.mono,code{font-family:var(--mono);font-size:12px}
+.tag{display:inline-block;border:1px solid var(--link);color:var(--link);border-radius:4px;padding:0 6px;font-size:11px;margin-right:4px}
+.muted{color:var(--muted)}
+svg text{font-family:var(--sans)}
+.node{cursor:pointer}.node rect{fill:var(--paper);stroke:var(--muted);stroke-width:1.2}
+.node.entry rect{stroke:var(--ink);stroke-width:2}.node.cyc rect{stroke:var(--link)}
+.node.ghost rect{stroke-dasharray:4 3;fill:none}.node.sel rect{stroke:var(--accent);fill:var(--accent-tint);stroke-width:2}
+.node .t{fill:var(--ink);font-size:13px;font-weight:600}.node .s{fill:var(--muted);font-size:11px}
+.node.ghost .t{font-weight:400;fill:var(--muted)}
+.edge{fill:none;stroke:var(--muted);opacity:.7}.edge.extra{stroke:var(--link);stroke-dasharray:6 4}
+.dim{opacity:.12!important}.edge.faint{opacity:.28}.edge.out{stroke:var(--accent);opacity:1}.edge.in{stroke:var(--ink);opacity:1}
+.legend{display:flex;gap:16px;padding:8px 16px;color:var(--muted);font-size:12px;flex-wrap:wrap}
+.legend i{display:inline-block;width:22px;border-top:2px solid var(--muted);vertical-align:middle;margin-right:5px}
+@media(max-width:900px){body{grid-template-columns:1fr;grid-template-areas:"top" "sum" "main" "side"}#side{border-left:0;border-top:1px solid var(--line);max-height:40vh}}
+</style>
+</head>
+<body>
+<header>
+<h1 id="title"></h1><span class="chips" id="chips"></span>
+<div class="tabs"><button data-t="map" class="on">Map</button><button data-t="problems">Problems</button><button data-t="order">Reading order</button></div>
+<div class="search"><input id="q" placeholder="Find an area, module or file" autocomplete="off"><div class="results" id="res" hidden></div></div>
+</header>
+<div id="sum"></div>
+<div id="main"><div id="crumbs"></div><div id="view"></div></div>
+<aside id="side"></aside>
+<script id="data" type="application/json">/*__DATA__*/</script>
+<script>
+"use strict";
+const DATA=JSON.parse(document.getElementById("data").textContent),D=DATA.graph,A=DATA.annotations;
+const NS="http://www.w3.org/2000/svg",W=200,H=54,GAP=110,VGAP=20,CAP=14;
+const $=id=>document.getElementById(id);
+function el(tag,attrs,kids){const e=document.createElement(tag);for(const k in attrs||{})e.setAttribute(k,attrs[k]);(kids||[]).forEach(c=>e.append(c));return e}
+function sv(tag,attrs,kids){const e=document.createElementNS(NS,tag);for(const k in attrs||{})e.setAttribute(k,attrs[k]);(kids||[]).forEach(c=>e.append(c));return e}
+const lastCount={};D.areas.forEach(a=>{const l=a.id.split("/").pop();lastCount[l]=(lastCount[l]||0)+1});
+function areaLabel(id){const l=id.split("/").pop();return lastCount[l]>1?id:l}
+function modLabel(id){const m=modBy[id],a=m&&m.area;return m&&id.length>a.length&&id.startsWith(a+"/")?id.slice(a.length+1):(id===a?"(top of "+areaLabel(a)+")":id.split("/").slice(-2).join("/"))}
+function cut(s,n){return s.length>n?s.slice(0,Math.ceil((n-1)*0.55))+"…"+s.slice(s.length-Math.floor((n-1)*0.45)):s}
+const areaBy={},modBy={},fileBy={};D.areas.forEach(a=>areaBy[a.id]=a);D.modules.forEach(m=>modBy[m.id]=m);D.files.forEach(f=>fileBy[f.id]=f);
+const cycA=new Set([].concat(...D.cycles.areas)),cycM=new Set([].concat(...D.cycles.modules));
+const kindOf=id=>areaBy[id]?"area":modBy[id]?"module":fileBy[id]?"file":null;
+const areaOfId=id=>areaBy[id]?id:modBy[id]?modBy[id].area:fileBy[id]?fileBy[id].area:null;
+const modOfId=id=>modBy[id]?id:fileBy[id]?fileBy[id].module:null;
+let S={tab:"map",level:0,area:null,module:null,sel:null,all:false};
+
+// ---- helpers over edges
+const fileEdges=D.edges.file;
+function edgesAt(level,keyOf){ // aggregate file edges by keyOf(fileId)
+  const agg={};for(const e of fileEdges){const a=keyOf(e.from),b=keyOf(e.to);if(!a||!b||a===b)continue;const k=a+"\u0001"+b;
+    const x=agg[k]||(agg[k]={from:a,to:b,count:0,evidence:[]});x.count++;e.evidence.forEach(v=>{if(x.evidence.length<3)x.evidence.push(v)})}
+  return Object.values(agg)}
+function extras(map){return (A.extra_edges||[]).map(e=>({from:map(e.from),to:map(e.to),count:1,evidence:[e.evidence],extra:true,kind:e.kind,why:e.why})).filter(e=>e.from&&e.to&&e.from!==e.to)}
+
+function capGhosts(nodes,edges,prefix,label){ // keep the 8 strongest outside neighbours, fold the rest into one box
+  const w={};edges.forEach(e=>{[e.from,e.to].forEach(x=>{if(x.startsWith(prefix))w[x]=(w[x]||0)+e.count})});
+  const order=Object.keys(w).sort((a,b)=>w[b]-w[a]||a.localeCompare(b));if(order.length<=8)return{nodes,edges};
+  const keep=new Set(order.slice(0,8)),n2=nodes.filter(n=>!n.id.startsWith(prefix)||keep.has(n.id));
+  n2.push({id:"gfold",label:"+"+(order.length-8)+" more "+label,sub:"weaker links, not drawn",ghost:true,full:order.slice(8).map(x=>x.slice(prefix.length)).join(", ")});
+  return{nodes:n2,edges:edges.filter(e=>[e.from,e.to].every(x=>!x.startsWith(prefix)||keep.has(x)))}}
+// ---- the three views
+function viewModel(){
+  if(S.level===0){const conn=D.areas.filter(a=>a.fan_in+a.fan_out>0).sort((a,b)=>(b.fan_in+b.fan_out)-(a.fan_in+a.fan_out)||b.loc-a.loc);
+    const keep=S.all?D.areas:conn.slice(0,16),set=new Set(keep.map(a=>a.id)),folded=D.areas.filter(a=>!set.has(a.id));
+    const nodes=keep.map(a=>({id:a.id,label:a.id,sub:a.files+" files · "+a.loc+" loc",entry:a.entry_points.length>0,cyc:cycA.has(a.id),ghost:false}));
+    if(folded.length)nodes.push({id:"fold",label:folded.length+" more areas",sub:"small or unlinked",ghost:true,full:folded.map(a=>a.id).join(", ")});
+    return{nodes,edges:D.edges.area.concat(extras(areaOfId)).filter(e=>set.has(e.from)&&set.has(e.to)),title:"System: "+D.areas.length+" areas",more:folded.length}}
+  if(S.level===1){
+    const mods=D.modules.filter(m=>m.area===S.area).sort((a,b)=>(b.fan_in+b.fan_out)-(a.fan_in+a.fan_out)||b.loc-a.loc);
+    const shown=S.all?mods:mods.slice(0,CAP),set=new Set(shown.map(m=>m.id));
+    const keyOf=f=>{const fl=fileBy[f];return set.has(fl.module)?fl.module:(fl.area!==S.area?"area:"+fl.area:null)};
+    const edges=edgesAt(1,keyOf).concat(extras(id=>{const m=modOfId(id);return set.has(m)?m:(areaOfId(id)!==S.area?"area:"+areaOfId(id):null)}));
+    const ghosts=new Set();edges.forEach(e=>{[e.from,e.to].forEach(x=>{if(x.startsWith("area:"))ghosts.add(x)})});
+    const nodes=shown.map(m=>({id:m.id,label:modLabel(m.id),sub:m.files+" files · "+m.loc+" loc",entry:false,cyc:cycM.has(m.id),ghost:false,full:m.id}))
+      .concat([...ghosts].map(g=>({id:g,label:areaLabel(g.slice(5)),sub:"other area",ghost:true,full:g.slice(5)})));
+    const cg=capGhosts(nodes,edges.filter(e=>(set.has(e.from)||e.from.startsWith("area:"))&&(set.has(e.to)||e.to.startsWith("area:"))),"area:","areas");
+    return{nodes:cg.nodes,edges:cg.edges,title:"Area "+S.area+": "+mods.length+" modules",more:Math.max(0,mods.length-shown.length)}}
+  const files=D.files.filter(f=>f.module===S.module).sort((a,b)=>(b.fan_in+b.fan_out)-(a.fan_in+a.fan_out)||b.loc-a.loc);
+  const shown=S.all?files:files.slice(0,CAP*2),set=new Set(shown.map(f=>f.id));
+  const keyOf=f=>set.has(f)?f:(fileBy[f].module!==S.module?"mod:"+fileBy[f].module:null);
+  const edges=edgesAt(2,keyOf).filter(e=>e.from!==e.to);const ghosts=new Set();edges.forEach(e=>{[e.from,e.to].forEach(x=>{if(x.startsWith("mod:"))ghosts.add(x)})});
+  const nodes=shown.map(f=>({id:f.id,label:f.id.split("/").pop(),sub:f.loc+" loc · in "+f.fan_in+" · out "+f.fan_out,entry:f.entry,cyc:false,ghost:false,full:f.id}))
+    .concat([...ghosts].map(g=>({id:g,label:g.slice(4).split("/").slice(-2).join("/"),sub:"other module in "+areaLabel(modBy[g.slice(4)].area),ghost:true,full:g.slice(4)})));
+  const cg=capGhosts(nodes,edges,"mod:","modules");
+  return{nodes:cg.nodes,edges:cg.edges,title:"Module "+S.module+": "+files.length+" files",more:Math.max(0,files.length-shown.length)}}
+
+function layout(nodes,edges){
+  const idx={};nodes.forEach((n,i)=>idx[n.id]=i);const L=nodes.map(()=>0);
+  for(let pass=0;pass<nodes.length;pass++){let ch=false;edges.forEach(e=>{const a=idx[e.from],b=idx[e.to];if(a==null||b==null||e.extra)return;if(L[b]<L[a]+1&&L[a]<nodes.length){L[b]=L[a]+1;ch=true}});if(!ch)break}
+  const cols=[];nodes.forEach((n,i)=>{(cols[L[i]]=cols[L[i]]||[]).push(n);n.layer=L[i]});
+  const pos={};
+  cols.forEach((col,c)=>{if(!col)return;if(c>0)col.sort((a,b)=>{const bary=n=>{const ys=edges.filter(e=>e.to===n.id&&pos[e.from]).map(e=>pos[e.from].y);return ys.length?ys.reduce((s,v)=>s+v,0)/ys.length:1e9};return bary(a)-bary(b)||a.id.localeCompare(b.id)});
+    col.forEach((n,i)=>{pos[n.id]={x:30+c*(W+GAP),y:20+i*(H+VGAP)}})});
+  return{pos,width:30*2+cols.length*(W+GAP),height:20*2+Math.max(1,...Array.from(cols,c=>c?c.length:0))*(H+VGAP)+40}}
+
+function route(a,b,k,total){
+  const x1=a.x+W,y1=a.y+H/2,x2=b.x,y2=b.y+H/2;
+  if(x2>x1+10){const xm=x1+(x2-x1)*(0.25+0.5*((k%5)/5));const r=6,dy=Math.sign(y2-y1)||1;
+    if(Math.abs(y2-y1)<2*r)return`M${x1},${y1}H${x2}`;
+    return`M${x1},${y1}H${xm-r}Q${xm},${y1} ${xm},${y1+dy*r}V${y2-dy*r}Q${xm},${y2} ${xm+r},${y2}H${x2}`}
+  const yb=Math.max(a.y,b.y)+H+10+(k%4)*5;return`M${x1},${y1}H${x1+14}V${yb}H${x2-14}V${y2}H${x2}`}
+
+function drawMap(){
+  const vm=viewModel(),lay=layout(vm.nodes,vm.edges),box=$("view");box.textContent="";
+  const svg=sv("svg",{width:lay.width,height:lay.height,role:"img","aria-label":vm.title});
+  svg.append(sv("defs",{},[0,1,2].map(i=>sv("marker",{id:"ar"+i,viewBox:"0 0 8 8",refX:7,refY:4,markerWidth:9,markerHeight:9,markerUnits:"userSpaceOnUse",orient:"auto"},[sv("path",{d:"M0,0L8,4L0,8z",fill:["#64748b","#38bdf8","#e2e8f0"][i]})]))));
+  const sel=S.sel,es=[];
+  vm.edges.forEach((e,k)=>{const a=lay.pos[e.from],b=lay.pos[e.to];if(!a||!b)return;
+    const out=sel&&e.from===sel,inn=sel&&e.to===sel,cls="edge"+(e.extra?" extra":"")+(out?" out":inn?" in":sel?" dim":S.level===2?" faint":"");
+    const p=sv("path",{d:route(a,b,k),class:cls,"stroke-width":(1+Math.min(3.5,Math.log2(e.count+1))).toFixed(1),"marker-end":"url(#ar"+(out?1:inn?2:0)+")"});
+    const t=sv("title");t.textContent=e.from+" → "+e.to+(e.extra?" ("+e.kind+": "+e.why+")":" · "+e.count+" import"+(e.count>1?"s":""))+"\n"+e.evidence.join("\n");p.append(t);es.push(p)});
+  es.forEach(p=>svg.append(p));
+  const rel=new Set();vm.edges.forEach(e=>{if(e.from===sel)rel.add(e.to);if(e.to===sel)rel.add(e.from)});
+  vm.nodes.forEach(n=>{const p=lay.pos[n.id];const g=sv("g",{class:"node"+(n.entry?" entry":"")+(n.cyc?" cyc":"")+(n.ghost?" ghost":"")+(sel===n.id?" sel":"")+(sel&&sel!==n.id&&!rel.has(n.id)?" dim":""),transform:`translate(${p.x},${p.y})`,tabindex:0,role:"button"});
+    g.append(sv("rect",{width:W,height:H,rx:8}));const t=sv("text",{class:"t",x:12,y:22}),s=sv("text",{class:"s",x:12,y:40});t.textContent=cut(n.label,26);s.textContent=n.sub;
+    const tt=sv("title");tt.textContent=n.full||n.id;g.append(t,s,tt);
+    g.addEventListener("click",()=>{S.sel=S.sel===n.id?null:n.id;draw()});g.addEventListener("dblclick",()=>drill(n));
+    g.addEventListener("keydown",ev=>{if(ev.key==="Enter")drill(n);if(ev.key===" "){ev.preventDefault();S.sel=n.id;draw()}});svg.append(g)});
+  box.append(svg);
+  if(vm.more){const mb=el("button",{class:"btn"},[document.createTextNode("Show "+vm.more+" more")]);mb.onclick=()=>{S.all=true;draw()};box.append(el("div",{class:"legend"},[mb]))}
+  box.append(el("div",{class:"legend"},[el("span",{},[el("i"),document.createTextNode("imports (arrow points to what is used; thicker = more imports)")]),
+    el("span",{},[el("i",{style:"border-top:2px dashed var(--link)"}),document.createTextNode("found by a subagent, not in the import graph")]),
+    document.createTextNode("Click selects, double-click opens. Accent line = depends on, light line = used by.")]));
+  const c=$("crumbs");c.textContent="";const link=(t,f)=>{const a=el("a",{},[document.createTextNode(t)]);a.onclick=f;return a};
+  c.append(link(D.root,()=>nav(0)));if(S.level>=1)c.append(" › ",link(S.area,()=>nav(1,S.area)));if(S.level>=2)c.append(" › ",document.createTextNode(S.module));
+  c.append(document.createTextNode("   "+vm.title))}
+function drill(n){if(n.id==="gfold")return;if(n.id==="fold"){S.all=true;draw();return}if(n.ghost){const id=n.id.replace(/^(area|mod):/,"");S.sel=null;if(n.id.startsWith("area:"))nav(1,id);else nav(2,null,id);return}
+  if(S.level===0)nav(1,n.id);else if(S.level===1)nav(2,S.area,n.id)}
+function nav(level,area,module){S.level=level;S.area=area||null;S.module=module||null;if(module&&!area)S.area=modBy[module].area;S.sel=null;S.all=false;S.tab="map";draw()}
+function focus(id){const k=kindOf(id);if(!k)return;S.tab="map";S.all=true;
+  if(k==="area"){S.level=0;S.area=null;S.module=null}else if(k==="module"){S.level=1;S.area=modBy[id].area;S.module=null}else{S.level=2;S.module=fileBy[id].module;S.area=fileBy[id].area}
+  S.sel=id;draw()}
+
+// ---- side panel
+function list(title,items,fn){if(!items.length)return"";const d=el("div");d.append(el("h3",{},[document.createTextNode(title)]));items.forEach(i=>{const r=el("div",{class:"row"},[document.createTextNode(i.text)]);if(i.sub){const s=el("div",{class:"muted mono"},[document.createTextNode(i.sub)]);r.append(s)}r.onclick=()=>fn(i.id);d.append(r)});return d}
+function panel(){const p=$("side");p.textContent="";const id=S.sel||(S.level===1?S.area:S.level===2?S.module:null);
+  if(S.tab==="problems")return problems(p);if(S.tab==="order")return order(p);
+  if(!id){p.append(el("h2",{},[document.createTextNode("How to read this")]),el("p",{},[document.createTextNode("Start with the areas on the left: nothing depends on them, they are the entry layer. Arrows lead to what they rely on, so foundations sit on the right. Select a box to see what it uses and what uses it; double-click to open it. Nothing here is guessed: every solid arrow is an import you can find at the file and line shown in its tooltip.")]));return}
+  if(id==="fold"){const set=new Set(viewModel().nodes.map(n=>n.id));p.append(el("h2",{},[document.createTextNode("Smaller areas")]),el("p",{class:"muted"},[document.createTextNode("Not drawn to keep the map readable. Double-click the box to show them all.")]),list("",D.areas.filter(a=>!set.has(a.id)).map(a=>({id:a.id,text:a.id,sub:a.files+" files · "+a.loc+" loc"})),focus));return}
+  const k=kindOf(id),o=k==="area"?areaBy[id]:k==="module"?modBy[id]:fileBy[id],ann=(k==="area"?A.areas:k==="module"?A.modules:{})||{};
+  p.append(el("h2",{class:"mono"},[document.createTextNode(id)]),el("div",{class:"muted"},[document.createTextNode(k+" · "+(o.files!=null?o.files+" files · ":"")+o.loc+" loc")]));
+  const tags=el("div",{style:"margin-top:6px"});if(k==="area"&&cycA.has(id)||k==="module"&&cycM.has(id))tags.append(el("span",{class:"tag"},[document.createTextNode("in a cycle")]));
+  if(D.hotspots.some(h=>h.id===id))tags.append(el("span",{class:"tag"},[document.createTextNode("hotspot")]));if(o.entry)tags.append(el("span",{class:"tag"},[document.createTextNode("entry")]));p.append(tags);
+  const purpose=(ann[id]||{}).purpose;p.append(el("h3",{},[document.createTextNode("What it is for")]),el("p",{},[document.createTextNode(purpose||"No description yet. Run /craftflow:map without --no-agents to get one per area.")]));
+  if(ann[id]&&ann[id].notes)p.append(el("p",{class:"muted"},[document.createTextNode(ann[id].notes)]));
+  const eks=(k==="area"?o.entry_points:[]).concat(k==="area"&&(ann[id]||{}).entry_points||[]);
+  const uniq=[...new Set(eks)];if(uniq.length)p.append(list("Entry points",uniq.map(e=>({id:e,text:e})),focus));
+  const E=k==="area"?D.edges.area.concat(extras(areaOfId)):k==="module"?D.edges.module:null;
+  let dep=[],used=[];
+  if(E){dep=E.filter(e=>e.from===id).map(e=>({id:e.to,text:e.to,sub:(e.extra?"["+e.kind+"] ":"")+e.count+" · "+e.evidence[0]}));used=E.filter(e=>e.to===id).map(e=>({id:e.from,text:e.from,sub:e.count+" · "+e.evidence[0]}))}
+  else{dep=fileEdges.filter(e=>e.from===id).map(e=>({id:e.to,text:e.to,sub:e.evidence[0]}));used=fileEdges.filter(e=>e.to===id).map(e=>({id:e.from,text:e.from,sub:e.evidence[0]}))}
+  p.append(list("Depends on ("+dep.length+")",dep.slice(0,40),focus),list("Used by ("+used.length+")",used.slice(0,40),focus));
+  if(k==="area"){p.append(list("Modules",o.modules.map(m=>({id:m,text:m})),focus));if(o.external.length)p.append(el("h3",{},[document.createTextNode("External packages")]),el("div",{class:"mono"},[document.createTextNode(o.external.join(", "))]))}
+  if(k==="module"){const fs=D.files.filter(f=>f.module===id).sort((a,b)=>b.fan_in-a.fan_in).slice(0,25);p.append(list("Files",fs.map(f=>({id:f.id,text:f.id.split("/").pop(),sub:"in "+f.fan_in+" · out "+f.fan_out})),focus))}
+  if(k!=="file"){const b=el("button",{class:"btn",style:"margin-top:12px"},[document.createTextNode("Open "+k)]);b.onclick=()=>drill({id,ghost:false});p.append(b)}}
+function problems(p){p.append(el("h2",{},[document.createTextNode("Problems worth a look")]));
+  const none=D.cycles.areas.length+D.cycles.modules.length+D.hotspots.length===0;
+  p.append(list("Circular dependencies between areas",D.cycles.areas.map(c=>({id:c[0],text:c.join(" ⇄ ")})),focus),list("Circular dependencies between modules",D.cycles.modules.map(c=>({id:c[0],text:c.slice(0,4).join(" ⇄ ")+(c.length>4?" …":"")})),focus),
+    list("Hotspots: files many others import",D.hotspots.map(h=>({id:h.id,text:h.id,sub:"used by "+h.fan_in+" files · "+h.loc+" loc"})),focus),list("Files nothing imports and that import nothing",D.orphans.map(o=>({id:o,text:o})),focus));
+  if(none)p.append(el("p",{class:"muted"},[document.createTextNode("No cycles and no heavily shared files found.")]));
+  p.append(el("h3",{},[document.createTextNode("What this map cannot see")]),...D.limits.map(l=>el("p",{class:"muted"},[document.createTextNode(l)])))}
+function order(p){p.append(el("h2",{},[document.createTextNode("Suggested reading order")]),el("p",{class:"muted"},[document.createTextNode(A.reading_order&&A.reading_order.length?"Chosen by the exploring agents.":"No agent order: foundations first, by how many areas use them.")]));
+  const ro=A.reading_order&&A.reading_order.length?A.reading_order:D.areas.slice().sort((a,b)=>b.fan_in-a.fan_in||b.loc-a.loc).map(a=>a.id);
+  p.append(list("",ro.map((a,i)=>({id:a,text:(i+1)+". "+a,sub:((A.areas[a]||{}).purpose||"").slice(0,90)})),focus))}
+
+// ---- header, summary, search
+function boot(){$("title").textContent=D.root+" architecture";const st=D.stats;
+  $("chips").textContent=st.files+" files · "+st.loc+" loc · "+st.areas+" areas · "+Object.keys(st.languages).map(k=>k+" "+st.languages[k]).join(", ")+" · scanned "+D.generated+(st.truncated?" · TRUNCATED":"");
+  const lines=A.summary&&A.summary.length?A.summary:autoSummary();const ul=el("ul");lines.forEach(l=>ul.append(el("li",{},[document.createTextNode(l)])));
+  $("sum").append(el("strong",{},[document.createTextNode(A.summary&&A.summary.length?"In short":"In short (counted, not described)")]),ul);
+  document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));draw()});
+  const q=$("q"),res=$("res");q.oninput=()=>{const v=q.value.trim().toLowerCase();res.textContent="";if(!v){res.hidden=true;return}
+    const hits=[].concat(D.areas.map(a=>a.id),D.modules.map(m=>m.id),D.files.map(f=>f.id)).filter(x=>x.toLowerCase().includes(v)).slice(0,12);
+    hits.forEach(h=>{const r=el("div",{},[document.createTextNode(h+"  ("+kindOf(h)+")")]);r.onclick=()=>{res.hidden=true;q.value="";focus(h)};res.append(r)});res.hidden=!hits.length};
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"){if(S.sel)S.sel=null;else if(S.level===2)nav(1,S.area);else if(S.level===1)nav(0);draw()}});draw()}
+function autoSummary(){const top=D.areas.slice().sort((a,b)=>b.fan_in-a.fan_in)[0],ent=D.areas.filter(a=>a.entry_points.length).map(a=>a.id).slice(0,4);
+  return[D.stats.files+" source files in "+D.stats.areas+" areas ("+D.stats.loc+" lines).",
+    top&&top.fan_in?"Most relied on: "+top.id+" ("+top.fan_in+" areas use it).":"No area depends on another.",
+    ent.length?"Entry points live in: "+ent.join(", ")+".":"No obvious entry point found.",
+    D.cycles.areas.length?D.cycles.areas.length+" circular dependency group(s) between areas; see Problems.":"No circular dependencies between areas."]}
+function draw(){document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x.dataset.t===S.tab));
+  if(S.tab==="map")drawMap();else{$("view").textContent="";$("crumbs").textContent="Select a row on the right to jump to it on the map."}panel()}
+boot();
+</script>
+</body>
+</html>

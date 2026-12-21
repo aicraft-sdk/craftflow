@@ -28,7 +28,7 @@
     "kernel_bytes": 21232,
     "protocol_bytes": 17640,
     "reference_max_bytes": 19097,
-    "description_chars": 4420,
+    "description_chars": 4487,
     "readset": {
       "BUILD": 97572,
       "PLAN": 93226,
@@ -788,6 +788,14 @@
       "envelope": "ADR-0074",
       "at_sha": "0647da1680b86fc0e4f80c944cf02e53448663e9",
       "from": 4310
+    },
+    {
+      "phase": "H95",
+      "key": "description_chars",
+      "to": 4487,
+      "envelope": "ADR-0074",
+      "at_sha": "90b7e68759358a6e51b919a44e982bf7f07c49b3",
+      "from": 4420
     }
   ],
   "targets": {

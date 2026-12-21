@@ -202,5 +202,5 @@ flowchart LR
 ## Inventory
 
 - 19 agents (`agents/*.md`)
-- 40 skills (`skills/*/SKILL.md`)
+- 41 skills (`skills/*/SKILL.md`)
 - 35 hook scripts wired in `hooks/hooks.json`

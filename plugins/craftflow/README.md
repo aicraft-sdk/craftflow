@@ -15,7 +15,7 @@ Every build, debug, review, and plan task routes through a single entry point th
 - **Routes all dev tasks** — one router (`craftflow-router`) classifies intent and dispatches to the right agent chain automatically; its first output is a route line (plus the lane for BUILD and DEBUG), checked by `craftflow_route_announce.py` at Stop
 - **Small router core** — the router `SKILL.md` (about 21 KB) holds routing and the DIRECT lane; every other route reads `references/workflow-kernel.md` first. Agents get specs by reference: the user's request verbatim, and spec, plan or design files cited by path, never paraphrased
 - **Agent chain** — 19 specialized agents: planner, component-builder, bug-investigator, code-reviewer, silent-failure-hunter, integration-verifier, and more
-- **40 skills** — planning patterns, TDD, code generation, debugging, diff-driven docs, workflow status, workflow retrospectives, and others; the large ones keep a small core and load detail from `references/` on demand
+- **41 skills** — planning patterns, TDD, code generation, debugging, diff-driven docs, workflow status, workflow retrospectives, and others; the large ones keep a small core and load detail from `references/` on demand
 - **Hook system** — 40 hook bindings across 12 lifecycle events (Python) for memory protection, write guards, URL caching, the route-line check, per-role models and session continuity; every guard keeps its load-time imports to `json`, `os` and `sys` (ADR-0075 amendment)
 - **Shared state** — `.craftflow/state/` is readable by both Claude Code and Cursor
 - **Repository-aware checks** — agents run the repository's own test, build, lint and typecheck commands, detected by `craftflow_repo_commands.py` from `package.json`, a Makefile, Python, Cargo or Go config; a kind the repository does not define is reported as `SKIPPED`, never replaced by a guessed tool. `craftflow_staged_files_check.py` refuses newly added junk (dependency trees, tool caches, build output) and flags unplanned files before a commit
@@ -212,6 +212,23 @@ It is read-only and router-exempt: it creates no tasks and writes nothing.
 - Terminal: `alias cfretro='python3 /path/to/craftflow_retro.py'`, then `cfretro --latest` (add `--recurrence` for the cross-workflow view)
 - Cross-workflow view: the skill passes `--recurrence`, which shows how many recorded workflows hit each signal and which skill-ledger candidates this workflow fed. Retro never writes the ledger; the router's Skill-Distill Gate acts on it.
 - To act on a proposal, ask for it as a normal request; it goes through the router.
+
+---
+
+## Map the architecture — /map
+
+`craftflow:map` writes one self-contained page, `.craftflow/architecture/index.html` (gitignored), so a person can review
+how the code fits together without being overwhelmed.
+
+- `scripts/craftflow_map.py scan` builds the graph from real imports (Python, JS, TS, workspace packages) in about a
+  second and no model call; every arrow keeps up to three `path:line` pieces of evidence.
+- Up to six read-only Sonnet subagents (`--deep`: Opus) describe each area and find links imports cannot show (HTTP,
+  events, subprocesses, config). `render` drops any claim without an existing `path:line`. `--no-agents` skips them.
+- The page shows about 12 boxes at a time: areas, then modules, then files. Select a box to see what it uses and what
+  uses it; search, a problems tab (cycles, hotspots, unlinked files) and a reading order are built in. It has no
+  external script or font and opens offline.
+- Limits: static imports only; TypeScript path aliases are not resolved; one flat directory stays one module.
+- Options: a path to map one part, `--exclude a,b` to skip copied trees, `--with-tests`.
 
 ---
 
