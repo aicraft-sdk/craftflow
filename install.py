@@ -67,7 +67,7 @@ STATE_ALLOW = (
 )
 # What install-cursor.sh put in ~/.cursor. Only these names are ever moved.
 CURSOR_RULES = ("craftflow-router.mdc", "craftflow-state.mdc")
-CURSOR_SKILLS = ("cursor-router", "retro", "status", "failure-digest", "trace")
+CURSOR_SKILLS = ("cursor-router", "retro", "status", "failure-digest", "trace", "map", "corrections", "handoff-package")
 CMD_TIMEOUT = 300
 
 

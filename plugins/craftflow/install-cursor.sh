@@ -90,7 +90,7 @@ echo ""
 echo "Craftflow will activate automatically on every dev request (alwaysApply: true)."
 
 echo ""
-echo "→ Craftflow skills (cursor-router, retro, status, failure-digest, trace)..."
+echo "→ Craftflow skills (cursor-router, retro, status, failure-digest, trace, map, corrections, handoff-package)..."
 
 # Only wire up the skills symlink when running from a real local file — a
 # curl-piped invocation (curl ... | bash) has no accessible plugin checkout to
@@ -155,7 +155,7 @@ if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
   }
 # <<< link_cursor_skill
 
-  for SKILL_NAME in cursor-router retro status failure-digest trace; do
+  for SKILL_NAME in cursor-router retro status failure-digest trace map corrections handoff-package; do
     link_cursor_skill "$SKILL_NAME"
   done
 
@@ -390,6 +390,7 @@ else
   echo "      ln -s /path/to/your/craftflow-plugin/skills/status ~/.cursor/skills/status"
   echo "      ln -s /path/to/your/craftflow-plugin/skills/failure-digest ~/.cursor/skills/failure-digest"
   echo "      ln -s /path/to/your/craftflow-plugin/skills/trace ~/.cursor/skills/trace"
+  echo "      (and map, corrections and handoff-package the same way)"
   echo ""
   echo "  ⚠ Also skipping Cursor write-guard hooks.json install for the same reason — it"
   echo "    needs a real local checkout of this plugin to resolve script paths from. Re-run"

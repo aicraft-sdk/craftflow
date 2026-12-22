@@ -36,9 +36,9 @@ dispatched in the same message (see the execution loop). The dispatched
 subagent starts with a fresh, clean context — it has not read this file or any prior
 phase's transcript — so every dispatch prompt must be fully self-contained (see § 5).
 
-**Why `Task`:** verified live against `cursor-agent -p`: `Task` dispatches isolated children, `generalPurpose` is the only dispatchable ad-hoc `subagent_type`, and custom names under `.cursor/agents/*.md` are not selectable. Do not revert this file to inline role-play. History and evidence: `docs/router-rationale.md`.
+**Why `Task`:** verified live against `cursor-agent -p`: `Task` dispatches isolated children, `generalPurpose` is the only dispatchable ad-hoc `subagent_type`, and custom `.cursor/agents/*.md` names are not selectable. Do not revert to inline role-play. Evidence: `docs/router-rationale.md`.
 
-**Write-guard hooks are per-project and separate from this file.** They need `../../install-cursor.sh` to have written `.cursor/hooks.json` (with `craftflow_cursor_adapter.py` entries) in the project root. If a write was allowed that this router's worktree or confinement rules should have denied, check that file exists, and re-run `install-cursor.sh` from a local checkout with the project as the current directory.
+**Write-guard hooks are per-project and separate from this file.** They need `../../install-cursor.sh` to have written `.cursor/hooks.json` (with `craftflow_cursor_adapter.py` entries) in the project root. If a write was allowed that the worktree or confinement rules should have denied, check that file exists and re-run `install-cursor.sh` there from a local checkout.
 
 ## Agent File Paths
 
@@ -92,30 +92,30 @@ message** (mirrors § 2 Memory Load's "Run this before routing" note): read
 
 ### Router-exempt inspection skills
 
-Four Craftflow skills are inspection tools, not development requests (trace only writes its own on/off marker). Each mirrors the
-router exemption it has in Claude Code.
+Seven Craftflow skills are standalone commands, not development requests, exempt as in Claude Code.
 
 | Skill | Exempt when the message asks to… (examples) | Skill file | NOT exempt (route normally) |
 |---|---|---|---|
-| retro | *run* a Craftflow retrospective on a workflow ("retro", "/retro", "craftflow:retro", "retro this workflow", "run a retrospective on wf-…") | `~/.cursor/skills/retro/SKILL.md` | a request to implement, apply, or fix a retro proposal |
-| status | *show* the status or progress of a Craftflow workflow ("craftflow status", "/status", "workflow status", "wf status", "where am I", "what phase am I in", "what's done", "what's pending", "show progress", "status --all") | `~/.cursor/skills/status/SKILL.md` | a request to continue, resume, or change a workflow; a status question about something that is not a Craftflow workflow (a PR, a deploy, a ticket) |
-| trace | turn the decision trace on, off or show its status ("/craftflow:trace", "trace this", "trace on", "trace off", "trace status") | `~/.cursor/skills/trace/SKILL.md` | the task that comes with it ("trace: add a flag"): turn tracing on, then route the task |
-| failure-digest | *show* recurring failures across Craftflow workflows ("failure digest", "craftflow failure report", "what keeps failing", "recurring failures", "top blockers") | `~/.cursor/skills/failure-digest/SKILL.md` | a request to fix a recurring failure, add a guard, or otherwise act on a finding |
+| retro | *run* a Craftflow retrospective ("retro", "/retro", "retro this workflow", "run a retrospective on wf-…") | `~/.cursor/skills/retro/SKILL.md` | a request to implement, apply, or fix a retro proposal |
+| status | *show* the status or progress of a Craftflow workflow ("craftflow status", "/status", "where am I", "what's pending", "status --all") | `~/.cursor/skills/status/SKILL.md` | a request to continue or change a workflow; a status question about something that is not a Craftflow workflow (a PR) |
+| trace | turn the decision trace on, off or show its status ("/craftflow:trace", "trace this", "trace off") | `~/.cursor/skills/trace/SKILL.md` | its task ("trace: add a flag"): trace on, then route it |
+| failure-digest | *show* recurring failures across Craftflow workflows ("failure digest", "what keeps failing", "recurring failures") | `~/.cursor/skills/failure-digest/SKILL.md` | a request to fix a failure or act on a finding |
+| map | build the architecture page ("craftflow map", "/craftflow:map", "map the architecture"), run with `--no-agents` (no `Task` here) | `~/.cursor/skills/map/SKILL.md` | a request to refactor what the map shows |
+| corrections | list, stage, show, approve or reject rule proposals ("corrections", "approve 3fa9c1d20b") | `~/.cursor/skills/corrections/SKILL.md` | a request to apply a rule to code |
+| handoff-package | write a handoff doc ("handoff package", "hand this off") | `~/.cursor/skills/handoff-package/SKILL.md` | a request to continue the work itself |
 
 Precedence: this block runs only AFTER the pending-answer check above. While
 `pending_skill_approval`, `pending_gate` or `pending_handoff` is non-null, a request for any skill in the table is
-handled by that check like any other reply (the pending question is re-asked); tell the user to
-answer it first, then ask again. For status, the `cfstatus` terminal alias (status skill, Terminal
+handled by that check like any other reply; tell the user to answer it first, then ask again. For status, the `cfstatus` terminal alias (status skill, Terminal
 Usage) works at any time. The exemption never clears or consumes pending state.
 
 When both are null and the message matches a row's "Exempt when" column, do NOT route it. Read
 that row's skill file and follow it exactly, then stop. This path overrides § 2 Memory Load ("Run
 this before routing" does not apply: nothing is routed) and the § 10 ALWAYS-write rules:
 Do not create a workflow artifact, do not write `cursor-wf.json`, do not dispatch any `Task`, no
-memory finalization. Each skill is read-only except trace's marker. Only these four skills are exempt. If the row's skill directory under `~/.cursor/skills/` is missing,
+memory finalization. Each writes only its own output under `.craftflow/` or the temp dir. Only these seven skills are exempt. If the row's skill directory under `~/.cursor/skills/` is missing,
 read the workspace copy `tools/craftflow-plugin/plugins/craftflow/skills/<skill>/SKILL.md` instead,
-under the workspace root from `git rev-parse --show-toplevel` (write it as the quoted expression `"$(git rev-parse --show-toplevel || pwd)"`, never unquoted or pasted; a
-Conductor-provisioned workspace carries it with its scripts); only if that is missing too, tell the user
+under the workspace root (write `"$(git rev-parse --show-toplevel || pwd)"` quoted); only if that is missing too, tell the user
 to re-run `install-cursor.sh` from a local checkout and stop. A message that matches
 a row's "NOT exempt" column, or matches no row clearly, is a normal development request: not exempt, routed below.
 

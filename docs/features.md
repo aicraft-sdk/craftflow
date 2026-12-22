@@ -58,6 +58,7 @@ Every main feature on one page: what it does, which host has it, and where to re
 | Evidence | State machines | Every route is also a JSON state machine with soundness checks | Both | [State machine](#state-machine-and-shadow-logging) |
 | Evidence | Shadow logging (Stage B) | After each agent returns, logs whether the machine agrees with the router | Both | [State machine](#state-machine-and-shadow-logging) |
 | Inspect | `craftflow status`, statusline | Live workflow progress, in a second terminal or the status line | Both; statusline CC | [Inspecting](#inspecting-runs) |
+| Inspect | Standalone commands (`trace`, `map`, `corrections`, ...) | Skills you call by name that never go through the router | Both, see the table | [Standalone commands](#standalone-commands) |
 | Inspect | `retro`, `failure-digest` | Read-only retrospective of one run; ranking of recurring failures | Both | [Inspecting](#inspecting-runs) |
 | Learning | Skill distillation | Recurring workflow patterns become reviewed skill proposals | Both | [Plugin reference](../plugins/craftflow/README.md#what-it-does) |
 | Learning | Role profiles | A role profile (for example DevOps) stays loaded across sessions | CC; Cu via generated rules | `skills/profile` |
@@ -300,6 +301,37 @@ flowchart LR
 The router never reads these rows, so shadow mode cannot change routing. Fixture and benchmark runs do not count
 toward the 20. See [the workflow state machine](how-it-works.md#the-workflow-state-machine) for the three stages.
 
+## Standalone commands
+
+These are skills you call by name. They are not routes: they never go through the router, start no workflow and ask
+no questions you did not invite. Type the slash form in Claude Code; in Cursor say the plain words.
+
+| Command | What it does | Claude Code | Cursor | Cost |
+|---|---|---|---|---|
+| `/craftflow:status` | Current or last workflow: phases, gates, last event | `/craftflow:status` | say "craftflow status" | free |
+| `/craftflow:retro` | One finished run's friction, with ranked proposals | `/craftflow:retro` | say "retro" | free |
+| `/craftflow:failure-digest` | Failure signatures that recur across workflows | `/craftflow:failure-digest` | say "failure digest" | free |
+| `/craftflow:trace` | Every agent decision and its reason in this chat, written to `.craftflow/traces/` after each turn; `off` stops it | `/craftflow:trace`, `off`, `status` | say "trace this" (a Stop hook is mapped; Cursor saves no tool results or thinking, so the report says so) | free, no model call |
+| `/craftflow:map` | Interactive architecture page for the repo: areas, modules, files, with real `path:line` evidence | `/craftflow:map [path] [--no-agents] [--deep]` | say "craftflow map"; always runs `--no-agents` (no subagents on that path) | script is free; up to 6 Sonnet subagents unless `--no-agents` (Cursor: always free) |
+| `/craftflow:corrections` | Review rule proposals mined from your corrections and PR comments; approve or reject by id | `/craftflow:corrections` | say "corrections" | free |
+| `/craftflow:profile` | Build, switch or refresh a role profile that stays loaded across sessions | `/craftflow:profile use <name>` | `--cursor` writes generated rules | free |
+| `/craftflow:handoff-package` | A portable, secrets-redacted handoff doc for a coworker or a fresh session | skill | say "handoff package" | free |
+| `/craftflow:update` | Safe plugin upgrade that keeps your local changes | skill | re-run `install-cursor.sh` instead | network |
+| `/craftflow:jev-setup`, `/craftflow:workspace-setup` | Turn on Jev routing hints; set up cross-repo memory and a north star | skill | not mapped | free |
+
+Two more skills are used inside workflows and are not commands: `diagram-design` (a small static diagram, dispatched
+by the router) and the internal agent skills. `/craftflow:map` is the one to call for a whole-repo picture.
+
+Details for the two that take options:
+
+- **trace** turns on a decisions report for the session you are in. After each turn a Stop hook rewrites
+  `.craftflow/traces/<date>-<session>.md` with every decision the agents made and the reason each gave. It runs no
+  model and costs no tokens. One traced session per project at a time.
+- **map** reads the real import graph (Python, JavaScript, TypeScript) and writes `.craftflow/architecture/index.html`:
+  areas first, then modules, then files, with search, "depends on" and "used by" highlighting, a problems tab (cycles,
+  shared hotspots) and a reading order. Up to six read-only Sonnet subagents add a one-line purpose per area and links
+  the imports cannot show; anything they claim without a real `path:line` is dropped. Static imports only.
+
 ## Inspecting runs
 
 | Tool | Claude Code | Cursor | Shows |
@@ -311,16 +343,7 @@ toward the 20. See [the workflow state machine](how-it-works.md#the-workflow-sta
 
 All four are read-only and do not go through the router.
 
-`/craftflow:trace` (Claude Code only) is different: it turns on a decisions report for the session you are in. After
-each turn a Stop hook rewrites `.craftflow/traces/<date>-<session>.md` with every decision the agents made and the
-reason each gave; it runs no model and costs no tokens. `/craftflow:trace off` stops it.
-
-`/craftflow:map` builds an interactive architecture page for the repository you are in. A script reads the real import
-graph (Python, JavaScript, TypeScript) and writes `.craftflow/architecture/index.html`: areas first, then modules, then
-files, with search, "depends on" and "used by" highlighting, a problems tab (cycles, shared hotspots) and a reading
-order. Up to six read-only Sonnet subagents add a one-line purpose per area and links the imports cannot show; anything
-they claim without a real `path:line` is dropped. `--no-agents` skips them and costs nothing. It does not go through the
-router.
+`/craftflow:trace` and `/craftflow:map` are covered under [Standalone commands](#standalone-commands).
 
 ## Benchmark and judge
 

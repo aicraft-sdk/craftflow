@@ -134,13 +134,13 @@ def test_install_loop() -> None:
     text = INSTALL.read_text(encoding="utf-8")
     m = re.search(r"^\s*for SKILL_NAME in ([^;\n]*); do", text, re.M)
     names = m.group(1).split() if m else []
-    check("install_loop_all_four", names == ["cursor-router", "retro", "status", "failure-digest", "trace"], f"names={names}")
+    check("install_loop_all_four", names == ["cursor-router", "retro", "status", "failure-digest", "trace", "map", "corrections", "handoff-package"], f"names={names}")
 
 
 def test_install_echo() -> None:
     text = INSTALL.read_text(encoding="utf-8")
     check("install_echo_lists_four",
-          "→ Craftflow skills (cursor-router, retro, status, failure-digest, trace)..." in text, "header echo not updated")
+          "→ Craftflow skills (cursor-router, retro, status, failure-digest, trace, map, corrections, handoff-package)..." in text, "header echo not updated")
 
 
 def test_link_hermetic_new() -> None:
@@ -192,7 +192,7 @@ def test_exempt_block() -> None:
     if i == -1 or b == -1:
         return
     blk = t[i:b]
-    for s in ("retro", "status", "failure-digest", "trace"):
+    for s in ("retro", "status", "failure-digest", "trace", "map", "corrections", "handoff-package"):
         row = any(ln.startswith("| ") and f"`~/.cursor/skills/{s}/SKILL.md`" in ln for ln in blk.splitlines())
         check(f"exempt_table_row_{s}", row, f"no table row for {s}")
     check("exempt_no_retro_only_sentence",
@@ -205,7 +205,7 @@ def test_exempt_block() -> None:
           "implement, apply, or fix" in blk and "not a Craftflow workflow" in blk and "NOT exempt" in blk,
           "NOT-exempt rules missing")
     check("exempt_only_three",
-          "Only these four skills are exempt" in blk and "install-cursor.sh" in blk and "overrides § 2" in blk
+          "Only these seven skills are exempt" in blk and "install-cursor.sh" in blk and "overrides § 2" in blk
           and "§ 10" in blk and "Do not create a workflow artifact" in blk, "overrides/only-three text missing")
 
 
@@ -221,15 +221,15 @@ def test_docs() -> None:
     docs = DOCS_CRAFTFLOW.read_text(encoding="utf-8")
     check("docs_craftflow_no_gap_note", "have no Cursor wiring yet" not in docs,
           "docs/craftflow.md still says status/failure-digest have no Cursor wiring")
-    line = next((ln for ln in docs.splitlines() if "`retro`, `status`, `failure-digest` and `trace` run" in ln), "")
+    line = next((ln for ln in docs.splitlines() if "`retro`, `status`, `failure-digest`, `trace`, `map`, `corrections` and `handoff-package` run" in ln), "")
     check("docs_craftflow_lists_three", "run router-exempt in Cursor" in line,
           "docs/craftflow.md Cursor section lacks '`retro`, `status` and `failure-digest` run router-exempt in Cursor'")
     readme = README_PLUGIN.read_text(encoding="utf-8")
     check("readme_install_lists_four",
-          "symlinks the `cursor-router`, `retro`, `status`, `failure-digest` and `trace` skills" in readme,
+          "symlinks the `cursor-router`, `retro`, `status`, `failure-digest`, `trace`, `map`, `corrections` and `handoff-package` skills" in readme,
           "README install text does not list four linked skills")
     check("readme_npx_note_all_three",
-          "`craftflow:retro`, `craftflow:status`, `craftflow:failure-digest` and `craftflow:trace` run a script" in readme,
+          "`craftflow:retro`, `craftflow:status`, `craftflow:failure-digest`, `craftflow:trace`, `craftflow:map` and `craftflow:corrections` run a script" in readme,
           "README npx note does not name all three script skills")
     check("readme_status_cursor_line", 'In Cursor, say "craftflow status"' in readme,
           "README lacks the Cursor status line")

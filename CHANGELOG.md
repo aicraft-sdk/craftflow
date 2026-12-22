@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.74.0] - 2026-12-22
+
+### Features
+
+- document standalone commands; map, corrections, handoff-package on Cursor (#207)
+
 ## [1.73.0] - 2026-12-21
 
 ### Features

@@ -376,7 +376,7 @@ def test_router() -> None:
     block = router_block()
     needle = ("read the workspace copy `tools/craftflow-plugin/plugins/craftflow/skills/<skill>/SKILL.md` instead")
     check("router_ws_sentence", needle in block, "workspace-copy sentence missing from § 1")
-    kept = ["Only these four skills are exempt", "install-cursor.sh", "overrides § 2"]
+    kept = ["Only these seven skills are exempt", "install-cursor.sh", "overrides § 2"]
     kept += [f"`~/.cursor/skills/{s}/SKILL.md`" for s in SKILLS]
     missing = [n for n in kept if n not in block]
     check("router_needles_kept", bool(block) and not missing, f"missing={missing}")

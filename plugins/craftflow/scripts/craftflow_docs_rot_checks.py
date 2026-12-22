@@ -24,7 +24,7 @@ CLAUDE_ONLY_AGENTS: Dict[str, str] = {
     "learn-distiller": "the learn-distill phase is deferred to v2 in cursor-router",
 }
 # Skills install-cursor.sh links besides cursor-router.
-CURSOR_LINKED_SKILLS = {"retro", "status", "failure-digest", "trace"}
+CURSOR_LINKED_SKILLS = {"retro", "status", "failure-digest", "trace", "map", "corrections", "handoff-package"}
 # The only workflow allowed to lack a status chain key. Any other entry is itself a violation.
 NO_CHAIN_WORKFLOWS: Dict[str, str] = {"ORIENT": "creates no artifact, so status never renders it"}
 ALLOWED_NO_CHAIN = {"ORIENT"}
