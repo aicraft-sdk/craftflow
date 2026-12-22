@@ -41,6 +41,8 @@ EFFORTS = ("low", "medium", "high", "xhigh", "max")
 MODES = ("apply", "audit", "off")
 DEFAULT_MODE = "apply"
 SETTING_KEYS = ("model", "effort")
+CURSOR_KEY = "cursor_model"  # read by craftflow_model_profile.py only; this hook never copies it into a dispatch
+CURSOR_MODEL_MAX = 64
 TOP_KEYS = ("roles", "agents", "profiles", "profile")
 PROFILE_ENV = "CRAFTFLOW_PROFILE"
 PROFILE_NAME_MAX = 32
@@ -103,8 +105,8 @@ def _validate_setting(label, raw, warnings):
         return None
     ok = True
     for key in raw:
-        if key not in SETTING_KEYS:
-            warnings.append(f"{label}: unknown key {key!r} (allowed: model, effort), entry ignored")
+        if key not in SETTING_KEYS and key != CURSOR_KEY:
+            warnings.append(f"{label}: unknown key {key!r} (allowed: model, effort, {CURSOR_KEY}), entry ignored")
             ok = False
     if "model" in raw and raw["model"] not in MODELS:
         warnings.append(f"{label}: model {raw['model']!r} is not one of {', '.join(MODELS)} "
@@ -113,7 +115,11 @@ def _validate_setting(label, raw, warnings):
     if "effort" in raw and raw["effort"] not in EFFORTS:
         warnings.append(f"{label}: effort {raw['effort']!r} is not one of {', '.join(EFFORTS)}, entry ignored")
         ok = False
-    return {k: raw[k] for k in SETTING_KEYS if k in raw} if ok else None
+    if CURSOR_KEY in raw and not (isinstance(raw[CURSOR_KEY], str) and 0 < len(raw[CURSOR_KEY]) <= CURSOR_MODEL_MAX
+                                   and all(c.isalnum() or c in "-_.:" for c in raw[CURSOR_KEY])):
+        warnings.append(f"{label}: {CURSOR_KEY} must be a short model slug, entry ignored")
+        ok = False
+    return {k: raw[k] for k in (*SETTING_KEYS, CURSOR_KEY) if k in raw} if ok else None
 
 
 def _valid_profile_name(name):
