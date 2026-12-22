@@ -8,6 +8,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Releases are produced automatically by `.github/workflows/publish-craftflow-plugin.yml`.
 Do not hand-edit released sections.
 
+## [1.75.0] - 2026-12-22
+
+### Features
+
+- Cursor side of opt-in model profiles (#209)
+
 ## [1.74.0] - 2026-12-22
 
 ### Features
