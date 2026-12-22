@@ -326,15 +326,7 @@ This is the core of Cursor Task-Dispatch Mode. Replace all `Agent()` and
 
 ### Why `subagent_type: generalPurpose` always
 
-Cursor's `Task` tool only accepts its own built-in `subagent_type` values (e.g.
-`generalPurpose`, `planner`, `web-researcher`). Custom subagent names defined under
-`.cursor/agents/*.md` are **not** selectable via `Task`'s `subagent_type` parameter —
-confirmed directly this session (dispatching a custom-named agent by name failed with
-"not in the Task tool's allowed subagent_type enum"), even though those same custom
-names ARE selectable for the interactive `/name` chat shortcut. This means the router
-can never say "dispatch the `component-builder` subagent" — it must always dispatch
-`generalPurpose` and put the entire actual brief, including which craftflow agent role
-to play, directly in the Task prompt itself.
+Custom names under `.cursor/agents/*.md` are not valid `Task` `subagent_type` values (evidence: `docs/router-rationale.md`). Always dispatch `generalPurpose` and put the whole brief, including which craftflow agent role to play, in the prompt.
 
 ### Read-only phases are prompt-level only, not tool-enforced
 
@@ -491,6 +483,7 @@ For each phase in workflow chain:
      Otherwise:
        Invoke Task ONCE (subagent_type: generalPurpose, foreground/blocking) with
        this phase's dispatch prompt, and wait for its result.
+     Model profile (opt-in): before each Task call run `python3 {plugin_root}/scripts/craftflow_model_profile.py --agent {agent-name}` and pass its output as `model` unless it prints `inherit`. If Task rejects the value, retry once without `model`.
   4. Capture the Router Contract YAML from each dispatched subagent's final message
   5. Validate the contract(s) (see § 6)
   5a. Append one agent_completed event per agent that returned this round to

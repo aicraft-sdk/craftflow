@@ -1,6 +1,6 @@
 # Proposal: opt-in model profiles on Cursor
 
-Status: draft, needs David's signature. Not applied, because it changes `skills/cursor-router/SKILL.md`, which is under the shrink-only prose budget.
+Status: applied 2026-12-22. Signed by Claude under David's one-time delegation ("sign it and run it", 2026-12-22). The `cursor-router` line is paid for by shortening its "Why generalPurpose always" section (net -233 bytes, ceiling 53382 holds). Still unverified live: that Cursor's Task tool accepts a `model` argument on David's plan. The fallback (retry once without `model`) covers a rejection.
 
 ## Why Cursor needs a different shape
 

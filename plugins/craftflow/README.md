@@ -494,7 +494,7 @@ the router's Intent Routing table always win over any Jev hint (see `router-prot
 - The user file location falls back from `HOME` to `USERPROFILE` to the OS home directory.
 - The hook returns `permissionDecision: "allow"` only for `craftflow:*` dispatches whose input it actually changes (auto mode would otherwise deny a changed input). Your `deny` and `ask` rules and other hooks' denies still apply.
 - Bad entries (unknown role, agent or key, bad value) are ignored and warned about on each dispatch until you fix them; the hook never blocks and fails open (a one-line `craftflow_model_override: skipped (<error>)` goes to stderr on an internal error). A `CRAFTFLOW_MODELS_USER_CONFIG` that names a missing file is also warned about; a missing default file is silent.
-- Cursor: Cursor runs every phase as a `generalPurpose` subagent on the editor's model and has no hook that can change a subagent's model, so `models.json` is not honored there. Codex and other hosts behave the same.
+- Cursor: the hook above does not exist there, so `models.json` `model`/`effort` are not honored. Profiles work through the router instead: add `"cursor_model": "<slug>"` to a role or agent setting (a short Cursor model slug) and select a profile as above. Before each Task call the router runs `scripts/craftflow_model_profile.py --agent <name>` and passes the slug as `model`; no slug means `inherit` and the call is unchanged, and a rejected value is retried once without `model`. Opt in only; verify on your Cursor plan that Task accepts the slug. Codex and other hosts are not covered.
 - `config/hook-mode.json` key `modelOverride`: `apply` (default), `audit` (only reports what would change), `off`.
 
 ## Test guard: existing tests are never changed without asking
